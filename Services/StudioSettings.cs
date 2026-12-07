@@ -9,6 +9,7 @@ internal sealed class StudioSettings
     private static readonly string LegacySettingsFile = Path.Combine(LocalData, "YOLOStudioSettings", "settings.json");
 
     public string Root { get; set; } = "";
+    public string? ExistingPython { get; set; }
     public bool ForceCpu { get; set; }
     public HotkeyBinding Screenshot { get; set; } = HotkeyBinding.Default;
     public HotkeyBinding FullScreenScreenshot { get; set; } = HotkeyBinding.FullScreenDefault;

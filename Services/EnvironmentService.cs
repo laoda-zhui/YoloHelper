@@ -9,9 +9,13 @@ using Microsoft.Win32;
 
 namespace YoloStudio.Services;
 
-public sealed record EnvironmentStatus(string Root, string CondaExecutable, string Prefix, string Device, string Description);
+public sealed record EnvironmentStatus(string Root, string CondaExecutable, string Prefix, string Device, string Description)
+{
+    public string PythonExecutable { get; init; } = Path.Combine(Prefix, "python.exe");
+    public bool IsManaged { get; init; } = true;
+}
 
-public sealed class EnvironmentService
+public sealed partial class EnvironmentService
 {
     private const string UltralyticsVersion = "8.4.230";
     private const string ArchiveName = $"ultralytics-{UltralyticsVersion}.zip";
@@ -39,6 +43,34 @@ public sealed class EnvironmentService
 
     private const string ProbeScript = """
         import json, sys
+
+        # Keep dependency imports offline even when an older package ignores YOLO_OFFLINE.
+        def offline(event, args):
+            if event in ('socket.connect', 'socket.getaddrinfo', 'socket.gethostbyname',
+                         'socket.gethostbyname_ex', 'socket.sendto', 'socket.sendmsg'):
+                raise OSError('Network access disabled during environment check')
+
+        sys.addaudithook(offline)
+        import site
+        site.main()
+        mode = sys.argv[1]
+        if mode == 'external':
+            from importlib.metadata import PackageNotFoundError, version
+            from packaging.version import Version
+
+            if sys.version_info[:2] < (3, 10):
+                sys.exit(f'Python {sys.version.split()[0]} 版本过低，需要 Python 3.10 或以上。')
+            try:
+                torch_version = version('torch')
+                version('torchvision')
+                yolo_version = version('ultralytics')
+            except PackageNotFoundError as error:
+                sys.exit(f'已有环境缺少依赖：{error.args[0]}。')
+            if Version(torch_version) < Version('2.6'):
+                sys.exit(f'PyTorch {torch_version} 版本过低，需要 PyTorch 2.6 或以上。')
+            if Version(yolo_version) < Version(sys.argv[2]):
+                sys.exit(f'Ultralytics {yolo_version} 缺少兼容的安全加载接口，需要 {sys.argv[2]} 或以上。')
+
         import torch, torchvision
 
         def exercise(device):
@@ -73,9 +105,19 @@ public sealed class EnvironmentService
                 except Exception as error:
                     print(f"CUDA {i} 验证失败: {error}")
 
-        if sys.argv[1] == "ready":
+        if mode != "torch":
             import ultralytics
             data["Ultralytics"] = ultralytics.__version__
+        if mode == 'external':
+            import cv2
+            from PIL import Image
+            from ultralytics import YOLO, settings
+            from ultralytics.nn import tasks
+            from ultralytics.utils import SAFE_LOAD, ops
+
+            if not (SAFE_LOAD and getattr(getattr(tasks, '_SafeLoad', None), 'SUPPORTED', False)
+                    and hasattr(torch.serialization, 'get_unsafe_globals_in_checkpoint')):
+                sys.exit('Ultralytics 与 PyTorch 的受限权重加载检查未通过。')
         print("YOLOSTUDIO_PROBE=" + json.dumps(data))
         """;
 
@@ -102,13 +144,13 @@ public sealed class EnvironmentService
         _managedConda = Path.Combine(_root, "miniconda3");
     }
 
-    public async Task<EnvironmentStatus?> VerifyAsync(Action<string> log, CancellationToken ct)
+    private async Task<EnvironmentStatus?> VerifyManagedAsync(Action<string> log, CancellationToken ct)
     {
         if (!File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
             return null;
 
-        string? conda = FindCondaExecutables().FirstOrDefault();
-        return conda is null ? null : await GetReadyStatusAsync(conda, log, ct);
+        string conda = FindCondaExecutables().FirstOrDefault() ?? string.Empty;
+        return await GetReadyStatusAsync(conda, log, ct);
     }
 
     public async Task<EnvironmentStatus> DeployAsync(Action<string> log, CancellationToken ct)
@@ -119,13 +161,14 @@ public sealed class EnvironmentService
             FileAccess.ReadWrite, FileShare.None);
 
         Wheel[] candidates = await GetWheelCandidatesAsync(log, ct);
-        EnvironmentStatus? existing = await VerifyAsync(log, ct);
+        EnvironmentStatus? existing = await VerifyManagedAsync(log, ct);
         if (existing is not null && (existing.Device != "cpu" || candidates.Length == 1))
         {
             log($"现有环境已验证 · {existing.Description}");
             return existing;
         }
 
+        ClaimDirectory(_prefix);
         string conda = await FindOrInstallCondaAsync(log, ct);
         await EnsurePythonAsync(conda, log, ct);
 
@@ -174,6 +217,12 @@ public sealed class EnvironmentService
 
     public async Task PrepareAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
     {
+        if (!status.IsManaged)
+        {
+            if (await CheckAutoAnnotationAsync(status, log, ct)) return;
+            throw new InvalidOperationException("已有环境缺少兼容的自动标注组件。可使用 YOLO 权重自动标注，或部署 YoloHelper 环境后使用文字提示及框选分割。");
+        }
+
         if (!string.Equals(status.Prefix, _prefix, StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
         {
@@ -229,11 +278,20 @@ public sealed class EnvironmentService
         return await RunAsync(CreatePythonStartInfo(status, ["-c", probe, OsamVersion, OnnxRuntimeVersion]), log, ct) == 0;
     }
 
-    public static ProcessStartInfo CreatePythonStartInfo(EnvironmentStatus status, IEnumerable<string> arguments)
+    public static ProcessStartInfo CreatePythonStartInfo(EnvironmentStatus status, IEnumerable<string> arguments) =>
+        CreatePythonStartInfo(status, arguments, verificationDirectory: null);
+
+    private static ProcessStartInfo CreatePythonStartInfo(EnvironmentStatus status, IEnumerable<string> arguments, string? verificationDirectory)
     {
-        var start = CreateProcess(Path.Combine(status.Prefix, "python.exe"), arguments);
-        start.WorkingDirectory = status.Root;
-        SetTemporaryDirectory(start, status.Root);
+        var start = CreateProcess(status.PythonExecutable, arguments);
+        start.WorkingDirectory = verificationDirectory ?? status.Root;
+        if (verificationDirectory is null)
+            SetTemporaryDirectory(start, status.Root);
+        else
+        {
+            start.Environment["TEMP"] = verificationDirectory;
+            start.Environment["TMP"] = verificationDirectory;
+        }
         start.Environment["PATH"] = CondaPath(status.Prefix, start.Environment["PATH"]);
         start.Environment["CONDA_PREFIX"] = status.Prefix;
         start.Environment["CONDA_DEFAULT_ENV"] = "yolov8";
@@ -243,9 +301,17 @@ public sealed class EnvironmentService
         start.Environment["PYTHONUTF8"] = "1";
         start.Environment["PYTHONUNBUFFERED"] = "1";
         start.Environment["PYTHONNOUSERSITE"] = "1";
-        start.Environment["YOLO_CONFIG_DIR"] = Path.Combine(status.Root, "ultralytics-settings");
+        start.Environment["YOLO_CONFIG_DIR"] = Path.Combine(verificationDirectory ?? status.Root, "ultralytics-settings");
         start.Environment["YOLO_AUTOINSTALL"] = "false";
         start.Environment["ULTRALYTICS_SAFE_LOAD"] = "1";
+        if (verificationDirectory is not null || !status.IsManaged)
+            start.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
+        if (verificationDirectory is not null)
+        {
+            start.Environment["YOLO_OFFLINE"] = "true";
+            start.Environment["YOLO_VERBOSE"] = "false";
+            start.Environment["MPLCONFIGDIR"] = verificationDirectory;
+        }
         return start;
     }
 
@@ -272,19 +338,22 @@ public sealed class EnvironmentService
     private static bool Accepts(Wheel wheel, ProbeResult? probe) =>
         probe is not null && Matches(wheel, probe) && (wheel == CpuWheel || probe.Device != "cpu");
 
-    private static async Task<ProbeResult?> ProbeAsync(EnvironmentStatus status, bool checkUltralytics, Action<string> log, CancellationToken ct)
+    private static async Task<ProbeResult?> ProbeAsync(EnvironmentStatus status, bool checkUltralytics, Action<string> log,
+        CancellationToken ct)
     {
         string packages = Path.Combine(status.Prefix, "Lib", "site-packages");
-        if (!File.Exists(Path.Combine(status.Prefix, "python.exe")) || !Directory.Exists(Path.Combine(packages, "torch")) ||
-            (checkUltralytics && !Directory.Exists(Path.Combine(packages, "ultralytics"))))
+        if (!File.Exists(status.PythonExecutable) || status.IsManaged && (!Directory.Exists(Path.Combine(packages, "torch")) ||
+            (checkUltralytics && !Directory.Exists(Path.Combine(packages, "ultralytics")))))
             return null;
 
         ProbeResult? result = null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        string scratch = Directory.CreateTempSubdirectory("YoloHelper-probe-").FullName;
         try
         {
-            int code = await RunAsync(CreatePythonStartInfo(status, ["-c", ProbeScript, checkUltralytics ? "ready" : "torch"]),
+            string mode = !status.IsManaged ? "external" : checkUltralytics ? "ready" : "torch";
+            int code = await RunAsync(CreatePythonStartInfo(status, ["-S", "-c", ProbeScript, mode, UltralyticsVersion], scratch),
                 line =>
                 {
                     const string marker = "YOLOSTUDIO_PROBE=";
@@ -304,6 +373,11 @@ public sealed class EnvironmentService
         {
             log($"无法启动 yolov8 环境中的 Python · {error.Message}");
             return null;
+        }
+        finally
+        {
+            try { Directory.Delete(scratch, recursive: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
     }
 

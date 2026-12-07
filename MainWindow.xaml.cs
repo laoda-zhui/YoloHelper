@@ -138,15 +138,20 @@ public partial class MainWindow : Window
 
     private string CurrentDevice => settings.ForceCpu ? "cpu" : environment?.Device ?? "cpu";
 
-    private async Task VerifyAsync(bool showResult = false)
+    private async Task VerifyAsync(bool showResult = false, string? candidate = null)
     {
         var completed = false;
         await DoAsync(Activity.Verify, async ct =>
         {
-            environment = null;
-            environment = await new EnvironmentService(settings.Root).VerifyAsync(LogDeploy, ct);
+            if (candidate is null) environment = null;
+            environment = await new EnvironmentService(settings.Root).VerifyAsync(LogDeploy, ct, candidate ?? settings.ExistingPython);
+            if (candidate is not null && environment is { } selected)
+            {
+                settings.ExistingPython = selected.PythonExecutable;
+                SaveSettings();
+            }
             if (showResult)
-                LogDeploy(environment is { } detected ? $"环境检测通过。{detected.Description}" : "环境尚未就绪。可以点击一键部署环境。");
+                LogDeploy(environment is { } detected ? $"环境检测通过。{detected.Description}" : "未找到兼容的 YOLOv8 环境。");
             StatusLine.Text = "";
             completed = true;
         }, showError: showResult);
@@ -154,8 +159,8 @@ public partial class MainWindow : Window
         if (showResult && completed && !closeAfterOperation)
         {
             var message = environment is { } installed
-                ? $"环境已就绪。\n\n{installed.Description}{(settings.ForceCpu ? "\n当前设置为使用 CPU。" : "")}\n\n路径：{installed.Prefix}"
-                : $"当前目录的 YOLOv8 环境尚未就绪。\n\n目录：{settings.Root}\n\n点击「一键部署环境」完成安装或修复。";
+                ? $"{(installed.IsManaged ? "内置环境已就绪。" : "已有环境可直接使用。")}\n\n{installed.Description}{(settings.ForceCpu ? "\n当前设置为使用 CPU。" : "")}\n\n{installed.PythonExecutable}"
+                : "未找到兼容的 YOLOv8 环境。\n\n如果已经安装，请使用「选择已有环境」定位其中的 python.exe。没有环境时可点击「一键部署环境」。";
             MessageBox.Show(this, message, "环境检测", MessageBoxButton.OK,
                 environment is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
@@ -163,13 +168,32 @@ public partial class MainWindow : Window
 
     private async void Verify_Click(object sender, RoutedEventArgs e) => await VerifyAsync(showResult: true);
 
+    private async void UseExisting_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Title = "选择已有 YOLO 环境中的 python.exe", Filter = "Python (python.exe)|python.exe", FileName = "python.exe" };
+        if (Path.GetDirectoryName(settings.ExistingPython ?? environment?.PythonExecutable ?? "") is { } directory && Directory.Exists(directory))
+            picker.InitialDirectory = directory;
+        if (picker.ShowDialog(this) == true) await VerifyAsync(showResult: true, candidate: picker.FileName);
+    }
+
+    private async void ClearExisting_Click(object sender, RoutedEventArgs e)
+    {
+        settings.ExistingPython = null;
+        SaveSettings();
+        await VerifyAsync();
+    }
+
     private async void Deploy_Click(object sender, RoutedEventArgs e)
     {
         DeployLog.Clear();
         await DoAsync(Activity.Deploy, async ct =>
         {
-            environment = null;
             environment = await new EnvironmentService(settings.Root).DeployAsync(LogDeploy, ct);
+            if (settings.ExistingPython is not null)
+            {
+                settings.ExistingPython = null;
+                SaveSettings();
+            }
         });
     }
 
@@ -528,7 +552,10 @@ public partial class MainWindow : Window
         var installed = environment is not null;
         var hasProject = project is not null;
         ChooseDirectory.IsEnabled = idle;
-        DeployButton.IsEnabled = VerifyButton.IsEnabled = idle && rooted;
+        DeployButton.IsEnabled = VerifyButton.IsEnabled = UseExistingButton.IsEnabled = idle && rooted;
+        ClearExistingButton.IsEnabled = idle;
+        ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
+        ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         CancelDeploy.Visibility = DeployProgress.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         StopTrain.IsEnabled = activity == Activity.Train;
@@ -549,9 +576,9 @@ public partial class MainWindow : Window
         var (title, detail) = activity switch
         {
             Activity.Deploy => ("正在部署环境", "下载进度和安装步骤见下方日志。"),
-            Activity.Verify => ("正在检测环境", "正在检查 Python、PyTorch 和可用计算设备。"),
-            _ when environment is { } detected => ("环境已就绪", $"{detected.Description}{(settings.ForceCpu ? " · 当前设置使用 CPU" : "")}"),
-            _ when rooted => ("尚未部署", "首次部署需联网下载 Python、PyTorch 和 YOLOv8。"),
+            Activity.Verify => ("正在检测环境", "正在检查本机的 Python、PyTorch 和可用计算设备。"),
+            _ when environment is { } detected => (detected.IsManaged ? "环境已就绪" : "已有环境可用", $"{detected.Description}{(settings.ForceCpu ? " · 当前设置使用 CPU" : "")}"),
+            _ when rooted => ("未找到兼容环境", "可离线检测或选择已有环境。新装环境需要联网。"),
             _ => ("需要工作目录", "请选择一个可写的英文目录。")
         };
         DeployStateTitle.Text = title;

@@ -97,6 +97,7 @@
                             <WrapPanel>
                                 <Button x:Name="DeployButton" Content="一键部署环境" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
                                 <Button x:Name="VerifyButton" Content="环境检测" Click="Verify_Click" Margin="0,0,8,2" />
+                                <Button x:Name="UseExistingButton" Content="选择已有环境" Click="UseExisting_Click" Margin="0,0,8,2" />
                                 <Button x:Name="CancelDeploy" Content="取消" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
                             </WrapPanel>
                             <ProgressBar x:Name="DeployProgress" Height="4" IsIndeterminate="True" Foreground="{StaticResource Accent}" Visibility="Collapsed" Margin="0,10,0,0" />
@@ -112,6 +113,11 @@
                             <TextBlock Style="{StaticResource Hint}" Text="环境、项目与训练记录存放在此目录。" />
                             <Border Height="1" Background="{StaticResource Rule}" Margin="0,14,0,12" />
                             <CheckBox x:Name="CpuCheck" Content="训练和识别使用 CPU" Checked="CpuCheck_Changed" Unchecked="CpuCheck_Changed" VerticalContentAlignment="Center" />
+                            <DockPanel x:Name="ExistingEnvironmentRow" Margin="0,10,0,0" Visibility="Collapsed">
+                                <Button x:Name="ClearExistingButton" Content="恢复自动检测" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ClearExisting_Click" />
+                                <TextBlock x:Name="ExistingEnvironmentPath" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
                 </Grid>
