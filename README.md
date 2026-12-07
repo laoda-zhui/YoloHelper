@@ -4,7 +4,7 @@
 
 YoloHelper 支持在 Windows 上标注、导出、训练和识别 YOLOv8 数据。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。
 
-在 [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases) 下载 Windows x64 便携包。
+[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases) · [查看使用说明](USER_GUIDE.md)
 
 ## 构建与运行
 
