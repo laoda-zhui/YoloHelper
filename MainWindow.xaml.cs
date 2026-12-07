@@ -144,7 +144,8 @@ public partial class MainWindow : Window
         await DoAsync(Activity.Verify, async ct =>
         {
             if (candidate is null) environment = null;
-            environment = await new EnvironmentService(settings.Root).VerifyAsync(LogDeploy, ct, candidate ?? settings.ExistingPython);
+            environment = await new EnvironmentService(settings.Root).VerifyAsync(LogDeploy, ct, candidate ?? settings.ExistingPython,
+                searchRegistered: showResult);
             if (candidate is not null && environment is { } selected)
             {
                 settings.ExistingPython = selected.PythonExecutable;
@@ -160,7 +161,7 @@ public partial class MainWindow : Window
         {
             var message = environment is { } installed
                 ? $"{(installed.IsManaged ? "内置环境已就绪。" : "已有环境可直接使用。")}\n\n{installed.Description}{(settings.ForceCpu ? "\n当前设置为使用 CPU。" : "")}\n\n{installed.PythonExecutable}"
-                : "未找到兼容的 YOLOv8 环境。\n\n如果已经安装，请使用「选择已有环境」定位其中的 python.exe。没有环境时可点击「一键部署环境」。";
+                : "未找到兼容的 YOLOv8 环境。\n\n点击「查找已有环境」查看 Conda 清单，或手动选择 python.exe。没有环境时可点击「一键部署环境」。";
             MessageBox.Show(this, message, "环境检测", MessageBoxButton.OK,
                 environment is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
@@ -169,6 +170,21 @@ public partial class MainWindow : Window
     private async void Verify_Click(object sender, RoutedEventArgs e) => await VerifyAsync(showResult: true);
 
     private async void UseExisting_Click(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<ExistingEnvironmentCandidate>? candidates = null;
+        await DoAsync(Activity.Verify, async ct =>
+        {
+            candidates = await new EnvironmentService(settings.Root).DiscoverExistingAsync(LogDeploy, ct);
+        });
+        if (candidates is null || closeAfterOperation) return;
+
+        var picker = new ExistingEnvironmentDialog(candidates) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        if (picker.PythonExecutable is { } python) await VerifyAsync(showResult: true, candidate: python);
+        else await ChooseExistingPythonAsync();
+    }
+
+    private async Task ChooseExistingPythonAsync()
     {
         var picker = new OpenFileDialog { Title = "选择已有 YOLO 环境中的 python.exe", Filter = "Python (python.exe)|python.exe", FileName = "python.exe" };
         if (Path.GetDirectoryName(settings.ExistingPython ?? environment?.PythonExecutable ?? "") is { } directory && Directory.Exists(directory))

@@ -2,7 +2,8 @@ namespace YoloStudio.Services;
 
 public sealed partial class EnvironmentService
 {
-    public async Task<EnvironmentStatus?> VerifyAsync(Action<string> log, CancellationToken ct, string? existingPython = null)
+    public async Task<EnvironmentStatus?> VerifyAsync(Action<string> log, CancellationToken ct, string? existingPython = null,
+        bool searchRegistered = false)
     {
         ct.ThrowIfCancellationRequested();
         if (!string.IsNullOrWhiteSpace(existingPython))
@@ -21,15 +22,27 @@ public sealed partial class EnvironmentService
         EnvironmentStatus? managed = await VerifyManagedAsync(log, ct);
         if (managed is not null) return managed;
 
-        foreach (string prefix in LocalCondaPrefixes().Distinct(StringComparer.OrdinalIgnoreCase))
+        var checkedPythons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(OwnerMarker(_prefix))) checkedPythons.Add(Path.Combine(_prefix, "python.exe"));
+        foreach (string prefix in LocalCondaPrefixes())
         {
             ct.ThrowIfCancellationRequested();
             string python = Path.Combine(prefix, "python.exe");
-            if (!File.Exists(python) || string.Equals(prefix, _prefix, StringComparison.OrdinalIgnoreCase) && File.Exists(OwnerMarker(_prefix)))
-                continue;
+            if (!File.Exists(python) || !checkedPythons.Add(python)) continue;
 
             EnvironmentStatus? detected = await VerifyExistingPythonAsync(python, log, ct);
             if (detected is not null) return detected;
+        }
+
+        if (searchRegistered)
+        {
+            foreach (ExistingEnvironmentCandidate candidate in await DiscoverExistingAsync(log, ct))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!checkedPythons.Add(candidate.PythonExecutable)) continue;
+                var detected = await VerifyExistingPythonAsync(candidate.PythonExecutable, log, ct);
+                if (detected is not null) return detected;
+            }
         }
         return null;
     }

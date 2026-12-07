@@ -17,7 +17,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 
 解压后运行 `YoloHelper\YoloHelper.exe`。保留完整应用目录。与应用目录并列的 `ultralytics-8.4.230.zip` 可用于部署。Miniconda 和普通 pip 包优先使用清华镜像，可回退官方源。PyTorch CPU/CUDA 专用轮子由 PyTorch 官方提供。首次部署和首次下载权重需联网。
 
-「环境检测」支持离线检查常见 Miniconda 的 `yolov8` 环境。也可点「选择已有环境」，指定该环境里的 `python.exe`。检测通过后可使用该环境训练和识别。
+「环境检测」支持离线检查本机已有环境。点「查找已有环境」可从 Conda 清单选择任意名称的候选，检测通过后即可用于训练和识别。也可以手动指定 `python.exe`。在 Miniconda Prompt 中运行 `conda env list` 可以自行查看清单。
 
 在应用左下角打开「操作说明」。在标注页可使用 `Ctrl+Alt+F` 截取鼠标所在显示器，或使用 `Ctrl+Alt+S` 拖选截图区域。两个热键可分别配置。已有安装沿用原工作目录及设置。
 

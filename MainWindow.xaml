@@ -97,7 +97,7 @@
                             <WrapPanel>
                                 <Button x:Name="DeployButton" Content="一键部署环境" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
                                 <Button x:Name="VerifyButton" Content="环境检测" Click="Verify_Click" Margin="0,0,8,2" />
-                                <Button x:Name="UseExistingButton" Content="选择已有环境" Click="UseExisting_Click" Margin="0,0,8,2" />
+                                <Button x:Name="UseExistingButton" Content="查找已有环境" Click="UseExisting_Click" Margin="0,0,8,2" />
                                 <Button x:Name="CancelDeploy" Content="取消" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
                             </WrapPanel>
                             <ProgressBar x:Name="DeployProgress" Height="4" IsIndeterminate="True" Foreground="{StaticResource Accent}" Visibility="Collapsed" Margin="0,10,0,0" />

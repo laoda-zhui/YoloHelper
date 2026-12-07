@@ -53,7 +53,7 @@ internal sealed class GuideWindow : Window
         Loaded += (_, _) => scroll.Focus();
 
         AddSection(sections, "部署和检查环境",
-            "在「环境部署」点「环境检测」离线检查本机。自己的 YOLO 环境如果装在别处，可点「选择已有环境」并选中它的 python.exe。通过验证后可用于训练和识别。",
+            "在「环境部署」点「环境检测」离线检查本机。可通过「查找已有环境」查看 Conda 清单，或手动选择环境里的 python.exe。通过验证后可用于训练和识别。",
             "需要新装时，确认可写的英文工作目录（默认 C:\\YoloHelper），再点「一键部署环境」。安装需要联网。Miniconda 和普通 Python 依赖优先从清华镜像下载，PyTorch 从官方渠道获取。安装进度与失败原因会显示在部署日志中。");
 
         AddSection(sections, "标注图片",

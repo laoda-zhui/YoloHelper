@@ -1,15 +1,16 @@
-# YoloHelper v1.5.1 使用说明
+# YoloHelper v1.5.3 使用说明
 
 YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、图片标注、数据集导出、模型训练和单张图片识别。支持矩形框检测、实例分割、关键点和旋转框四种任务。
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.5.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.5.1/YoloHelper-1.5.1-win-x64.zip)
+1. 下载 `YoloHelper-1.5.3-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.5.3/YoloHelper-1.5.3-win-x64.zip)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
-3. 点击「一键部署环境」，等待安装完成。首次部署需要联网。Miniconda 与普通 pip 依赖优先使用清华镜像，失败后回退官方源。PyTorch 从官方渠道获取。
-4. 点击「环境检测」，在弹窗里确认计算设备、PyTorch 版本和环境路径。支持的 NVIDIA 显卡会使用 CUDA。显卡不适用时可以用 CPU，也可勾选「训练和识别使用 CPU」。
+3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
+4. 需要新建环境时，点击「一键部署环境」。首次部署需要联网。Miniconda 与普通 pip 依赖优先使用清华镜像，失败后回退官方源。PyTorch 从官方渠道获取。
+5. 检测弹窗会显示计算设备、PyTorch 版本和环境路径。支持的 NVIDIA 显卡可以使用 CUDA，也可勾选「训练和识别使用 CPU」。
 
-便携包为 Windows x64 构建，v1.5.1 已在 Windows 11 上验证。
+便携包为 Windows x64 构建。可在 Miniconda Prompt 运行 `conda env list` 查看环境路径，`conda env list --json` 输出机器可读的清单。
 
 ## 标注图片
 
@@ -52,4 +53,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 训练完成后，点击「打开最近训练结果」。训练输出的模型在 `trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
 4. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。识别完成后可保存结果图。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.5.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.5.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.5.3 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.5.3)
