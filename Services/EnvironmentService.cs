@@ -1,0 +1,796 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace YoloStudio.Services;
+
+public sealed record EnvironmentStatus(string Root, string CondaExecutable, string Prefix, string Device, string Description);
+
+public sealed class EnvironmentService
+{
+    private const string UltralyticsVersion = "8.4.230";
+    private const string ArchiveName = $"ultralytics-{UltralyticsVersion}.zip";
+    private const string ArchiveHash = "f3e3f9edb3d69ab580fd2b0aef3bc128e0cb5a26acfba6af3d26cae864abe969";
+    private const string OfficialArchive = $"https://github.com/ultralytics/ultralytics/archive/refs/tags/v{UltralyticsVersion}.zip";
+    private const string OfficialArchiveDownload = $"https://codeload.github.com/ultralytics/ultralytics/zip/refs/tags/v{UltralyticsVersion}";
+    private const string InstallerName = "Miniconda3-py311_26.9.4-1-Windows-x86_64.exe";
+    private const string InstallerHash = "a51545474b9d04e0f2a6fcc519cddc9fbfec406e08d3ffeb6242a0de006e1543";
+    private const string CondaChannel = "https://conda.anaconda.org/conda-forge";
+    private const string TsinghuaPyPi = "https://pypi.tuna.tsinghua.edu.cn/simple";
+    private const string PyPi = "https://pypi.org/simple";
+    private const string OsamVersion = "0.12.1";
+    private const string OnnxRuntimeVersion = "1.23.2";
+
+    private static readonly HttpClient Downloader = new();
+    private static readonly Wheel CpuWheel = new("cpu", "2.11.0", "0.26.0", "", new Version(0, 0), 0,
+        "51a221769d4a316f4b47a786c12e67c3f4807db8ed13c7b8817ebe73786acbbc", "f0c80af8e2807d52f3d480d9828d550f097ad55589f28aab4d65471b3d636359");
+    private static readonly Wheel Cuda128 = new("cu128", "2.11.0", "0.26.0", "12.8", new Version(570, 65), 7,
+        "90ef0c2454e5296a9fb021ddd42252e4ce1abe2c0a4988a173ef90a6cded0bf5", "d26091b15cd6e3c74c148d9b68c9a901ad6fb9b0f66fa3ea3ab09f04132a07d3");
+    private static readonly Wheel Cuda126 = new("cu126", "2.11.0", "0.26.0", "12.6", new Version(560, 76), 5,
+        "ce9aeead7950ae8eb48891568f9314a9a4130996b55e797c75e0c0d2846714ae", "67eb5dab7ae058e4a7ce44c682db8dbf28a9b381a658c7f778f08029d37574d4");
+    private static readonly Wheel Cuda118 = new("cu118", "2.7.1", "0.22.1", "11.8", new Version(522, 6), 5,
+        "584e5ee99d29286b93be2fba3b3f1f5b9d7a4b9055a288eb31b33100a1f09ed9", "98a626661670cd96faeef05b33a140a09f9f134b0ab38d127b6ebbcf73d42bf5");
+    private static readonly Wheel[] SupportedWheels = [Cuda128, Cuda126, Cuda118, CpuWheel];
+
+    private const string ProbeScript = """
+        import json, sys
+        import torch, torchvision
+
+        def exercise(device):
+            frame = torch.zeros((1, 1, 4, 4), device=device)
+            kernel = torch.ones((1, 1, 2, 2), device=device)
+            torch.nn.functional.conv2d(frame, kernel)
+            boxes = torch.tensor([[0., 0., 1., 1.]], device=device)
+            scores = torch.tensor([0.9], device=device)
+            if torchvision.ops.nms(boxes, scores, 0.5).item() != 0:
+                raise RuntimeError(f"NMS verification failed on {device}")
+
+        exercise("cpu")
+        data = {
+            "Python": ".".join(map(str, sys.version_info[:2])),
+            "Torch": str(torch.__version__), "Vision": torchvision.__version__,
+            "Cuda": torch.version.cuda or "", "Device": "cpu", "Name": "CPU", "Ultralytics": "",
+        }
+        if torch.version.cuda and torch.cuda.is_available():
+            try:
+                devices = sorted(range(torch.cuda.device_count()),
+                                 key=lambda i: torch.cuda.get_device_properties(i).total_memory,
+                                 reverse=True)
+            except Exception as error:
+                print(f"CUDA 设备查询失败: {error}")
+                devices = range(torch.cuda.device_count())
+            for i in devices:
+                try:
+                    exercise(f"cuda:{i}")
+                    torch.cuda.synchronize(i)
+                    data.update(Device=str(i), Name=torch.cuda.get_device_name(i))
+                    break
+                except Exception as error:
+                    print(f"CUDA {i} 验证失败: {error}")
+
+        if sys.argv[1] == "ready":
+            import ultralytics
+            data["Ultralytics"] = ultralytics.__version__
+        print("YOLOSTUDIO_PROBE=" + json.dumps(data))
+        """;
+
+    private readonly string _root;
+    private readonly string _prefix;
+    private readonly string _downloads;
+    private readonly string _managedConda;
+
+    public EnvironmentService(string root)
+    {
+        if (!Path.IsPathFullyQualified(root))
+            throw new ArgumentException("请选择本地磁盘上的完整英文目录。", nameof(root));
+
+        _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string drive = Path.GetPathRoot(_root) ?? string.Empty;
+        if (drive.Length != 3 || drive[1] != ':' || _root.Length == drive.Length ||
+            _root[drive.Length..].Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('\\' or ' ' or '.' or '_' or '-')))
+        {
+            throw new ArgumentException("环境目录请使用本地磁盘下的英文文件夹，例如 C:\\YoloHelper。", nameof(root));
+        }
+
+        _prefix = Path.Combine(_root, "envs", "yolov8");
+        _downloads = Path.Combine(_root, "downloads");
+        _managedConda = Path.Combine(_root, "miniconda3");
+    }
+
+    public async Task<EnvironmentStatus?> VerifyAsync(Action<string> log, CancellationToken ct)
+    {
+        if (!File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
+            return null;
+
+        string? conda = FindCondaExecutables().FirstOrDefault();
+        return conda is null ? null : await GetReadyStatusAsync(conda, log, ct);
+    }
+
+    public async Task<EnvironmentStatus> DeployAsync(Action<string> log, CancellationToken ct)
+    {
+        Directory.CreateDirectory(_root);
+        Directory.CreateDirectory(_downloads);
+        using FileStream deploymentLock = File.Open(Path.Combine(_root, "deployment.lock"), FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None);
+
+        Wheel[] candidates = await GetWheelCandidatesAsync(log, ct);
+        EnvironmentStatus? existing = await VerifyAsync(log, ct);
+        if (existing is not null && (existing.Device != "cpu" || candidates.Length == 1))
+        {
+            log($"现有环境已验证 · {existing.Description}");
+            return existing;
+        }
+
+        string conda = await FindOrInstallCondaAsync(log, ct);
+        await EnsurePythonAsync(conda, log, ct);
+
+        string archive = await GetUltralyticsArchiveAsync(log, ct);
+        var installing = new EnvironmentStatus(_root, conda, _prefix, "cpu", string.Empty);
+        ProbeResult? probe = await ProbeAsync(installing, false, log, ct);
+        Wheel? selected = null;
+        foreach (Wheel candidate in candidates)
+        {
+            if (Accepts(candidate, probe))
+            {
+                selected = candidate;
+                break;
+            }
+
+            log($"正在安装官方 PyTorch {candidate.Torch} · {candidate.DisplayName}");
+            int exitCode = await InstallPipAsync(installing, candidate.PackageUrls(), log, ct);
+            if (exitCode == 0)
+            {
+                probe = await ProbeAsync(installing, false, log, ct);
+                if (Accepts(candidate, probe))
+                {
+                    selected = candidate;
+                    break;
+                }
+            }
+
+            probe = null;
+            log($"{candidate.DisplayName} 未通过安装或算子验证。");
+        }
+
+        if (selected is null)
+            throw new InvalidOperationException("PyTorch 安装失败。请检查上方日志中的网络、可用空间或依赖错误后重试。");
+
+        log($"正在安装 Ultralytics {UltralyticsVersion}");
+        if (await InstallPipAsync(installing, [archive], log, ct) != 0)
+            throw new InvalidOperationException("Ultralytics 或其依赖安装失败。请检查日志后重试。");
+
+        EnvironmentStatus? ready = await GetReadyStatusAsync(conda, log, ct);
+        if (ready is null)
+            throw new InvalidOperationException("环境安装完成，但 Python、PyTorch 或 Ultralytics 验证失败。请检查日志后重试。");
+
+        log($"部署完成 · {ready.Description}");
+        return ready;
+    }
+
+    public async Task PrepareAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
+    {
+        if (!string.Equals(status.Prefix, _prefix, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
+        {
+            throw new InvalidOperationException("请先部署 YoloHelper 的 yolov8 环境，再使用自动标注。");
+        }
+
+        FileStream preparationLock;
+        try
+        {
+            preparationLock = File.Open(Path.Combine(_root, "deployment.lock"), FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException error)
+        {
+            throw new InvalidOperationException("暂时无法锁定环境。请等待其它环境操作完成后重试。", error);
+        }
+        using var heldLock = preparationLock;
+
+        bool ready = await CheckAutoAnnotationAsync(status, log, ct);
+        if (ready) return;
+
+        log("正在安装自动标注组件。首次使用需要联网。");
+        if (await InstallPipAsync(status, [$"osam=={OsamVersion}", $"onnxruntime=={OnnxRuntimeVersion}", "gdown>=6.5,<7"], log, ct) != 0)
+        {
+            throw new InvalidOperationException("未能安装自动标注组件。请检查网络连接后重试。");
+        }
+        if (!await CheckAutoAnnotationAsync(status, log, ct))
+        {
+            throw new InvalidOperationException("自动标注组件安装后未能通过验证。请检查日志后重试。");
+        }
+    }
+
+    private static async Task<bool> CheckAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
+    {
+        const string probe = """
+            import sys
+            from importlib.metadata import PackageNotFoundError, version
+            from packaging.version import Version
+
+            try:
+                if (version('osam'), version('onnxruntime')) != tuple(sys.argv[1:]):
+                    sys.exit(1)
+                if not Version('6.5') <= Version(version('gdown')) < Version('7'):
+                    sys.exit(1)
+            except PackageNotFoundError:
+                sys.exit(1)
+
+            import onnxruntime
+            import osam
+            if 'CPUExecutionProvider' not in onnxruntime.get_available_providers():
+                sys.exit(1)
+            """;
+        return await RunAsync(CreatePythonStartInfo(status, ["-c", probe, OsamVersion, OnnxRuntimeVersion]), log, ct) == 0;
+    }
+
+    public static ProcessStartInfo CreatePythonStartInfo(EnvironmentStatus status, IEnumerable<string> arguments)
+    {
+        var start = CreateProcess(Path.Combine(status.Prefix, "python.exe"), arguments);
+        start.WorkingDirectory = status.Root;
+        SetTemporaryDirectory(start, status.Root);
+        start.Environment["PATH"] = CondaPath(status.Prefix, start.Environment["PATH"]);
+        start.Environment["CONDA_PREFIX"] = status.Prefix;
+        start.Environment["CONDA_DEFAULT_ENV"] = "yolov8";
+        start.Environment.Remove("PYTHONHOME");
+        start.Environment.Remove("PYTHONPATH");
+        start.Environment.Remove("VIRTUAL_ENV");
+        start.Environment["PYTHONUTF8"] = "1";
+        start.Environment["PYTHONUNBUFFERED"] = "1";
+        start.Environment["PYTHONNOUSERSITE"] = "1";
+        start.Environment["YOLO_CONFIG_DIR"] = Path.Combine(status.Root, "ultralytics-settings");
+        start.Environment["YOLO_AUTOINSTALL"] = "false";
+        start.Environment["ULTRALYTICS_SAFE_LOAD"] = "1";
+        return start;
+    }
+
+    private async Task<EnvironmentStatus?> GetReadyStatusAsync(string conda, Action<string> log, CancellationToken ct)
+    {
+        var status = new EnvironmentStatus(_root, conda, _prefix, "cpu", string.Empty);
+        ProbeResult? probe = await ProbeAsync(status, true, log, ct);
+        if (probe is null || probe.Python != "3.11" || probe.Ultralytics != UltralyticsVersion ||
+            !SupportedWheels.Any(wheel => Matches(wheel, probe)))
+        {
+            return null;
+        }
+
+        string compute = probe.Device == "cpu" ? "CPU" : $"{probe.Name} · CUDA {probe.Cuda}";
+        if (probe.Device == "cpu" && probe.Cuda.Length > 0)
+            log("CUDA 当前不可用，已切换到 CPU。");
+        return status with { Device = probe.Device, Description = $"{compute} · PyTorch {probe.Torch}" };
+    }
+
+    private static bool Matches(Wheel wheel, ProbeResult probe) =>
+        probe.Cuda == wheel.Cuda && probe.Torch == $"{wheel.Torch}+{wheel.Tag}" &&
+        probe.Vision == $"{wheel.Vision}+{wheel.Tag}";
+
+    private static bool Accepts(Wheel wheel, ProbeResult? probe) =>
+        probe is not null && Matches(wheel, probe) && (wheel == CpuWheel || probe.Device != "cpu");
+
+    private static async Task<ProbeResult?> ProbeAsync(EnvironmentStatus status, bool checkUltralytics, Action<string> log, CancellationToken ct)
+    {
+        string packages = Path.Combine(status.Prefix, "Lib", "site-packages");
+        if (!File.Exists(Path.Combine(status.Prefix, "python.exe")) || !Directory.Exists(Path.Combine(packages, "torch")) ||
+            (checkUltralytics && !Directory.Exists(Path.Combine(packages, "ultralytics"))))
+            return null;
+
+        ProbeResult? result = null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            int code = await RunAsync(CreatePythonStartInfo(status, ["-c", ProbeScript, checkUltralytics ? "ready" : "torch"]),
+                line =>
+                {
+                    const string marker = "YOLOSTUDIO_PROBE=";
+                    if (line.StartsWith(marker, StringComparison.Ordinal))
+                        result = JsonSerializer.Deserialize<ProbeResult>(line[marker.Length..]);
+                    else
+                        log(line);
+                }, timeout.Token);
+            return code == 0 ? result : null;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            log("Python 环境验证超时。");
+            return null;
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            log($"无法启动 yolov8 环境中的 Python · {error.Message}");
+            return null;
+        }
+    }
+
+    private async Task<Wheel[]> GetWheelCandidatesAsync(Action<string> log, CancellationToken ct)
+    {
+        if (Environment.GetEnvironmentVariable("CUDA_VISIBLE_DEVICES") is "-1" or "")
+        {
+            log("当前会话使用 CPU。");
+            return [CpuWheel];
+        }
+
+        string? smi = new[]
+        {
+            Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
+        }.Concat(PathEntries("nvidia-smi.exe")).FirstOrDefault(File.Exists);
+
+        var devices = new List<Gpu>();
+        if (smi is not null)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            try
+            {
+                foreach (string query in new[] { "driver_version,compute_cap,name", "driver_version,name" })
+                {
+                    int code = await RunAsync(CreateProcess(smi, [$"--query-gpu={query}", "--format=csv,noheader,nounits"]),
+                        line =>
+                        {
+                            string[] fields = line.Split(',', StringSplitOptions.TrimEntries);
+                            if (fields.Length >= 2 && Version.TryParse(fields[0], out Version? driver))
+                            {
+                                int? compute = fields.Length >= 3 && Version.TryParse(fields[1], out Version? capability)
+                                    ? capability.Major : null;
+                                devices.Add(new Gpu(driver, compute, string.Join(", ", fields.Skip(fields.Length >= 3 ? 2 : 1))));
+                            }
+                        }, timeout.Token);
+                    if (code == 0 && devices.Count > 0)
+                        break;
+                    devices.Clear();
+                }
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                log("NVIDIA 驱动查询超时，将使用 CPU。");
+            }
+            catch (System.ComponentModel.Win32Exception error)
+            {
+                log($"无法查询 NVIDIA 驱动 · {error.Message}");
+            }
+        }
+
+        foreach (Gpu gpu in devices)
+            log($"检测到 {gpu.Name} · 驱动 {gpu.Driver.Major}.{gpu.Driver.Minor:D2}");
+
+        IEnumerable<Wheel> cuda = devices.Any(gpu => gpu.ComputeMajor is >= 10)
+            ? new[] { Cuda128, Cuda126, Cuda118 }
+            : new[] { Cuda126, Cuda128, Cuda118 };
+        Wheel[] choices = cuda.Where(wheel => devices.Any(gpu => gpu.Driver >= wheel.MinimumDriver &&
+            (gpu.ComputeMajor is null || gpu.ComputeMajor >= wheel.MinimumComputeMajor) &&
+            (wheel == Cuda128 || gpu.ComputeMajor is null or < 10))).Append(CpuWheel).ToArray();
+
+        if (choices.Length == 1)
+            log("当前显卡或驱动未匹配到 CUDA 版本，使用 CPU。");
+        return choices;
+    }
+
+    private async Task<string> FindOrInstallCondaAsync(Action<string> log, CancellationToken ct)
+    {
+        foreach (string existing in FindCondaExecutables())
+        {
+            if (await CondaRespondsAsync(existing, log, ct))
+            {
+                log($"使用现有 Miniconda · {BaseFromExecutable(existing)}");
+                return existing;
+            }
+        }
+
+        return await InstallMinicondaAsync(log, ct);
+    }
+
+    private async Task<string> InstallMinicondaAsync(Action<string> log, CancellationToken ct)
+    {
+        ClaimDirectory(_managedConda);
+        PreservePartialDirectory(_managedConda);
+        string installer = Path.Combine(_downloads, InstallerName);
+        if (!await HashMatchesAsync(installer, InstallerHash, ct))
+            await DownloadWithFallbackAsync($"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
+                $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct);
+
+        log("正在为当前用户安装 Miniconda");
+        var start = CreateProcess(installer, []);
+        start.WorkingDirectory = _root;
+        SetTemporaryDirectory(start, _root);
+        start.Environment["CONDA_REGISTER_ENVS"] = "false";
+        Encoding installerEncoding = CodePagesEncodingProvider.Instance.GetEncoding(CultureInfo.InstalledUICulture.TextInfo.OEMCodePage)
+            ?? Encoding.UTF8;
+        start.StandardOutputEncoding = installerEncoding;
+        start.StandardErrorEncoding = installerEncoding;
+        // NSIS requires the unquoted install directory at the end of its command line.
+        start.Arguments = $"/InstallationType=JustMe /AddToPath=0 /RegisterPython=0 /NoRegistry=1 /NoShortcuts=1 /S /D={_managedConda}";
+        string executable = ExecutableFromBase(_managedConda);
+        if (await RunAsync(start, log, ct) != 0 || !File.Exists(executable) || !await CondaRespondsAsync(executable, log, ct))
+            throw new InvalidOperationException($"Miniconda 安装失败。请检查目录写入权限后重试。{_managedConda}");
+
+        return executable;
+    }
+
+    private async Task<bool> CondaRespondsAsync(string executable, Action<string> log, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            Version? version = null;
+            int code = await RunAsync(CreateCondaStartInfo(executable, ["--version"]), line =>
+            {
+                log(line);
+                if (line.StartsWith("conda ", StringComparison.Ordinal) && Version.TryParse(line[6..], out Version? detected))
+                    version = detected;
+            }, timeout.Token);
+            return code == 0 && version is not null && version >= new Version(23, 11);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            log($"Conda 版本查询超时 · {executable}");
+            return false;
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            log($"无法启动 Conda · {error.Message}");
+            return false;
+        }
+    }
+
+    private async Task EnsurePythonAsync(string conda, Action<string> log, CancellationToken ct)
+    {
+        ClaimDirectory(_prefix);
+        var status = new EnvironmentStatus(_root, conda, _prefix, "cpu", string.Empty);
+        var python = new StringBuilder();
+        try
+        {
+            if (File.Exists(Path.Combine(_prefix, "python.exe")) &&
+                await RunAsync(CreatePythonStartInfo(status, ["-c", "import sys, pip; print('.'.join(map(str, sys.version_info[:2])))"]),
+                    line => python.AppendLine(line), ct) == 0 && python.ToString().Trim() == "3.11")
+            {
+                return;
+            }
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            log($"正在修复 yolov8 环境中的 Python · {error.Message}");
+        }
+
+        bool existing = File.Exists(Path.Combine(_prefix, "conda-meta", "history"));
+        if (!existing)
+            PreservePartialDirectory(_prefix);
+        log("正在准备 yolov8 虚拟环境 · Python 3.11");
+        string condaMetadata = Path.Combine(BaseFromExecutable(conda), "conda-meta");
+        bool hasLibmamba = Directory.Exists(condaMetadata) &&
+            Directory.EnumerateFiles(condaMetadata, "conda-libmamba-solver-*.json").Any();
+        var arguments = new List<string>();
+        if (!hasLibmamba)
+            arguments.Add("--no-plugins");
+        arguments.AddRange(
+        [
+            existing ? "install" : "create", "--yes", "--quiet", "--prefix", _prefix,
+            "--solver", hasLibmamba ? "libmamba" : "classic", "--override-channels", "--channel", CondaChannel,
+            "python=3.11", "pip", "vc14_runtime",
+        ]);
+        if (existing)
+            arguments.Add("--force-reinstall");
+        if (await RunAsync(CreateCondaStartInfo(conda, arguments), log, ct) != 0)
+            throw new InvalidOperationException("创建 yolov8 虚拟环境失败。请检查日志中的 Conda 错误后重试。");
+    }
+
+    private ProcessStartInfo CreateCondaStartInfo(string executable, IEnumerable<string> arguments)
+    {
+        var start = CreateProcess(executable, arguments);
+        string condaBase = BaseFromExecutable(executable);
+        start.WorkingDirectory = _root;
+        SetTemporaryDirectory(start, _root);
+        start.Environment["PATH"] = CondaPath(condaBase, start.Environment["PATH"]);
+        start.Environment.Remove("PYTHONHOME");
+        start.Environment.Remove("PYTHONPATH");
+        start.Environment["PYTHONUTF8"] = "1";
+        start.Environment["PYTHONNOUSERSITE"] = "1";
+        start.Environment["CONDA_PKGS_DIRS"] = Path.Combine(_downloads, "conda");
+        start.Environment["CONDA_ENVS_PATH"] = Path.GetDirectoryName(_prefix);
+        start.Environment["CONDA_REGISTER_ENVS"] = "false";
+        start.Environment["CONDA_OFFLINE"] = "false";
+        start.Environment["CONDA_REMOTE_CONNECT_TIMEOUT_SECS"] = "20";
+        start.Environment["CONDA_REMOTE_READ_TIMEOUT_SECS"] = "120";
+        start.Environment["CONDA_REMOTE_MAX_RETRIES"] = "2";
+        return start;
+    }
+
+    private static void SetTemporaryDirectory(ProcessStartInfo start, string root)
+    {
+        string temporary = Path.Combine(root, "temp");
+        Directory.CreateDirectory(temporary);
+        start.Environment["TEMP"] = temporary;
+        start.Environment["TMP"] = temporary;
+    }
+
+    private IEnumerable<string> FindCondaExecutables()
+    {
+        var candidates = new[]
+        {
+            ExecutableFromBase(_managedConda),
+            Environment.GetEnvironmentVariable("CONDA_EXE"),
+            ExecutableFromBase(Environment.GetEnvironmentVariable("CONDA_PREFIX")),
+            ExecutableFromBase(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "miniconda3")),
+            ExecutableFromBase(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "miniconda3")),
+            ExecutableFromBase(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "miniconda3")),
+            ExecutableFromBase(Path.Combine(Path.GetPathRoot(_root)!, "miniconda3")),
+        }.Concat(PathEntries("conda.exe")).Concat(PathEntries("conda.bat").Select(batch =>
+            Path.GetDirectoryName(Path.GetDirectoryName(batch)) is string root ? ExecutableFromBase(root) : null))
+          .Concat(RegisteredMinicondaHomes().Select(ExecutableFromBase));
+
+        return candidates.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(executable =>
+            Path.IsPathFullyQualified(executable) && File.Exists(executable) && IsMiniconda(BaseFromExecutable(executable)));
+    }
+
+    private static IEnumerable<string> RegisteredMinicondaHomes()
+    {
+        if (!OperatingSystem.IsWindows())
+            yield break;
+
+        const string uninstallPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+        foreach (RegistryKey hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        {
+            using RegistryKey? apps = hive.OpenSubKey(uninstallPath);
+            if (apps is null)
+                continue;
+
+            foreach (string name in apps.GetSubKeyNames())
+            {
+                using RegistryKey? app = apps.OpenSubKey(name);
+                if (app?.GetValue("DisplayName") is not string display || !display.StartsWith("Miniconda", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (app.GetValue("InstallLocation") is string location && !string.IsNullOrWhiteSpace(location))
+                    yield return location.Trim('"');
+                else if (app.GetValue("DisplayIcon") is string icon && Path.GetDirectoryName(icon.Trim('"')) is string home)
+                    yield return home;
+            }
+        }
+    }
+
+    private static bool IsMiniconda(string root)
+    {
+        if (Path.GetFileName(root).Contains("miniconda", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        try
+        {
+            return File.ReadLines(Path.Combine(root, "conda-meta", "history")).Take(4)
+                .Any(line => line.Contains("miniconda", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static string BaseFromExecutable(string executable)
+    {
+        string directory = Path.GetDirectoryName(executable)!;
+        return Path.GetFileName(directory).Equals("Scripts", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetDirectoryName(directory) ?? directory : directory;
+    }
+
+    private static string ExecutableFromBase(string? root) =>
+        string.IsNullOrWhiteSpace(root) ? string.Empty : Path.Combine(root, "Scripts", "conda.exe");
+
+    private static IEnumerable<string> PathEntries(string name) => (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+        .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(directory => directory.Trim('"')).Where(Path.IsPathFullyQualified).Select(directory => Path.Combine(directory, name));
+
+    private static string CondaPath(string prefix, string? path) => string.Join(Path.PathSeparator,
+        new[] { prefix, Path.Combine(prefix, "Library", "mingw-w64", "bin"), Path.Combine(prefix, "Library", "usr", "bin"),
+            Path.Combine(prefix, "Library", "bin"), Path.Combine(prefix, "Scripts"), Path.Combine(prefix, "bin"), path });
+
+    private static string OwnerMarker(string directory) => directory + ".yolostudio-owned";
+
+    private static void ClaimDirectory(string directory)
+    {
+        if (File.Exists(OwnerMarker(directory)))
+            return;
+        if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+            throw new InvalidOperationException($"目录内已有其他环境。请选择另一个安装目录。{directory}");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(directory)!);
+        using var marker = File.Open(OwnerMarker(directory), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+    }
+
+    private static void PreservePartialDirectory(string directory)
+    {
+        if (Directory.Exists(directory))
+            Directory.Move(directory, $"{directory}.incomplete-{Guid.NewGuid():N}");
+    }
+
+    private async Task<string> GetUltralyticsArchiveAsync(Action<string> log, CancellationToken ct)
+    {
+        string appDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        string sibling = Path.Combine(Directory.GetParent(appDirectory)?.FullName ?? appDirectory, ArchiveName);
+        string cache = Path.Combine(_downloads, ArchiveName);
+        foreach (string candidate in new[] { sibling, Path.Combine(appDirectory, ArchiveName), cache }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!File.Exists(candidate))
+                continue;
+            try
+            {
+                if (await HashMatchesAsync(candidate, ArchiveHash, ct))
+                {
+                    log($"使用已校验的 Ultralytics 源码包 · {candidate}");
+                    return candidate;
+                }
+                log($"Ultralytics 源码包校验失败 · {candidate}");
+            }
+            catch (IOException error)
+            {
+                log($"无法读取源码包 · {error.Message}");
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                log($"无法读取源码包 · {error.Message}");
+            }
+        }
+
+        await DownloadWithFallbackAsync($"https://gh-proxy.org/{OfficialArchive}", OfficialArchiveDownload, cache, ArchiveHash, log, ct);
+
+        if (!File.Exists(sibling))
+        {
+            try
+            {
+                File.Copy(cache, sibling);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                log($"源码包已保存在 {cache} · {error.Message}");
+            }
+        }
+        return cache;
+    }
+
+    private static async Task DownloadWithFallbackAsync(string primary, string fallback, string destination,
+        string expectedHash, Action<string> log, CancellationToken ct)
+    {
+        try
+        {
+            await DownloadAsync(primary, destination, expectedHash, log, ct);
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested &&
+            error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
+        {
+            log($"下载失败，正在尝试备用地址 · {error.Message}");
+            await DownloadAsync(fallback, destination, expectedHash, log, ct);
+        }
+    }
+
+    private static async Task DownloadAsync(string url, string destination, string expectedHash, Action<string> log, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(15));
+        string partial = destination + $".{Guid.NewGuid():N}.partial";
+        log($"正在下载 · {Path.GetFileName(destination)} · {new Uri(url).Host}");
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.UserAgent.ParseAdd("YoloHelper/1.0");
+            using HttpResponseMessage response = await Downloader.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            response.EnsureSuccessStatusCode();
+            await using (Stream source = await response.Content.ReadAsStreamAsync(timeout.Token))
+            await using (FileStream output = File.Open(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await source.CopyToAsync(output, timeout.Token);
+            }
+
+            if (!await HashMatchesAsync(partial, expectedHash, timeout.Token))
+                throw new InvalidDataException($"下载文件的 SHA-256 校验失败 · {Path.GetFileName(destination)}");
+
+            File.Move(partial, destination, true);
+            log($"下载完成，SHA-256 校验通过 · {Path.GetFileName(destination)}");
+        }
+        finally
+        {
+            if (File.Exists(partial))
+                File.Delete(partial);
+        }
+    }
+
+    private static async Task<bool> HashMatchesAsync(string path, string expectedHash, CancellationToken ct)
+    {
+        if (!File.Exists(path))
+            return false;
+        await using FileStream input = File.OpenRead(path);
+        byte[] sha256 = await SHA256.HashDataAsync(input, ct);
+        return string.Equals(Convert.ToHexString(sha256), expectedHash, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<int> InstallPipAsync(EnvironmentStatus status, string[] packages, Action<string> log, CancellationToken ct)
+    {
+        log("正在使用清华大学 PyPI 镜像安装 Python 依赖。");
+        int exitCode = await RunPipAsync(status, TsinghuaPyPi, packages, log, ct);
+        if (exitCode == 0) return exitCode;
+
+        log($"清华 PyPI 镜像安装失败，正在使用 PyPI 官方源重试 · {PyPi}");
+        return await RunPipAsync(status, PyPi, packages, log, ct);
+    }
+
+    private Task<int> RunPipAsync(EnvironmentStatus status, string index, string[] packages, Action<string> log, CancellationToken ct)
+    {
+        string[] pip =
+        [
+            "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input", "--timeout", "60", "--retries", "2",
+            "--cache-dir", Path.Combine(_downloads, "pip"), "install", "--index-url", index, "--prefer-binary", "--progress-bar", "off",
+        ];
+        var start = CreatePythonStartInfo(status, pip.Concat(packages));
+        start.Environment["PIP_CONFIG_FILE"] = "NUL";
+        return RunAsync(start, log, ct);
+    }
+
+    private static ProcessStartInfo CreateProcess(string executable, IEnumerable<string> arguments)
+    {
+        var start = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        foreach (string argument in arguments)
+            start.ArgumentList.Add(argument);
+        return start;
+    }
+
+    private static async Task<int> RunAsync(ProcessStartInfo startInfo, Action<string> log, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"无法启动 {startInfo.FileName}");
+        using CancellationTokenRegistration cancel = ct.Register(() =>
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        });
+        Task output = ReadLinesAsync(process.StandardOutput, log, ct);
+        Task errors = ReadLinesAsync(process.StandardError, log, ct);
+        await Task.WhenAll(process.WaitForExitAsync(ct), output, errors);
+        return process.ExitCode;
+    }
+
+    private static async Task ReadLinesAsync(StreamReader stream, Action<string> log, CancellationToken ct)
+    {
+        while (await stream.ReadLineAsync(ct) is string line)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+                log(line);
+        }
+    }
+
+    private sealed record Wheel(string Tag, string Torch, string Vision, string Cuda, Version MinimumDriver, int MinimumComputeMajor,
+        string TorchSha256, string VisionSha256)
+    {
+        public string DisplayName => Cuda.Length == 0 ? "CPU" : $"CUDA {Cuda}";
+
+        public string[] PackageUrls() => [PackageUrl("torch", Torch, TorchSha256), PackageUrl("torchvision", Vision, VisionSha256)];
+
+        // These pinned Windows x64 wheels come from PyTorch. The pip index resolves their dependencies.
+        private string PackageUrl(string package, string version, string hash) =>
+            $"https://download-r2.pytorch.org/whl/{Tag}/{package}-{version}%2B{Tag}-cp311-cp311-win_amd64.whl#sha256={hash}";
+    }
+
+    private sealed record Gpu(Version Driver, int? ComputeMajor, string Name);
+
+    private sealed record ProbeResult(string Python, string Torch, string Vision, string Cuda,
+        string Device, string Name, string Ultralytics);
+}

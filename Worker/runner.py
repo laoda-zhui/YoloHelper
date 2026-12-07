@@ -1,0 +1,168 @@
+import argparse
+import json
+import os
+import shutil
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+os.environ['ULTRALYTICS_SAFE_LOAD'] = '1'
+os.environ['YOLO_AUTOINSTALL'] = 'false'
+
+import torch
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from ultralytics import YOLO, settings
+from ultralytics.nn import tasks
+
+import auto_annotation
+
+
+TASK_SUFFIX = {'detect': '', 'segment': '-seg', 'pose': '-pose', 'obb': '-obb'}
+COLORS = ['#38BDF8', '#A3E635', '#FBBF24', '#F472B6', '#C4B5FD', '#2DD4BF', '#FB923C']
+EVENT_PREFIX = 'YOLO_STUDIO_EVENT '
+
+
+def emit(kind, **values):
+    print(EVENT_PREFIX + json.dumps({'kind': kind, **values}, ensure_ascii=False), flush=True)
+
+
+def cached_weight(task, size, cache):
+    filename = f'yolov8{size}{TASK_SUFFIX[task]}.pt'
+    cache.mkdir(parents=True, exist_ok=True)
+    weight = cache / filename
+    if weight.is_file():
+        return weight
+
+    emit('state', message=f'正在下载官方权重 {filename}')
+    download = cache / f'{filename}.{os.getpid()}.part'
+    url = f'https://github.com/ultralytics/assets/releases/download/v8.4.0/{filename}'
+    try:
+        request = Request(url, headers={'User-Agent': 'YoloHelper/1.4'})
+        with urlopen(request, timeout=60) as response, download.open('wb') as output:
+            shutil.copyfileobj(response, output)
+        if download.stat().st_size < 100_000:
+            raise ValueError(f'下载的 {filename} 权重文件不完整')
+        os.replace(download, weight)
+    finally:
+        download.unlink(missing_ok=True)
+    return weight
+
+
+def train(args):
+    weight = cached_weight(args.task, args.size, args.cache)
+    model = YOLO(str(weight), task=args.task)
+    model.add_callback('on_train_epoch_end', lambda trainer: emit('epoch', done=trainer.epoch + 1, total=args.epochs))
+    options = {'flipud': 0.0, 'fliplr': 0.0} if args.custom_pose else {}
+    model.train(data=str(args.data), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
+                device=args.device, workers=0, seed=42, project=str(args.output.parent),
+                name=args.output.name, exist_ok=True, **options)
+    best = args.output / 'weights' / 'best.pt'
+    if not best.is_file():
+        raise RuntimeError('训练结束后未找到 best.pt')
+    emit('complete', output=str(best))
+
+
+def get_font(size):
+    windows_fonts = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts'
+    for name in ('msyh.ttc', 'Deng.ttf', 'arial.ttf'):
+        font = windows_fonts / name
+        if font.is_file():
+            return ImageFont.truetype(str(font), size)
+    return ImageFont.load_default()
+
+
+def render(result, image, model):
+    draw = ImageDraw.Draw(image)
+    line_width = max(2, round(min(image.size) / 270))
+    font = get_font(max(12, line_width * 4))
+
+    def draw_label(anchor, value, color):
+        box = draw.textbbox((0, 0), value, font=font)
+        width, height = box[2] - box[0] + 8, box[3] - box[1] + 6
+        x = max(0, min(int(anchor[0]), image.width - width))
+        y = max(0, min(int(anchor[1]) - height, image.height - height))
+        draw.rectangle((x, y, x + width, y + height), fill=color)
+        draw.text((x + 4 - box[0], y + 3 - box[1]), value, fill='#111827', font=font)
+
+    if result.obb is not None:
+        for points, score, class_id in zip(result.obb.xyxyxyxy.tolist(), result.obb.conf.tolist(), result.obb.cls.tolist()):
+            corners = [tuple(point) for point in points]
+            color = COLORS[int(class_id) % len(COLORS)]
+            draw.line(corners + [corners[0]], fill=color, width=line_width, joint='curve')
+            draw_label(min(corners, key=lambda point: point[1]), f'{result.names[int(class_id)]} {score:.2f}', color)
+        return len(result.obb)
+
+    if result.boxes is None:
+        return 0
+    masks = result.masks.xy if result.masks is not None else None
+    points = result.keypoints.xy.tolist() if result.keypoints is not None else None
+    confidence = result.keypoints.conf.tolist() if result.keypoints is not None and result.keypoints.conf is not None else None
+    keypoint_names = getattr(model.model, 'kpt_names', None) or {}
+
+    for index, (box, score, class_id) in enumerate(zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(), result.boxes.cls.tolist())):
+        color = COLORS[int(class_id) % len(COLORS)]
+        if masks is not None and len(masks[index]) >= 3:
+            polygon = [tuple(vertex) for vertex in masks[index]]
+            draw.line(polygon + [polygon[0]], fill=color, width=line_width, joint='curve')
+        else:
+            draw.rectangle(box, outline=color, width=line_width)
+        draw_label(box[:2], f'{result.names[int(class_id)]} {score:.2f}', color)
+        if points is not None:
+            names = keypoint_names.get(int(class_id), keypoint_names.get(str(int(class_id)), [])) if isinstance(keypoint_names, dict) else keypoint_names
+            for number, (x, y) in enumerate(points[index]):
+                if confidence is not None and confidence[index][number] < 0.5:
+                    continue
+                radius = line_width + 1
+                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color, outline='#111827')
+                label = str(names[number]) if names and number < len(names) else str(number + 1)
+                draw.text((x + radius + 1, y), label, font=font, fill=color, stroke_width=1, stroke_fill='#111827')
+    return len(result.boxes)
+
+
+def predict(args):
+    if args.model.suffix.lower() != '.pt' or not args.model.is_file():
+        raise ValueError('请选择存在的 Ultralytics .pt 文件')
+    model = YOLO(str(args.model))
+    if model.task not in TASK_SUFFIX:
+        raise ValueError('模型类型不受支持。请选择检测、分割、关键点或旋转框权重。')
+
+    with Image.open(args.image) as source:
+        image = ImageOps.exif_transpose(source).convert('RGB')
+    result = model.predict(source=image, device=args.device, verbose=False)[0].cpu()
+    count = render(result, image, model)
+    image.save(args.output, 'PNG')
+    emit('complete', output=str(args.output), task=model.task, count=count)
+
+
+def main():
+    if not hasattr(torch.serialization, 'get_unsafe_globals_in_checkpoint') or not tasks._SafeLoad.SUPPORTED:
+        raise RuntimeError('受限权重加载需要 PyTorch 2.6 或以上版本。请重新部署环境。')
+    settings.update({'sync': False})
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest='command', required=True)
+    training = commands.add_parser('train')
+    training.add_argument('--task', choices=TASK_SUFFIX, required=True)
+    training.add_argument('--size', choices=tuple('nsmlx'), required=True)
+    training.add_argument('--cache', type=Path, required=True)
+    training.add_argument('--data', type=Path, required=True)
+    training.add_argument('--epochs', type=int, required=True)
+    training.add_argument('--imgsz', type=int, required=True)
+    training.add_argument('--batch', type=int, required=True)
+    training.add_argument('--custom-pose', action='store_true')
+    inference = commands.add_parser('predict')
+    inference.add_argument('--model', type=Path, required=True)
+    inference.add_argument('--image', type=Path, required=True)
+    auto_annotation.add_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
+    for command in (training, inference):
+        command.add_argument('--device', required=True)
+        command.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if args.command == 'train':
+        train(args)
+    elif args.command == 'predict':
+        predict(args)
+    else:
+        auto_annotation.run(args, emit)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,238 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using YoloStudio.Data;
+
+namespace YoloStudio.Services;
+
+internal sealed record TrainingRun(string Project, YoloTask Task, string Size, DateTimeOffset FinishedAt, string Device, string WeightPath, string OutputDirectory)
+{
+    public string DisplayName => $"{Project} · {TaskName(Task)} · YOLOv8{Size} · {FinishedAt.LocalDateTime:MM-dd HH:mm}";
+
+    public static string TaskName(YoloTask task) => task switch
+    {
+        YoloTask.Detect => "矩形框检测",
+        YoloTask.Segment => "实例分割",
+        YoloTask.Pose => "关键点",
+        YoloTask.Obb => "旋转框",
+        _ => throw new ArgumentOutOfRangeException(nameof(task))
+    };
+}
+
+internal sealed record Prediction(string Output, string Task, int Count);
+internal sealed record AutoAnnotationShape(string ClassName, double Score, double[][] Points, double[][] Keypoints, string[] KeypointNames);
+internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotationShape[] Shapes)
+{
+    public bool IsRegion { get; init; }
+}
+internal sealed record AutoAnnotationRegion(string Label, System.Windows.Rect Bounds);
+
+internal static class YoloRunner
+{
+    private const string EventPrefix = "YOLO_STUDIO_EVENT ";
+    private static readonly Regex TerminalCommands = new("\u001b\\[[0-?]*[ -/]*[@-~]", RegexOptions.CultureInvariant);
+
+    public static IReadOnlyList<TrainingRun> GetHistory(string root)
+    {
+        var directory = Path.Combine(root, "runs");
+        if (!Directory.Exists(directory)) return [];
+
+        var history = new List<TrainingRun>();
+        foreach (var entry in Directory.EnumerateDirectories(directory))
+        {
+            var record = Path.Combine(entry, "history.json");
+            if (!File.Exists(record)) continue;
+            try
+            {
+                var item = JsonSerializer.Deserialize<TrainingRun>(File.ReadAllText(record));
+                if (item is not null && Enum.IsDefined(item.Task) && File.Exists(item.WeightPath)) history.Add(item);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // A damaged or unreadable record does not prevent other runs from loading.
+            }
+        }
+
+        return history.OrderByDescending(item => item.FinishedAt).ToArray();
+    }
+
+    public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
+        string size, int epochs, int imageSize, int batch, Action<string> log, Action<int, int> progress, CancellationToken ct)
+    {
+        var job = Path.Combine(environment.Root, "runs", NewId());
+        Directory.CreateDirectory(job);
+        var dataset = await Task.Run(() => DatasetExporter.Export(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
+        log($"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。");
+        var output = Path.Combine(job, "trained");
+        var arguments = new List<string>
+        {
+            "train", "--task", project.Task.ToString().ToLowerInvariant(), "--size", size,
+            "--cache", Path.Combine(environment.Root, "weights"), "--data", dataset.YamlPath,
+            "--epochs", epochs.ToString(CultureInfo.InvariantCulture), "--imgsz", imageSize.ToString(CultureInfo.InvariantCulture),
+            "--batch", batch.ToString(CultureInfo.InvariantCulture), "--device", device, "--output", output
+        };
+        if (project.Task == YoloTask.Pose && !project.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames))
+            arguments.Add("--custom-pose");
+
+        var result = await RunAsync(environment, arguments, log, progress, Path.Combine(job, "train.log"), ct).ConfigureAwait(false);
+        var weight = Path.Combine(output, "weights", "best.pt");
+        if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("训练结果里没有可用的 best.pt。");
+        var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job);
+        var record = Path.Combine(job, "history.json");
+        File.WriteAllText(record + ".tmp", JsonSerializer.Serialize(run));
+        File.Move(record + ".tmp", record);
+        return run;
+    }
+
+    public static async Task<Prediction> PredictAsync(EnvironmentStatus environment, string device, string model,
+        string image, Action<string> log, CancellationToken ct)
+    {
+        var job = Path.Combine(environment.Root, "temp", "predict-" + NewId());
+        Directory.CreateDirectory(job);
+        try
+        {
+            var modelCopy = Path.Combine(job, "model.pt");
+            var imageCopy = Path.Combine(job, "source.png");
+            await CopyAsync(model, modelCopy, ct).ConfigureAwait(false);
+            await Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                using var source = File.OpenRead(image);
+                ProjectImageFile.WritePng(ProjectImageFile.Decode(source), imageCopy);
+            }, ct).ConfigureAwait(false);
+            var outputDirectory = Path.Combine(environment.Root, "predictions");
+            Directory.CreateDirectory(outputDirectory);
+            var output = Path.Combine(outputDirectory, Path.GetFileName(job) + ".png");
+            var result = await RunAsync(environment, ["predict", "--model", modelCopy, "--image", imageCopy, "--device", device,
+                "--output", output], log, null, null, ct).ConfigureAwait(false);
+            if (!File.Exists(output)) throw new InvalidOperationException("识别结束后未找到结果图。");
+            return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32());
+        }
+        finally
+        {
+            try { Directory.Delete(job, true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    public static async Task<AutoAnnotationResult> AnnotateAsync(EnvironmentStatus environment, string device, YoloTask task,
+        string image, string? model, string? prompt, double confidence, Action<string> log, CancellationToken ct,
+        AutoAnnotationRegion? region = null)
+    {
+        var job = Path.Combine(environment.Root, "temp", "annotate-" + NewId());
+        Directory.CreateDirectory(job);
+        try
+        {
+            var output = Path.Combine(job, "annotations.json");
+            var arguments = new List<string>
+            {
+                "annotate", "--task", task.ToString().ToLowerInvariant(), "--image", image, "--output", output,
+                "--confidence", confidence.ToString(CultureInfo.InvariantCulture), "--device", device
+            };
+            if (model is not null)
+            {
+                var modelCopy = Path.Combine(job, "model.pt");
+                await CopyAsync(model, modelCopy, ct).ConfigureAwait(false);
+                arguments.AddRange(["--model", modelCopy]);
+            }
+            else if (prompt is not null)
+            {
+                await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct).ConfigureAwait(false);
+                arguments.AddRange(["--prompt", prompt]);
+            }
+            else if (region is not null)
+            {
+                await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct).ConfigureAwait(false);
+                var bounds = region.Bounds;
+                arguments.Add("--box");
+                arguments.AddRange(new[] { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom }.Select(value => value.ToString(CultureInfo.InvariantCulture)));
+                arguments.AddRange(["--label", region.Label]);
+            }
+            else throw new ArgumentException("请输入提示词或选择模型。");
+
+            await RunAsync(environment, arguments, log, null, null, ct).ConfigureAwait(false);
+            if (!File.Exists(output)) throw new InvalidOperationException("自动标注结束后未找到候选结果。");
+            await using var file = File.OpenRead(output);
+            var annotations = await JsonSerializer.DeserializeAsync<AutoAnnotationResult>(file,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web), ct).ConfigureAwait(false);
+            return annotations is { Width: > 0, Height: > 0, Shapes: not null }
+                ? annotations with { IsRegion = region is not null } : throw new InvalidOperationException("自动标注结果格式无效。");
+        }
+        finally
+        {
+            try { Directory.Delete(job, true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static async Task CopyAsync(string source, string destination, CancellationToken ct)
+    {
+        await using var input = File.OpenRead(source);
+        await using var output = File.Create(destination);
+        await input.CopyToAsync(output, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IEnumerable<string> arguments,
+        Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var script = Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py");
+        var start = EnvironmentService.CreatePythonStartInfo(environment, ["-u", script, .. arguments]);
+        start.StandardOutputEncoding = Encoding.UTF8;
+        start.StandardErrorEncoding = Encoding.UTF8;
+        start.Environment["PYTHONUTF8"] = "1";
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("未能启动 YOLO 运行进程。");
+        using var cancellation = ct.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        });
+        using var file = logPath is null ? null : new StreamWriter(logPath) { AutoFlush = true };
+        using var synchronizedLog = file is null ? null : TextWriter.Synchronized(file);
+        JsonElement? result = null;
+        var errors = new Queue<string>();
+
+        async Task ReadAsync(StreamReader stream, bool standardError)
+        {
+            while (await stream.ReadLineAsync().ConfigureAwait(false) is { } rawLine)
+            {
+                var line = TerminalCommands.Replace(rawLine, "");
+                if (line.Length == 0) continue;
+                synchronizedLog?.WriteLine(line);
+                if (!standardError && line.StartsWith(EventPrefix, StringComparison.Ordinal))
+                {
+                    using var document = JsonDocument.Parse(line.AsMemory(EventPrefix.Length));
+                    var message = document.RootElement;
+                    switch (message.GetProperty("kind").GetString())
+                    {
+                        case "complete": result = message.Clone(); break;
+                        case "epoch": progress?.Invoke(message.GetProperty("done").GetInt32(), message.GetProperty("total").GetInt32()); break;
+                        case "state": log(message.GetProperty("message").GetString()!); break;
+                    }
+                    continue;
+                }
+                if (standardError)
+                {
+                    errors.Enqueue(line);
+                    if (errors.Count > 5) errors.Dequeue();
+                }
+                log(line);
+            }
+        }
+
+        await Task.WhenAll(ReadAsync(process.StandardOutput, false), ReadAsync(process.StandardError, true),
+            process.WaitForExitAsync()).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (process.ExitCode != 0 || result is null)
+        {
+            var detail = string.Join(Environment.NewLine, errors);
+            throw new InvalidOperationException(detail.Length == 0 ? $"YOLO 进程退出，错误代码 {process.ExitCode}。" : detail);
+        }
+        return result.Value;
+    }
+
+    private static string NewId() => $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
+}

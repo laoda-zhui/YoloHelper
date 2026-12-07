@@ -1,0 +1,271 @@
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+from ultralytics import YOLO
+from ultralytics.utils import ops
+
+
+DETECTOR = 'yoloworld:latest'
+SEGMENTER = 'efficientsam:10m'
+MAX_SHAPES = 100
+
+
+def add_arguments(command, tasks):
+    command.add_argument('--task', choices=tasks, required=True)
+    command.add_argument('--image', type=Path, required=True)
+    command.add_argument('--output', type=Path, required=True)
+    command.add_argument('--confidence', type=float, required=True)
+    command.add_argument('--device', required=True)
+    source = command.add_mutually_exclusive_group(required=True)
+    source.add_argument('--model', type=Path)
+    source.add_argument('--prompt')
+    source.add_argument('--box', type=float, nargs=4, metavar=('X1', 'Y1', 'X2', 'Y2'))
+    command.add_argument('--label')
+
+
+def prompt_classes(value):
+    classes = {}
+    for entry in value.replace('，', ',').replace('\n', ',').split(','):
+        entry = entry.strip()
+        if not entry:
+            continue
+        name, separator, text = entry.partition('=')
+        name = name.strip()
+        text = text.strip() if separator else name
+        if not text or not name or len(text) > 80 or len(name) > 80:
+            raise ValueError('每组类别和提示词需要 1–80 个字符，例如 杯子=cup。')
+        key = text.casefold()
+        if key in classes:
+            raise ValueError(f'提示词重复：{text}')
+        classes[key] = (text, name)
+    if not 1 <= len(classes) <= 30:
+        raise ValueError('请输入 1–30 个用逗号分隔的类别，例如 杯子=cup,手机=cell phone。')
+    return classes
+
+
+def shape(name, score, points, keypoints=None, keypoint_names=None):
+    return {
+        'className': str(name), 'score': float(score), 'points': points,
+        'keypoints': keypoints or [], 'keypointNames': keypoint_names or [],
+    }
+
+
+def rectangle(box, size):
+    points = np.asarray(box, dtype=float).reshape(2, 2)
+    if not np.isfinite(points).all():
+        return None
+    points = np.clip(points, (0, 0), size)
+    if (points[1] - points[0] < 1).any():
+        return None
+    return points.tolist()
+
+
+def oriented_rectangle(points, size):
+    corners = np.asarray(points, dtype=float)
+    if not np.isfinite(corners).all():
+        return None
+    center = corners.mean(axis=0)
+    if ((center <= 0) | (center >= size)).any():
+        return None
+    offsets = corners - center
+    if min(np.linalg.norm(corners[1] - corners[0]), np.linalg.norm(corners[2] - corners[1])) < 1:
+        return None
+    # Uniformly shrink edge-clipped predictions to keep their right angles.
+    scale = 1.0
+    for axis, limit in enumerate(size):
+        scale = min(scale, center[axis] / -offsets[:, axis].min(), (limit - center[axis]) / offsets[:, axis].max())
+    fitted = corners if scale == 1 else center + offsets * scale
+    if min(np.linalg.norm(fitted[1] - fitted[0]), np.linalg.norm(fitted[2] - fitted[1])) < 1:
+        return None
+    return fitted.tolist()
+
+
+def largest_contour(mask):
+    contours, _ = cv2.findContours(np.asarray(mask, dtype=np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return None
+    contour = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(contour) < 1:
+        return None
+    perimeter = cv2.arcLength(contour, True)
+    for error in (0.0015, 0.003, 0.006, 0.012):
+        simplified = cv2.approxPolyDP(contour, max(0.7, error * perimeter), True).reshape(-1, 2)
+        if 3 <= len(simplified) <= 160 and len(np.unique(simplified, axis=0)) == len(simplified):
+            return simplified.astype(float)
+    hull = cv2.convexHull(contour).reshape(-1, 2)
+    return hull.astype(float) if len(hull) >= 3 else None
+
+
+def pose_names(model, class_id):
+    names = getattr(model.model, 'kpt_names', None) or {}
+    if isinstance(names, dict):
+        names = names.get(class_id, names.get(str(class_id), []))
+    return [str(name) for name in names] if isinstance(names, (list, tuple)) else []
+
+
+def pose_points(raw, bounds):
+    points = []
+    (left, top), (right, bottom) = bounds
+    for point in raw:
+        x, y = point[:2]
+        if (len(point) == 2 or point[2] >= 0.5) and left <= x <= right and top <= y <= bottom:
+            points.append([x, y, 2])
+        else:
+            points.append([0, 0, 0])
+    return points
+
+
+def from_yolo(args, image):
+    if args.model.suffix.lower() != '.pt' or not args.model.is_file():
+        raise ValueError('请选择存在的 Ultralytics .pt 权重。')
+    model = YOLO(str(args.model))
+    if model.task != args.task:
+        raise ValueError(f'权重任务为 {model.task}，当前项目任务为 {args.task}。请选择同类任务的权重。')
+    result = model.predict(source=image, device=args.device, conf=args.confidence, max_det=MAX_SHAPES, verbose=False)[0].cpu()
+    shapes = []
+    if args.task == 'obb':
+        if result.obb is not None:
+            for corners, score, class_index in zip(result.obb.xyxyxyxy.tolist(), result.obb.conf.tolist(), result.obb.cls.tolist()):
+                points = oriented_rectangle(corners, image.size)
+                if points:
+                    shapes.append(shape(result.names[int(class_index)], score, points))
+        return shapes
+    if result.boxes is None:
+        return shapes
+    boxes = result.boxes
+    keypoints = result.keypoints.data.tolist() if result.keypoints is not None else None
+    masks = result.masks.data.numpy() if result.masks is not None else None
+    for i, (box, score, class_index) in enumerate(zip(boxes.xyxy.tolist(), boxes.conf.tolist(), boxes.cls.tolist())):
+        class_id = int(class_index)
+        points = rectangle(box, image.size)
+        if points is None:
+            continue
+        if args.task == 'segment':
+            contour = None if masks is None else largest_contour(masks[i])
+            if contour is None:
+                continue
+            points = ops.scale_coords(masks.shape[1:], contour, result.orig_shape).tolist()
+        if args.task == 'pose':
+            landmarks = [] if keypoints is None else pose_points(keypoints[i], points)
+            if any(point[2] for point in landmarks):
+                shapes.append(shape(result.names[class_id], score, points, landmarks, pose_names(model, class_id)))
+        else:
+            shapes.append(shape(result.names[class_id], score, points))
+    return shapes
+
+
+def load_model(client, model, emit):
+    info = client.show(model)
+    if info.size is None:
+        total = '' if info.download_size is None else f'（约 {round(info.download_size / 1_000_000)} MB）'
+        emit('state', message=f'正在下载自动标注模型 {model}{total}，仅首次使用需要联网。')
+        prior = None
+
+        def report(progress):
+            nonlocal prior
+            full = progress.get('total')
+            if not full:
+                return
+            percent = min(100, int(progress['completed'] * 100 / full)) // 10 * 10
+            stage = (progress['status'], percent)
+            if stage != prior:
+                prior = stage
+                emit('state', message=f'正在下载 {model} · {stage[0].removeprefix("pulling ")} · {percent}%')
+
+        client.pull(model, progress=report)
+    emit('state', message=f'正在加载自动标注模型 {model}（CPU）')
+    client.load(model, keep_alive=-1)
+    return info
+
+
+def model_image(image, info):
+    height, width = info.input_shape(height=image.height, width=image.width)
+    if image.width > width or image.height > height:
+        image = image.resize((max(1, width), max(1, height)), Image.Resampling.BILINEAR)
+    return np.asarray(image)
+
+
+def osam_box(annotation, source_size, image_size):
+    box = annotation.bounding_box
+    if box is None:
+        return None
+    scale_x = image_size[0] / source_size[0]
+    scale_y = image_size[1] / source_size[1]
+    return rectangle((box.xmin * scale_x, box.ymin * scale_y, (box.xmax + 1) * scale_x, (box.ymax + 1) * scale_y), image_size)
+
+
+def segment_box(client, frame, box, original_size):
+    # OSAM returns an object mask cropped to the predicted bbox, in input-frame pixels.
+    height, width = frame.shape[:2]
+    scale = np.array((width / original_size[0], height / original_size[1]))
+    prompt = np.clip(np.asarray(box) * scale, (0, 0), (width - 1, height - 1)).ravel()
+    results = client.segment(SEGMENTER, frame, box=prompt, keep_alive=-1)
+    if not results:
+        return None
+    result = results[0]
+    if result.mask is None or result.bounding_box is None:
+        return None
+    contour = largest_contour(result.mask)
+    if contour is None:
+        return None
+    offset = np.array((result.bounding_box.xmin, result.bounding_box.ymin))
+    return ((contour + offset) / scale).tolist()
+
+
+def from_osam(args, image, emit):
+    if args.task not in ('detect', 'segment'):
+        raise ValueError('文字自动标注适用于矩形框检测和实例分割。关键点和旋转框请选择本地模型。')
+    if args.box is not None and (args.task != 'segment' or not args.label or not args.label.strip()):
+        raise ValueError('框选辅助需要实例分割项目和类别名称。')
+    try:
+        import osam
+    except ModuleNotFoundError as exc:
+        raise RuntimeError('自动标注依赖尚未安装。请重新准备自动标注环境。') from exc
+
+    # In-process CPU inference keeps source images on this PC and works without CUDA.
+    with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
+        if args.box is not None:
+            box = rectangle(args.box, image.size)
+            if box is None:
+                raise ValueError('框选范围太小，请重新框选目标。')
+            frame = model_image(image, load_model(client, SEGMENTER, emit))
+            contour = segment_box(client, frame, box, image.size)
+            return [] if contour is None else [shape(args.label.strip(), 1, contour)]
+
+        classes = prompt_classes(args.prompt)
+        frame = model_image(image, load_model(client, DETECTOR, emit))
+        emit('state', message='正在根据提示词寻找目标。')
+        predictions = client.segment(DETECTOR, frame, texts=[text for text, _ in classes.values()],
+                                     include_masks=False, score_threshold=args.confidence,
+                                     max_annotations=MAX_SHAPES, keep_alive=-1)
+        candidates = []
+        for prediction in predictions:
+            label = classes.get((prediction.text or '').casefold())
+            points = osam_box(prediction, frame.shape[1::-1], image.size)
+            if label is not None and points is not None and prediction.score is not None:
+                candidates.append((label[1], prediction.score, points))
+        if args.task == 'detect' or not candidates:
+            return [shape(name, score, points) for name, score, points in candidates]
+
+        frame = model_image(image, load_model(client, SEGMENTER, emit))
+        emit('state', message=f'正在生成 {len(candidates)} 个目标的分割轮廓。')
+        shapes = []
+        for name, score, points in candidates:
+            contour = segment_box(client, frame, points, image.size)
+            if contour is not None:
+                shapes.append(shape(name, score, contour))
+        return shapes
+
+
+def run(args, emit):
+    if not 0 <= args.confidence <= 1:
+        raise ValueError('置信度必须在 0 到 1 之间。')
+    with Image.open(args.image) as source:
+        image = ImageOps.exif_transpose(source).convert('RGB')
+    shapes = from_yolo(args, image) if args.model is not None else from_osam(args, image, emit)
+    output = {'width': image.width, 'height': image.height, 'shapes': shapes}
+    args.output.write_text(json.dumps(output, ensure_ascii=False, allow_nan=False), encoding='utf-8')
+    emit('complete', output=str(args.output), task=args.task, count=len(shapes))

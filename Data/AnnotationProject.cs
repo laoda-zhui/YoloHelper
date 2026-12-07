@@ -1,0 +1,174 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Media.Imaging;
+
+namespace YoloStudio.Data;
+
+public enum YoloTask { Detect, Segment, Pose, Obb }
+
+public readonly record struct LabelPoint(double X, double Y);
+public readonly record struct PosePoint(double X, double Y, int Visibility);
+
+public sealed class LabelCategory
+{
+    public int Id { get; init; }
+    public string Name { get; set; } = "";
+}
+
+public sealed class ImageAnnotation
+{
+    public int ClassId { get; set; }
+    public List<LabelPoint> Points { get; set; } = [];
+    public List<PosePoint> Keypoints { get; set; } = [];
+}
+
+public sealed class ProjectImage
+{
+    public string Id { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string OriginalName { get; set; } = "";
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool IsNegative { get; set; }
+    public List<ImageAnnotation> Annotations { get; set; } = [];
+}
+
+public sealed record ImportResult(IReadOnlyList<ProjectImage> Added, int SkippedCount, IReadOnlyList<string> Errors);
+
+public sealed class AnnotationProject
+{
+    internal const string MetadataFile = "project.json";
+
+    internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public string Name { get; init; } = "";
+    public YoloTask Task { get; init; }
+    public IReadOnlyList<string> KeypointNames { get; init; } = [];
+    public List<LabelCategory> Categories { get; init; } = [];
+    public List<ProjectImage> Images { get; init; } = [];
+
+    [JsonInclude]
+    public int NextCategoryId { get; private set; }
+
+    [JsonIgnore]
+    public string DirectoryPath { get; internal set; } = "";
+
+    public override string ToString() => Name;
+
+    public string GetImagePath(ProjectImage image)
+    {
+        if (image.Id.Length != 64 || image.Id.Any(character => !Uri.IsHexDigit(character)) ||
+            !string.Equals(image.FileName, image.Id + ".png", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("项目包含无效的图片文件名。");
+        }
+
+        return Path.Combine(DirectoryPath, "images", image.FileName);
+    }
+
+    public LabelCategory AddCategory(string name)
+    {
+        var category = new LabelCategory
+        {
+            Id = Math.Max(NextCategoryId, Categories.Select(item => item.Id).DefaultIfEmpty(-1).Max() + 1),
+            Name = ValidateCategoryName(name)
+        };
+        NextCategoryId = category.Id + 1;
+        Categories.Add(category);
+        return category;
+    }
+
+    public string ValidateCategoryName(string name, int? categoryId = null)
+    {
+        name = name.Trim();
+        if (name.Length == 0 || name.Any(char.IsControl))
+            throw new InvalidOperationException("请输入有效的类别名称。");
+        if (Categories.Any(category => category.Id != categoryId &&
+                string.Equals(name, category.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"类别“{name}”已存在。");
+        return name;
+    }
+
+    public void Save()
+    {
+        if (string.IsNullOrEmpty(DirectoryPath))
+            throw new InvalidOperationException("项目的保存目录未设置。");
+
+        string destination = Path.Combine(DirectoryPath, MetadataFile);
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        Directory.CreateDirectory(DirectoryPath);
+        try
+        {
+            using (FileStream stream = File.Create(temporary))
+                JsonSerializer.Serialize(stream, this, JsonOptions);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    public ImportResult ImportFiles(IEnumerable<string> paths)
+    {
+        var added = new List<ProjectImage>();
+        var errors = new List<string>();
+        var existing = Images.Select(image => image.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int skipped = 0;
+        foreach (string path in paths)
+        {
+            try
+            {
+                using FileStream source = File.OpenRead(path);
+                string id = Convert.ToHexStringLower(SHA256.HashData(source));
+                if (existing.Contains(id))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                source.Position = 0;
+                BitmapSource bitmap = ProjectImageFile.Decode(source);
+                var image = new ProjectImage
+                {
+                    Id = id,
+                    FileName = id + ".png",
+                    OriginalName = Path.GetFileName(path),
+                    Width = bitmap.PixelWidth,
+                    Height = bitmap.PixelHeight
+                };
+                ProjectImageFile.WritePng(bitmap, GetImagePath(image));
+                Images.Add(image);
+                added.Add(image);
+                existing.Add(id);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
+                NotSupportedException or FormatException or ArgumentException or InvalidOperationException)
+            {
+                errors.Add($"{Path.GetFileName(path)}：{error.Message}");
+            }
+        }
+
+        if (added.Count > 0)
+        {
+            try
+            {
+                Save();
+            }
+            catch
+            {
+                Images.RemoveRange(Images.Count - added.Count, added.Count);
+                throw;
+            }
+        }
+
+        return new ImportResult(added, skipped, errors);
+    }
+}
