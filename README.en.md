@@ -49,7 +49,7 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 ![Model training with project, model size, epoch, image size, and batch size controls](docs/images/training-en.png)
 
 1. Choose a labeled project. Include at least two images with labeled objects for training and validation. The training split needs examples of every class.
-2. Choose a model size. Try `n` for a first run, `s` for lightweight use, `m` for general GPU training, or `l` and `x` when GPU memory and training time are available. Set the epochs, image size, and batch size, then select **Start training**.
+2. Choose a model size. Try `n` for a first run, `s` for lightweight use, `m` for general GPU training, or `l` and `x` when GPU memory and training time are available. **Training parameters** opens expanded. The recommendation row suggests starting values based on eligible labeled and negative images, model size, and whether training uses CPU or GPU. Hover over **?** for each parameter's meaning. Enter your own epochs, image size, and batch size, then select **Start training**.
 3. Follow the **Training log**. Select **Open latest results** after completion to find `trained\weights\best.pt`, or choose the run directly from the prediction history.
 4. Select **Export ONNX**, pick the latest weights for the current project or a local `.pt` file, and save an `.onnx` model with a fixed 640 × 640 input. [Export instructions in Chinese](USER_GUIDE.md#导出-onnx)
 
@@ -98,7 +98,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.9.1 -ZipPath .\YoloHelper-1.9.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.9.2 -ZipPath .\YoloHelper-1.9.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

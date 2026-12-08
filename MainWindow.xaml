@@ -281,32 +281,104 @@
             </Grid>
 
             <Grid x:Name="TrainPage" Grid.Row="1" Visibility="Collapsed">
+                <Grid.Resources>
+                    <Style x:Key="TrainingHelp" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Content" Value="?" />
+                        <Setter Property="Width" Value="18" />
+                        <Setter Property="Height" Value="18" />
+                        <Setter Property="MinHeight" Value="18" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="6,0,0,0" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontSize" Value="11" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                        <Setter Property="Background" Value="#F6F8FC" />
+                        <Setter Property="ToolTipService.ShowsToolTipOnKeyboardFocus" Value="True" />
+                        <Setter Property="ToolTipService.ShowDuration" Value="16000" />
+                        <Setter Property="ToolTip" Value="{Binding RelativeSource={RelativeSource Self}, Path=(AutomationProperties.HelpText)}" />
+                    </Style>
+                    <Style TargetType="ToolTip">
+                        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+                        <Setter Property="Background" Value="White" />
+                        <Setter Property="BorderBrush" Value="{StaticResource Rule}" />
+                        <Setter Property="Padding" Value="10,7" />
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Width="270" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style x:Key="TrainingLabel" TargetType="Label">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </Style>
+                </Grid.Resources>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <Border Style="{StaticResource Card}">
+                <Border Style="{StaticResource Card}" Padding="20,15">
                     <StackPanel>
-                        <TextBlock Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,12" />
+                        <TextBlock Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,14,0">
-                                <TextBlock Text="{l:Text Zh='项目', En='Project'}" Margin="0,0,0,5" FontWeight="SemiBold" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <Label Content="{l:Text Zh='项目', En='Project'}" Target="{Binding ElementName=TrainProjects}" Style="{StaticResource TrainingLabel}" />
+                                    <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='项目说明', En='Project help'}"
+                                            AutomationProperties.HelpText="{l:Text Zh='选择要训练的标注项目。已标注图片和确认的负样本会进入数据集，待标注图片会跳过。', En='Choose an annotation project. Labeled images and confirmed negative samples enter the dataset. Images awaiting labels are skipped.'}" />
+                                </StackPanel>
                                 <ComboBox x:Name="TrainProjects" DisplayMemberPath="Name" SelectionChanged="TrainProjects_Changed" AutomationProperties.Name="{l:Text Zh='训练项目', En='Training project'}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="{l:Text Zh='模型大小', En='Model size'}" Margin="0,0,0,5" FontWeight="SemiBold" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <Label Content="{l:Text Zh='模型大小', En='Model size'}" Target="{Binding ElementName=ModelSize}" Style="{StaticResource TrainingLabel}" />
+                                    <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='模型大小说明', En='Model size help'}"
+                                            AutomationProperties.HelpText="{l:Text Zh='YOLOv8 模型从 n、s、m、l 到 x 逐渐增大。n 适合快速试训，较大模型通常更慢，也需要更多内存或显存。', En='YOLOv8 gets larger from n through s, m, l, and x. Use n for a quick trial. Larger models generally run more slowly and use more memory.'}" />
+                                </StackPanel>
                                 <ComboBox x:Name="ModelSize" SelectionChanged="ModelSize_Changed" AutomationProperties.Name="{l:Text Zh='模型大小', En='Model size'}" />
                             </StackPanel>
                         </Grid>
-                        <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" Margin="0,8,0,9" />
-                        <Expander Header="{l:Text Zh='训练参数', En='Training parameters'}" Margin="0,0,0,10">
-                            <WrapPanel Margin="0,7,0,0">
-                                <Label Content="{l:Text Zh='训练轮数', En='Epochs'}" Target="{Binding ElementName=Epochs}" VerticalAlignment="Center" />
-                                <TextBox x:Name="Epochs" Text="10" MinWidth="70" Margin="0,0,12,0" />
-                                <Label Content="{l:Text Zh='图片尺寸', En='Image size'}" Target="{Binding ElementName=ImageSize}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ImageSize" Text="640" MinWidth="70" Margin="0,0,12,0" />
-                                <Label Content="{l:Text Zh='批量大小', En='Batch size'}" Target="{Binding ElementName=Batch}" VerticalAlignment="Center" />
-                                <TextBox x:Name="Batch" Text="4" MinWidth="70" />
-                            </WrapPanel>
+                        <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" Margin="0,6,0,7" />
+                        <Expander x:Name="TrainingParameters" Header="{l:Text Zh='训练参数', En='Training parameters'}" IsExpanded="True" Margin="0,0,0,9">
+                            <UniformGrid Columns="3" Margin="0,5,0,0">
+                                <StackPanel Margin="0,0,14,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <Label Content="{l:Text Zh='训练轮数', En='Epochs'}" Target="{Binding ElementName=Epochs}" Style="{StaticResource TrainingLabel}" />
+                                        <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='训练轮数说明', En='Epochs help'}"
+                                                AutomationProperties.HelpText="{l:Text Zh='一轮表示完整处理一次训练集。增加轮数会延长训练，可用验证结果判断何时继续或停止。', En='An epoch is one pass through the training set. More epochs take longer. Use validation results to decide whether to keep training.'}" />
+                                    </StackPanel>
+                                    <TextBox x:Name="Epochs" Text="10" AutomationProperties.Name="{l:Text Zh='训练轮数', En='Epochs'}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,14,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <Label Content="{l:Text Zh='图片尺寸', En='Image size'}" Target="{Binding ElementName=ImageSize}" Style="{StaticResource TrainingLabel}" />
+                                        <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='图片尺寸说明', En='Image size help'}"
+                                                AutomationProperties.HelpText="{l:Text Zh='训练输入图像的目标尺寸，单位为像素，须为 32 的倍数。更大尺寸可保留小目标细节，但会增加训练开销。', En='Target training image size in pixels. Use a multiple of 32. Larger inputs retain more detail for small objects and require more memory and time.'}" />
+                                    </StackPanel>
+                                    <TextBox x:Name="ImageSize" Text="640" AutomationProperties.Name="{l:Text Zh='图片尺寸', En='Image size'}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <Label Content="{l:Text Zh='批量大小', En='Batch size'}" Target="{Binding ElementName=Batch}" Style="{StaticResource TrainingLabel}" />
+                                        <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='批量大小说明', En='Batch size help'}"
+                                                AutomationProperties.HelpText="{l:Text Zh='每批同时处理的图片数量。显存或内存不足时，先尝试减小这一数值。', En='Number of images processed together per batch. Reduce this value if you run out of GPU or system memory.'}" />
+                                    </StackPanel>
+                                    <TextBox x:Name="Batch" Text="4" AutomationProperties.Name="{l:Text Zh='批量大小', En='Batch size'}" />
+                                </StackPanel>
+                            </UniformGrid>
                         </Expander>
+                        <TextBlock x:Name="TrainingRecommendation" Margin="0,0,0,9"
+                                   Foreground="{StaticResource Accent}" AutomationProperties.LiveSetting="Polite">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <WrapPanel>
                             <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}" Click="Train_Click" Margin="0,0,8,0" />
                             <Button x:Name="StopTrain" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />

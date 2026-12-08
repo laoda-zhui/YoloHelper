@@ -119,6 +119,7 @@ public partial class MainWindow : Window
         TrainPage.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
         PredictPage.Visibility = page == "predict" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+        if (page == "train") RefreshTrainingRecommendation();
         foreach (var button in new[] { DeployNav, LabelNav, TrainNav, PredictNav, SettingsButton })
         {
             var selected = (string)button.Tag == page;
@@ -406,6 +407,54 @@ public partial class MainWindow : Window
             "x" => T("这一系列中容量最大，适合显存和训练时间充足时使用。", "The largest model in the series. Use it when GPU memory and training time are available."),
             _ => T("最小模型。适合快速验证、CPU 和第一次训练。", "The smallest model. Use it for a quick check, CPU training, or a first run.")
         };
+        RefreshTrainingRecommendation();
+    }
+
+    private void RefreshTrainingRecommendation()
+    {
+        if (TrainingRecommendation is null || TrainPage.Visibility != Visibility.Visible) return;
+        if (project is not { } selected || ModelSize.SelectedItem is not string variant)
+        {
+            TrainingRecommendation.Text = T("选择项目后查看训练参数建议。", "Choose a project to see suggested settings.");
+            return;
+        }
+
+        int positives = 0;
+        int negatives = 0;
+        foreach (var image in selected.Images)
+        {
+            if (image.IsNegative) negatives++;
+            else if (image.Annotations.Count > 0) positives++;
+        }
+        int prepared = positives + negatives;
+        int pending = selected.Images.Count - prepared;
+        if (positives < 2)
+        {
+            TrainingRecommendation.Text = T($"至少标注 2 张含目标的图片后查看建议。当前 {positives} 张含目标，{pending} 张待标注。",
+                $"Label at least 2 images with objects for a recommendation ({positives} labeled, {pending} pending).");
+            return;
+        }
+
+        bool cpu = CurrentDevice == "cpu";
+        var (imageSize, maxBatch, epochReduction) = (variant, cpu) switch
+        {
+            ("s", false) => (640, 4, 0),
+            ("m", false) => (640, 4, 5),
+            ("l", false) => (512, 2, 10),
+            ("x", false) => (512, 1, 10),
+            ("s", true) => (416, 2, 0),
+            ("m", true) => (384, 1, 5),
+            ("l" or "x", true) => (320, 1, 10),
+            (_, true) => (416, 4, 0),
+            _ => (640, 8, 0)
+        };
+        int epochs = (prepared < 50 ? 30 : prepared < 500 ? 50 : 70) - epochReduction;
+        int estimatedTrainCount = prepared - DatasetExporter.TargetValidationCount(prepared);
+        int batch = new[] { 8, 4, 2, 1 }.First(value => value <= Math.Min(maxBatch, estimatedTrainCount));
+        string device = cpu ? "CPU" : "CUDA";
+        TrainingRecommendation.Text = T(
+            $"起步建议 · {prepared} 张就绪 · {device} · YOLOv8{variant}   {epochs} 轮 / {imageSize} px / 批量 {batch}",
+            $"Starting point · {prepared} images ready · {device} · YOLOv8{variant}   {epochs} epochs / {imageSize} px / batch {batch}");
     }
 
     private async void Train_Click(object sender, RoutedEventArgs e)
@@ -629,6 +678,7 @@ public partial class MainWindow : Window
         var rooted = settings.Root.Length > 0;
         var installed = environment is not null;
         var hasProject = project is not null;
+        RefreshTrainingRecommendation();
         ChooseDirectory.IsEnabled = idle;
         DeployButton.IsEnabled = VerifyButton.IsEnabled = UseExistingButton.IsEnabled = idle && rooted;
         OpenWheelFolderButton.IsEnabled = idle && rooted;

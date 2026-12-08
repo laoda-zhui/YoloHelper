@@ -117,7 +117,7 @@ public static class DatasetExporter
                 "验证集需要一张带标注的图片，且其中每个类别都要在其它训练图片中出现。请补充含相同类别的标注图片。",
                 "The validation set needs an annotated image whose classes all appear in other training images. Annotate more images with the same classes."));
 
-        int desiredCount = Math.Max(1, (int)Math.Round(samples.Count * 0.2, MidpointRounding.AwayFromZero));
+        int desiredCount = TargetValidationCount(samples.Count);
         var validation = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Assign(Sample sample)
         {
@@ -137,6 +137,9 @@ public static class DatasetExporter
 
         return validation;
     }
+
+    internal static int TargetValidationCount(int sampleCount) =>
+        Math.Max(1, (int)Math.Round(sampleCount * 0.2, MidpointRounding.AwayFromZero));
 
     private static string FormatLabel(AnnotationProject project, ProjectImage image, ImageAnnotation annotation, int classIndex)
     {

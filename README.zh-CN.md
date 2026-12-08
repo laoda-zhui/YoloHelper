@@ -49,7 +49,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 ![模型训练页，配置训练项目、模型大小、轮数、图片尺寸和批量大小](docs/images/training-zh.png)
 
 1. 选择已经标注的项目。至少准备两张标有目标的图片供训练和验证使用，训练集需要覆盖所有目标类别。
-2. 选择模型大小。首次验证可用 `n`，`s` 适合轻量应用，`m` 适合独显常规训练，`l` 和 `x` 适合显存和训练时间充足时尝试。设置轮数、图片尺寸和批量大小后，点「开始训练」。
+2. 选择模型大小。首次验证可用 `n`，`s` 适合轻量应用，`m` 适合独显常规训练，`l` 和 `x` 适合显存和训练时间充足时尝试。「训练参数」默认展开，推荐行按可用的已标注图片和负样本数量、模型大小及当前 CPU 或 GPU 给出起步值。按需填写训练轮数、图片尺寸和批量大小，然后点「开始训练」。将鼠标停在参数旁的「?」上可查看含义。
 3. 在「训练日志」查看进度。训练完成后可点「打开最近训练结果」查看 `trained\weights\best.pt`，也可在「图片识别」的历史列表中直接选用。
 4. 点「导出 ONNX」，选择当前项目最新训练权重或本地 `.pt`，然后保存成固定输入尺寸为 640×640 的 `.onnx` 文件。[导出步骤](USER_GUIDE.md#导出-onnx)
 
@@ -96,7 +96,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.9.1 -ZipPath .\YoloHelper-1.9.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.9.2 -ZipPath .\YoloHelper-1.9.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。
