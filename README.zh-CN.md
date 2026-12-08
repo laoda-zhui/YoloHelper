@@ -72,7 +72,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 1. 从「历史模型」选择训练结果，或点「选择本地 .pt」指定已有权重。
 2. 点「选择图片」，再点「开始识别」。在预览区查看检测框、分割轮廓、关键点或旋转框，具体结果由所选模型决定。
 3. 使用有归属项目的历史模型时，预览结果保存到项目的 `predictions`。手动选择本地权重时，结果保存在工作目录的 `predictions`。点「保存结果图」可将带标注的图片另存。
-4. 点「窗口实时识别」并选择窗口。可拖动滑块或输入最低置信度，范围为 0 到 1，含端点，默认 0.40。较低的值保留更多候选，较高的值筛选更严格。在该窗口位于前台时查看实时结果。可按类别设置点击或按键规则。按 `Ctrl+Alt+F12` 停止。[窗口实时识别步骤](USER_GUIDE.md#窗口实时识别)
+4. 打开「窗口实时识别」，通过鼠标图标在屏幕上点选目标窗口。最低置信度可设为 0 到 1。可从下拉列表选择触发类别，直接录入单键或组合键。目标窗口处于前台且完整可见时运行识别。按 `Ctrl+Alt+F12` 停止。[窗口实时识别步骤](USER_GUIDE.md#窗口实时识别)
 
 ## 设置
 
@@ -108,12 +108,12 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.13.2 -ZipPath .\YoloHelper-1.13.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.14.0 -ZipPath .\YoloHelper-1.14.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 先将 ZIP、`YoloHelper-update.json` 和 `USER_GUIDE.md` 上传至同一个公开的 GitHub Release，并设为 Latest。再用 PowerShell 7.4 或更新版本同步到 Gitee。Windows 上用 `-StoreCredential` 在本机隐藏提示中保存一次令牌，后续会从当前用户的 Windows 凭据管理器自动读取。也可通过 `GITEE_TOKEN` 提供令牌。脚本验证 Gitee 的公开附件后会发布更新清单。加上 `-VerifyOnly` 可仅核对 GitHub 的公开附件。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.13.2 -ReleaseDirectory C:\YoloHelperRelease\v1.13.2
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.14.0 -ReleaseDirectory C:\YoloHelperRelease\v1.14.0
 ```

@@ -8,7 +8,7 @@ namespace YoloStudio.Services;
 
 internal enum LiveAction { None, LeftClick, RightClick, KeyPress }
 
-internal sealed class LiveWindow(IntPtr handle, uint processId, uint threadId, string title)
+internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint threadId, string title)
 {
     private const int MaxFrameDimension = 1280;
     private const uint RootAncestor = 2;
@@ -39,14 +39,7 @@ internal sealed class LiveWindow(IntPtr handle, uint processId, uint threadId, s
         var windows = new List<LiveWindow>();
         EnumWindows((window, _) =>
         {
-            uint thread = GetWindowThreadProcessId(window, out uint process);
-            if (thread == 0 || process == Environment.ProcessId || !IsWindowVisible(window) || IsIconic(window) || IsCloaked(window))
-                return true;
-
-            var name = new StringBuilder(512);
-            if (GetWindowText(window, name, name.Capacity) == 0) return true;
-            string title = name.ToString().Trim();
-            if (title.Length > 0) windows.Add(new LiveWindow(window, process, thread, title));
+            if (ReadSelectableWindow(window) is { } target) windows.Add(target);
             return true;
         }, IntPtr.Zero);
         return windows.OrderBy(window => window.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
@@ -89,9 +82,12 @@ internal sealed class LiveWindow(IntPtr handle, uint processId, uint threadId, s
     public static bool SupportsKey(Key key) =>
         key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or >= Key.NumPad0 and <= Key.NumPad9 or
             >= Key.F1 and <= Key.F12 or Key.Left or Key.Right or Key.Up or Key.Down or Key.Space or Key.Enter or
-            Key.Tab or Key.Back or Key.Delete or Key.Home or Key.End or Key.PageUp or Key.PageDown;
+            Key.Tab or Key.Back or Key.Delete or Key.Insert or Key.Home or Key.End or Key.PageUp or Key.PageDown or
+            Key.Oem1 or Key.OemPlus or Key.OemComma or Key.OemMinus or Key.OemPeriod or Key.Oem2 or Key.Oem3 or
+            Key.Oem4 or Key.Oem5 or Key.Oem6 or Key.Oem7 or Key.Oem8 or Key.Oem102 or Key.Multiply or
+            Key.Add or Key.Subtract or Key.Decimal or Key.Divide;
 
-    public bool TrySend(LiveAction action, Key key, double x, double y)
+    public bool TrySend(LiveAction action, LiveKeyBinding binding, double x, double y)
     {
         if (action == LiveAction.None || capturedClient is not { } captured || !IsForeground ||
             !TryGetClient(out var current) || captured != current || HasHeldModifier())
@@ -102,12 +98,24 @@ internal sealed class LiveWindow(IntPtr handle, uint processId, uint threadId, s
 
         if (action == LiveAction.KeyPress)
         {
-            if (!SupportsKey(key) || GetAncestor(gui.Focus, RootAncestor) != handle) return false;
+            if (!binding.IsSupported || GetAncestor(gui.Focus, RootAncestor) != handle) return false;
+            var key = binding.Key;
             var virtualKey = (ushort)KeyInterop.VirtualKeyFromKey(key);
             if (IsPressed(virtualKey)) return false;
-            uint flags = key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Delete or Key.Home or Key.End or
-                Key.PageUp or Key.PageDown ? KeyExtended : 0;
-            return Send([Input.ForKey(virtualKey, flags), Input.ForKey(virtualKey, flags | KeyUp)]);
+            uint flags = key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Delete or Key.Insert or Key.Home or Key.End or
+                Key.PageUp or Key.PageDown or Key.Divide ? KeyExtended : 0;
+            var input = new List<Input>(8);
+            if (binding.Modifiers.HasFlag(ModifierKeys.Control)) input.Add(Input.ForKey(0xA2, 0));
+            if (binding.Modifiers.HasFlag(ModifierKeys.Shift)) input.Add(Input.ForKey(0xA0, 0));
+            if (binding.Modifiers.HasFlag(ModifierKeys.Alt)) input.Add(Input.ForKey(0xA4, 0));
+            input.Add(Input.ForKey(virtualKey, flags));
+            for (int index = input.Count - 1; index >= 0; index--)
+            {
+                var release = input[index];
+                release.Data.Keyboard.Flags |= KeyUp;
+                input.Add(release);
+            }
+            return Send(input.ToArray());
         }
 
         if (action is not (LiveAction.LeftClick or LiveAction.RightClick) ||
@@ -125,16 +133,18 @@ internal sealed class LiveWindow(IntPtr handle, uint processId, uint threadId, s
         int absoluteY = AbsoluteCoordinate(point.Y - screen.Top, screen.Height);
         uint down = action == LiveAction.LeftClick ? MouseLeftDown : MouseRightDown;
         uint up = action == LiveAction.LeftClick ? MouseLeftUp : MouseRightUp;
-        return Send([Input.ForMouse(absoluteX, absoluteY, MouseMoveAbsolute), Input.ForMouse(0, 0, down), Input.ForMouse(0, 0, up)]);
+        return Send([Input.ForMouse(absoluteX, absoluteY, MouseMoveAbsolute), Input.ForMouse(0, 0, down), Input.ForMouse(0, 0, up)], leadingEvents: 1);
     }
 
-    private bool Send(Input[] input)
+    private bool Send(Input[] input, int leadingEvents = 0)
     {
         if (!IsForeground) return false;
         int stride = Marshal.SizeOf<Input>();
         uint sent = SendInput((uint)input.Length, input, stride);
         if (sent == input.Length) return true;
-        if (sent == input.Length - 1) SendInput(1, [input[^1]], stride);
+        // Release only the keys or buttons held by a partially accepted batch.
+        int remaining = Math.Min((int)sent - leadingEvents, input.Length - (int)sent);
+        if (remaining > 0) SendInput((uint)remaining, input[^remaining..], stride);
         return false;
     }
 

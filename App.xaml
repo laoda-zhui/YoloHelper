@@ -72,6 +72,7 @@
             <Setter Property="Background" Value="{StaticResource Canvas}" />
             <Setter Property="BorderBrush" Value="{StaticResource Rule}" />
             <Setter Property="WindowStyle" Value="None" />
+            <Setter Property="AllowsTransparency" Value="True" />
             <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
             <Setter Property="shell:WindowChrome.WindowChrome">

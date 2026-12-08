@@ -48,8 +48,21 @@ public partial class MainWindow
             ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
             return;
         }
-        var dialog = new LivePredictionDialog { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Options is not { } options) return;
+        var modelRun = trainingRuns.FirstOrDefault(run => string.Equals(run.WeightPath, model, StringComparison.OrdinalIgnoreCase));
+        var sourceProject = modelRun is null ? project : projects.FirstOrDefault(item =>
+            string.Equals(item.DirectoryPath, modelRun.ProjectDirectory, StringComparison.OrdinalIgnoreCase));
+        var classes = sourceProject?.Categories.OrderBy(item => item.Id).Select(item => item.Name).ToArray() ?? [];
+        var dialog = new LivePredictionDialog(classes, ct => YoloRunner.ReadModelClassesAsync(installed, model, ct),
+            settings.Screenshot, settings.FullScreenScreenshot) { Owner = this };
+        capturing = true;
+        bool started;
+        try { started = dialog.ShowDialog() == true; }
+        finally
+        {
+            capturing = false;
+            ScheduleUpdatePrompt();
+        }
+        if (!started || dialog.Options is not { } options) return;
         bool stopRegistered = hotkey?.TryRegisterLiveStop(() => operation?.Cancel()) == true;
         if (!stopRegistered && options.Action != LiveAction.None)
         {
@@ -70,7 +83,7 @@ public partial class MainWindow
         {
             await DoAsync(Activity.LivePredict, async ct =>
             {
-                await YoloRunner.RunLiveAsync(installed, device, model, options.Window, options.Confidence, status =>
+                await YoloRunner.RunLiveAsync(installed, device, model, options.Window, options.Confidence, options.Label, status =>
                 {
                     _ = Dispatcher.InvokeAsync(() =>
                     {
@@ -101,7 +114,7 @@ public partial class MainWindow
                                 : !fired;
                             if (due && now - frame.CapturedAt <= 1200)
                             {
-                                if (options.Window.TrySend(options.Action, options.Key, match.X, match.Y))
+                                if (options.Window.TrySend(options.Action, options.KeyBinding, match.X, match.Y))
                                 {
                                     fired = true;
                                     lastAction = now;

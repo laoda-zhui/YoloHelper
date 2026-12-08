@@ -2,27 +2,30 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed record LiveOptions(LiveWindow Window, double Confidence, LiveAction Action, string Label, Key Key, int? RepeatMilliseconds);
+internal sealed record LiveOptions(LiveWindow Window, double Confidence, LiveAction Action, string Label, LiveKeyBinding KeyBinding, int? RepeatMilliseconds);
 
-internal sealed class LivePredictionDialog : DialogWindow
+internal sealed partial class LivePredictionDialog : DialogWindow
 {
     private readonly ComboBox windows = new() { DisplayMemberPath = nameof(LiveWindow.Title) };
     private readonly TextBox confidence = new() { Text = 0.4.ToString(CultureInfo.CurrentCulture) };
     private readonly ComboBox actions = new() { DisplayMemberPath = "Value", SelectedValuePath = "Key" };
-    private readonly TextBox label = new();
-    private readonly ComboBox keys = new() { ItemsSource = Enum.GetValues<Key>().Distinct().Where(LiveWindow.SupportsKey).ToArray(), SelectedItem = Key.Space };
+    private readonly ComboBox label = new() { IsTextSearchEnabled = true };
+    private readonly LiveKeyCapture keys;
+    private readonly TextBlock classStatus = new() { Margin = new Thickness(0, -4, 0, 10) };
     private readonly ComboBox timing = new() { ItemsSource = new[] { T("出现时执行一次", "Once per appearance"), T("持续出现时重复", "Repeat while detected") }, SelectedIndex = 0 };
     private readonly TextBox interval = new() { Text = "750" };
     private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap };
+    private CancellationTokenSource? classLoad;
     public LiveOptions? Options { get; private set; }
 
-    public LivePredictionDialog()
+    public LivePredictionDialog(IReadOnlyList<string> projectClasses, Func<CancellationToken, Task<string[]>> readModelClasses,
+        HotkeyBinding regionShortcut, HotkeyBinding fullScreenShortcut)
     {
+        keys = new LiveKeyCapture(regionShortcut, fullScreenShortcut);
         Title = T("窗口实时识别", "Live window prediction");
         Width = 520;
         SizeToContent = SizeToContent.Height;
@@ -30,15 +33,16 @@ internal sealed class LivePredictionDialog : DialogWindow
         Content = layout;
         var panel = new StackPanel();
 
-        var refresh = new Button { Content = T("刷新", "Refresh"), Margin = new Thickness(8, 0, 0, 0) };
+        var pickWindow = CreateWindowPickerButton();
         var targetRow = new DockPanel();
-        DockPanel.SetDock(refresh, Dock.Right);
-        targetRow.Children.Add(refresh);
+        DockPanel.SetDock(pickWindow, Dock.Right);
+        targetRow.Children.Add(pickWindow);
         targetRow.Children.Add(windows);
         Field(panel, T("目标窗口", "Target window"), targetRow);
         AutomationProperties.SetName(windows, T("目标窗口", "Target window"));
-        refresh.Click += (_, _) => RefreshWindows();
+        panel.Children.Add(windowPickerHint);
         RefreshWindows();
+        windows.DropDownOpened += (_, _) => RefreshWindows();
 
         var slider = new Slider
         {
@@ -80,14 +84,17 @@ internal sealed class LivePredictionDialog : DialogWindow
             [LiveAction.None] = T("仅预览", "Preview only"),
             [LiveAction.LeftClick] = T("在目标中心左键点击", "Left-click the detection center"),
             [LiveAction.RightClick] = T("在目标中心右键点击", "Right-click the detection center"),
-            [LiveAction.KeyPress] = T("按指定键", "Press a key")
+            [LiveAction.KeyPress] = T("按指定按键", "Press a shortcut")
         };
         actions.SelectedValue = LiveAction.None;
         Field(panel, T("检测后动作", "Detection action"), actions);
         var rule = new StackPanel();
         panel.Children.Add(rule);
-        Field(rule, T("类别名称（与模型标签一致）", "Class name (as shown by the model)"), label);
-        var keyRow = Field(rule, T("按键", "Key"), keys);
+        Field(rule, T("触发类别", "Trigger class"), label);
+        classStatus.SetResourceReference(StyleProperty, "Hint");
+        AutomationProperties.SetLiveSetting(classStatus, AutomationLiveSetting.Polite);
+        rule.Children.Add(classStatus);
+        var keyRow = Field(rule, T("按键或组合键", "Key or key combination"), keys);
         Field(rule, T("触发方式", "Trigger"), timing);
         var intervalRow = Field(rule, T("重复间隔（毫秒，200–10000）", "Repeat interval (ms, 200–10000)"), interval);
         void RefreshRule()
@@ -96,7 +103,39 @@ internal sealed class LivePredictionDialog : DialogWindow
             keyRow.Visibility = actions.SelectedValue is LiveAction.KeyPress ? Visibility.Visible : Visibility.Collapsed;
             intervalRow.Visibility = timing.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         }
-        actions.SelectionChanged += (_, _) => RefreshRule();
+        actions.SelectionChanged += async (_, _) =>
+        {
+            error.Text = "";
+            RefreshRule();
+            if (actions.SelectedValue is LiveAction.None || label.ItemsSource is not null || classLoad is not null) return;
+            using var cancellation = new CancellationTokenSource();
+            classLoad = cancellation;
+            label.IsEnabled = false;
+            classStatus.Text = T("正在读取模型类别…", "Reading model classes…");
+            try
+            {
+                var modelClasses = await readModelClasses(cancellation.Token);
+                if (cancellation.IsCancellationRequested) return;
+                var matching = projectClasses.Intersect(modelClasses, StringComparer.OrdinalIgnoreCase).ToArray();
+                label.ItemsSource = matching.Length > 0 ? matching : modelClasses;
+                if (label.Items.Count == 1) label.SelectedIndex = 0;
+                classStatus.Text = label.Items.Count == 0 ? T("此模型未提供可选类别。", "This model has no available classes.") :
+                    matching.Length > 0 ? "" : T("显示所选模型的类别。", "Showing classes from the selected model.");
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception failure)
+            {
+                if (!cancellation.IsCancellationRequested)
+                    classStatus.Text = T($"无法读取模型类别。{failure.Message}", $"Could not read model classes. {failure.Message}");
+            }
+            finally
+            {
+                classLoad = null;
+                label.IsEnabled = true;
+            }
+        };
+        Closed += (_, _) => classLoad?.Cancel();
+        label.SelectionChanged += (_, _) => error.Text = "";
         timing.SelectionChanged += (_, _) => RefreshRule();
         RefreshRule();
 
@@ -123,9 +162,11 @@ internal sealed class LivePredictionDialog : DialogWindow
 
     private void RefreshWindows()
     {
+        var previous = windows.SelectedItem as LiveWindow;
         windows.ItemsSource = LiveWindow.List();
-        windows.SelectedIndex = windows.Items.Count == 1 ? 0 : -1;
-        error.Text = windows.Items.Count == 0 ? T("未找到可选窗口。打开目标程序后点击刷新。", "No windows found. Open the target app and select Refresh.") : "";
+        windows.SelectedItem = previous is null ? null :
+            windows.Items.OfType<LiveWindow>().FirstOrDefault(window => window.SameWindow(previous));
+        if (windows.SelectedItem is null && windows.Items.Count == 1) windows.SelectedIndex = 0;
     }
 
     private void Confirm()
@@ -142,10 +183,17 @@ internal sealed class LivePredictionDialog : DialogWindow
             return;
         }
         var action = (LiveAction)actions.SelectedValue;
-        string className = label.Text.Trim();
+        string className = action == LiveAction.None ? "" : label.SelectedItem as string ?? "";
         if (action != LiveAction.None && className.Length == 0)
         {
-            error.Text = T("请输入触发动作的模型类别名称。", "Enter the model class name that triggers the action.");
+            error.Text = classLoad is not null ? T("请等待模型类别读取完成。", "Wait for the model classes to load.") :
+                T("请选择触发动作的类别。", "Choose the class that triggers the action.");
+            return;
+        }
+        LiveKeyBinding binding = default;
+        if (action == LiveAction.KeyPress && !keys.TryGetBinding(out binding, out string conflict))
+        {
+            error.Text = conflict;
             return;
         }
         int? repeat = null;
@@ -158,7 +206,7 @@ internal sealed class LivePredictionDialog : DialogWindow
             }
             repeat = milliseconds;
         }
-        Options = new LiveOptions(window, minimum, action, className, keys.SelectedItem is Key key ? key : Key.Space, repeat);
+        Options = new LiveOptions(window, minimum, action, className, binding, repeat);
         DialogResult = true;
     }
 

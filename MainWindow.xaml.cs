@@ -324,6 +324,7 @@ public partial class MainWindow : Window
 
     private void Hotkey_Click(object sender, RoutedEventArgs e)
     {
+        if (activity == Activity.LivePredict) return;
         var window = new ScreenshotModesDialog(settings.Screenshot, settings.FullScreenScreenshot, RegisterScreenshotHotkey) { Owner = this };
         capturing = true;
         try { window.ShowDialog(); }
@@ -707,6 +708,7 @@ public partial class MainWindow : Window
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
+        HotkeyButton.IsEnabled = activity != Activity.LivePredict;
         AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
         ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;

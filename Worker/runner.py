@@ -146,7 +146,7 @@ def live(args):
     if not 0 <= args.confidence <= 1:
         raise ValueError(translate('置信度必须在 0 到 1 之间。', 'Confidence must be between 0 and 1.'))
     model = load_model(args.model)
-    emit('ready')
+    emit('ready', names=list(model.names.values()))
     for request in sys.stdin:
         if request.strip() != 'frame':
             break
@@ -199,6 +199,8 @@ def main():
     inference = commands.add_parser('predict')
     inference.add_argument('--model', type=Path, required=True)
     inference.add_argument('--image', type=Path, required=True)
+    classes = commands.add_parser('classes')
+    classes.add_argument('--model', type=Path, required=True)
     add_annotation_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
     realtime = commands.add_parser('live')
     realtime.add_argument('--model', type=Path, required=True)
@@ -215,6 +217,8 @@ def main():
         train(args)
     elif args.command == 'predict':
         predict(args)
+    elif args.command == 'classes':
+        emit('complete', names=list(load_model(args.model).names.values()))
     elif args.command == 'live':
         live(args)
     elif args.command == 'export-onnx':

@@ -13,8 +13,31 @@ internal static partial class YoloRunner
 {
     private static readonly JsonSerializerOptions LiveJson = new(JsonSerializerDefaults.Web);
 
+    public static async Task<string[]> ReadModelClassesAsync(EnvironmentStatus environment, string model, CancellationToken ct)
+    {
+        var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "classes-" + NewId())).FullName;
+        try
+        {
+            var weights = Path.Combine(job, "model.pt");
+            await CopyAsync(model, weights, ct).ConfigureAwait(false);
+            var result = await RunAsync(environment, ["classes", "--model", weights], _ => { }, null, null, ct)
+                .ConfigureAwait(false);
+            return ReadClasses(result);
+        }
+        finally
+        {
+            try { Directory.Delete(job, recursive: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static string[] ReadClasses(JsonElement payload) =>
+        payload.GetProperty("names").Deserialize<string[]>(LiveJson)?
+            .Where(name => !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+
     public static async Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window,
-        double confidence, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
+        double confidence, string triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
     {
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "live-" + NewId())).FullName;
         try
@@ -65,7 +88,9 @@ internal static partial class YoloRunner
             try
             {
                 status(T("正在加载模型…", "Loading the model…"));
-                await ReadEventAsync("ready").ConfigureAwait(false);
+                var ready = await ReadEventAsync("ready").ConfigureAwait(false);
+                if (triggerClass.Length != 0 && !ReadClasses(ready).Contains(triggerClass, StringComparer.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(T("所选类别已不在当前模型里。请重新选择类别。", "The selected class is no longer in this model. Choose a class again."));
                 bool? wasCapturing = null;
                 while (window.IsAvailable)
                 {

@@ -81,8 +81,8 @@ internal sealed class GuideWindow : DialogWindow
                 "Training parameters are expanded by default. Suggested values depend on the number of prepared images, model size, and compute device. Hover over a question mark for an explanation, then enter the values you want to use."),
             T("点「导出 ONNX」选择训练结果或本地 .pt 权重，保存 640 × 640 输入的 ONNX 文件。", "Select Export ONNX to save a training result or local .pt weights as an ONNX file with a 640 × 640 input."),
             T("在「图片识别」从训练历史载入模型，或选本地 .pt 权重。打开待识别图片，开始识别后可保存结果图。", "On the Image prediction page, choose a model from training history or browse for local .pt weights. Open an image, run prediction, and save the result image."),
-            T("点「窗口实时识别」，选择目标窗口。开始后让目标窗口处于前台并保持完整可见。可配置匹配类别后的鼠标或按键动作。按 Ctrl+Alt+F12 停止。",
-                "Select Live window prediction and choose a target. After starting, keep the target in the foreground and fully visible. You can configure a mouse or key action for a matching class. Press Ctrl+Alt+F12 to stop."));
+            T("打开「窗口实时识别」，点「目标窗口」旁的鼠标图标在屏幕上选窗口。设置动作时，从下拉列表选择触发类别。点「录入按键」后可以直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",
+                "In Live window prediction, use the mouse icon to pick a target on the screen. Choose a trigger class from the list and use Record shortcut to enter a key or combination. After starting, keep the target visible in the foreground. Press Ctrl+Alt+F12 to stop."));
     }
 
     private static void AddSection(Panel parent, string title, params string[] paragraphs)
