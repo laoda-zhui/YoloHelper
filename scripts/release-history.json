@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.15.2",
+    "notes": "- 窗口实时识别从所选 .pt 权重读取完整类别列表，直接导入的模型也可选择触发类别。\n- 新增「所有类别」触发选项。任一类别达到置信度阈值即可执行动作，鼠标动作选择匹配目标中置信度最高的一项。",
+    "notes_en": "- Live window prediction reads the complete class list from the selected .pt weights, including imported models.\n- Select All classes to trigger on any detection above the confidence threshold. Mouse actions use the highest-confidence matching detection."
+  },
+  {
     "version": "v1.15.1",
     "notes": "- 划线和框选标注新增「加载模型」。组件和模型准备成功后，才可开始划线或框选。\n- 弹窗显示准备日志和实际下载进度，支持取消或重试。已有模型会先验证缓存。",
     "notes_en": "- Stroke and box annotation now have a Load model button. Start becomes available after the components and model are ready.\n- The dialog shows preparation logs and real download progress, with cancellation and retry. Cached model files are verified before use."

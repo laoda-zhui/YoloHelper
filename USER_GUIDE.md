@@ -1,4 +1,4 @@
-# YoloHelper v1.15.1 使用说明
+# YoloHelper v1.15.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.15.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.15.1) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载 `YoloHelper-1.15.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.15.2) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -120,7 +120,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 1. 在「图片识别」选择已有 `.pt` 模型，打开「窗口实时识别」。点击「目标窗口」旁的鼠标图标，再点击屏幕上的目标窗口。也可从鼠标图标拖到目标窗口后松开，或直接从下拉列表选择。按 `Esc` 退出点选。最低置信度范围为 0 到 1，默认 0.40，默认动作是「仅预览」。
 2. 点「开始」后切换到目标窗口，保持其内容完整可见。YoloHelper 的预览区会显示识别结果。切到其他窗口时暂停，切回后继续。
-3. 在「检测后动作」中选择左键点击、右键点击或按指定按键，再从「触发类别」下拉列表选择。优先显示项目和模型共有的类别，外部模型也可以直接选择权重中的类别。选「按指定按键」时，点录入按钮后直接按下单键或组合键，例如 `Ctrl+Shift+A`。冲突时会提示重新录入。鼠标点击落在检测到的目标中心。触发方式可设为「出现时执行一次」，或「持续出现时重复」并设置 200–10000 毫秒的间隔。
+3. 在「检测后动作」中选择左键点击、右键点击或按指定按键，再打开「触发类别」。软件会读取所选 `.pt` 权重中的类别名称。选择「所有类别」时，任一类别的目标达到置信度阈值即可触发。同一帧有多个匹配目标时，最多执行一次动作，鼠标点击置信度最高的目标中心。选「按指定按键」时，点录入按钮后直接按下单键或组合键，例如 `Ctrl+Shift+A`。冲突时会提示重新录入。触发方式可设为「出现时执行一次」，或「持续出现时重复」并设置 200–10000 毫秒的间隔。
 4. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.15.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.15.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.15.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.15.2)

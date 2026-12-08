@@ -7,7 +7,12 @@ using YoloStudio.Data;
 namespace YoloStudio.Services;
 
 internal sealed record LiveHit(string Name, double Score, double X, double Y);
-internal sealed record LiveFrame(BitmapSource Image, LiveHit[] Hits, long CapturedAt);
+internal sealed record LiveFrame(BitmapSource Image, LiveHit[] Hits, long CapturedAt)
+{
+    public LiveHit? FindTriggerHit(string? triggerClass) => Hits
+        .Where(hit => triggerClass is null || string.Equals(hit.Name, triggerClass, StringComparison.OrdinalIgnoreCase))
+        .MaxBy(hit => hit.Score);
+}
 
 internal static partial class YoloRunner
 {
@@ -37,7 +42,7 @@ internal static partial class YoloRunner
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
 
     public static async Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window,
-        double confidence, string triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
+        double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
     {
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "live-" + NewId())).FullName;
         try
@@ -89,7 +94,7 @@ internal static partial class YoloRunner
             {
                 status(T("正在加载模型…", "Loading the model…"));
                 var ready = await ReadEventAsync("ready").ConfigureAwait(false);
-                if (triggerClass.Length != 0 && !ReadClasses(ready).Contains(triggerClass, StringComparer.OrdinalIgnoreCase))
+                if (triggerClass is not null && !ReadClasses(ready).Contains(triggerClass, StringComparer.OrdinalIgnoreCase))
                     throw new InvalidOperationException(T("所选类别已不在当前模型里。请重新选择类别。", "The selected class is no longer in this model. Choose a class again."));
                 bool? wasCapturing = null;
                 while (window.IsAvailable)

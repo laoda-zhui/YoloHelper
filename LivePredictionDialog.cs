@@ -6,14 +6,16 @@ using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed record LiveOptions(LiveWindow Window, double Confidence, LiveAction Action, string Label, LiveKeyBinding KeyBinding, int? RepeatMilliseconds);
+internal sealed record LiveOptions(LiveWindow Window, double Confidence, LiveAction Action, string? TriggerClass, LiveKeyBinding KeyBinding, int? RepeatMilliseconds);
 
 internal sealed partial class LivePredictionDialog : DialogWindow
 {
+    private sealed record TriggerClassOption(string Caption, string? Name);
+
     private readonly ComboBox windows = new() { DisplayMemberPath = nameof(LiveWindow.Title) };
     private readonly TextBox confidence = new() { Text = 0.4.ToString(CultureInfo.CurrentCulture) };
     private readonly ComboBox actions = new() { DisplayMemberPath = "Value", SelectedValuePath = "Key" };
-    private readonly ComboBox label = new() { IsTextSearchEnabled = true };
+    private readonly ComboBox label = new() { DisplayMemberPath = nameof(TriggerClassOption.Caption), IsTextSearchEnabled = true };
     private readonly LiveKeyCapture keys;
     private readonly TextBlock classStatus = new() { Margin = new Thickness(0, -4, 0, 10) };
     private readonly ComboBox timing = new() { ItemsSource = new[] { T("出现时执行一次", "Once per appearance"), T("持续出现时重复", "Repeat while detected") }, SelectedIndex = 0 };
@@ -22,7 +24,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
     private CancellationTokenSource? classLoad;
     public LiveOptions? Options { get; private set; }
 
-    public LivePredictionDialog(IReadOnlyList<string> projectClasses, Func<CancellationToken, Task<string[]>> readModelClasses,
+    public LivePredictionDialog(Func<CancellationToken, Task<string[]>> readModelClasses,
         HotkeyBinding regionShortcut, HotkeyBinding fullScreenShortcut)
     {
         keys = new LiveKeyCapture(regionShortcut, fullScreenShortcut);
@@ -90,6 +92,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         Field(panel, T("检测后动作", "Detection action"), actions);
         var rule = new StackPanel();
         panel.Children.Add(rule);
+        label.Items.Add(new TriggerClassOption(T("所有类别（任一目标）", "All classes (any detection)"), null));
         Field(rule, T("触发类别", "Trigger class"), label);
         classStatus.SetResourceReference(StyleProperty, "Hint");
         AutomationProperties.SetLiveSetting(classStatus, AutomationLiveSetting.Polite);
@@ -103,24 +106,24 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             keyRow.Visibility = actions.SelectedValue is LiveAction.KeyPress ? Visibility.Visible : Visibility.Collapsed;
             intervalRow.Visibility = timing.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         }
+        bool classesRead = false;
         actions.SelectionChanged += async (_, _) =>
         {
             error.Text = "";
             RefreshRule();
-            if (actions.SelectedValue is LiveAction.None || label.ItemsSource is not null || classLoad is not null) return;
+            if (actions.SelectedValue is LiveAction.None || classesRead || classLoad is not null) return;
             using var cancellation = new CancellationTokenSource();
             classLoad = cancellation;
-            label.IsEnabled = false;
             classStatus.Text = T("正在读取模型类别…", "Reading model classes…");
             try
             {
                 var modelClasses = await readModelClasses(cancellation.Token);
                 if (cancellation.IsCancellationRequested) return;
-                var matching = projectClasses.Intersect(modelClasses, StringComparer.OrdinalIgnoreCase).ToArray();
-                label.ItemsSource = matching.Length > 0 ? matching : modelClasses;
-                if (label.Items.Count == 1) label.SelectedIndex = 0;
-                classStatus.Text = label.Items.Count == 0 ? T("此模型未提供可选类别。", "This model has no available classes.") :
-                    matching.Length > 0 ? "" : T("显示所选模型的类别。", "Showing classes from the selected model.");
+                foreach (string name in modelClasses) label.Items.Add(new TriggerClassOption(name, name));
+                if (modelClasses.Length == 1 && label.SelectedIndex < 0) label.SelectedIndex = 1;
+                classesRead = true;
+                classStatus.Text = modelClasses.Length == 0 ? T("此权重未提供类别名称。", "This model did not provide class names.") :
+                    T("类别名称来自所选 .pt 权重。", "Class names come from the selected .pt weights.");
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception failure)
@@ -131,7 +134,6 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             finally
             {
                 classLoad = null;
-                label.IsEnabled = true;
             }
         };
         Closed += (_, _) => classLoad?.Cancel();
@@ -183,8 +185,8 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             return;
         }
         var action = (LiveAction)actions.SelectedValue;
-        string className = action == LiveAction.None ? "" : label.SelectedItem as string ?? "";
-        if (action != LiveAction.None && className.Length == 0)
+        var selectedClass = label.SelectedItem as TriggerClassOption;
+        if (action != LiveAction.None && selectedClass is null)
         {
             error.Text = classLoad is not null ? T("请等待模型类别读取完成。", "Wait for the model classes to load.") :
                 T("请选择触发动作的类别。", "Choose the class that triggers the action.");
@@ -206,7 +208,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             }
             repeat = milliseconds;
         }
-        Options = new LiveOptions(window, minimum, action, className, binding, repeat);
+        Options = new LiveOptions(window, minimum, action, action == LiveAction.None ? null : selectedClass?.Name, binding, repeat);
         DialogResult = true;
     }
 

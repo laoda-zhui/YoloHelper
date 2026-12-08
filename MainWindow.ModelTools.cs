@@ -48,11 +48,7 @@ public partial class MainWindow
             ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
             return;
         }
-        var modelRun = trainingRuns.FirstOrDefault(run => string.Equals(run.WeightPath, model, StringComparison.OrdinalIgnoreCase));
-        var sourceProject = modelRun is null ? project : projects.FirstOrDefault(item =>
-            string.Equals(item.DirectoryPath, modelRun.ProjectDirectory, StringComparison.OrdinalIgnoreCase));
-        var classes = sourceProject?.Categories.OrderBy(item => item.Id).Select(item => item.Name).ToArray() ?? [];
-        var dialog = new LivePredictionDialog(classes, ct => YoloRunner.ReadModelClassesAsync(installed, model, ct),
+        var dialog = new LivePredictionDialog(ct => YoloRunner.ReadModelClassesAsync(installed, model, ct),
             settings.Screenshot, settings.FullScreenScreenshot) { Owner = this };
         capturing = true;
         bool started;
@@ -83,7 +79,7 @@ public partial class MainWindow
         {
             await DoAsync(Activity.LivePredict, async ct =>
             {
-                await YoloRunner.RunLiveAsync(installed, device, model, options.Window, options.Confidence, options.Label, status =>
+                await YoloRunner.RunLiveAsync(installed, device, model, options.Window, options.Confidence, options.TriggerClass, status =>
                 {
                     _ = Dispatcher.InvokeAsync(() =>
                     {
@@ -99,8 +95,7 @@ public partial class MainWindow
                     bool blocked = false;
                     if (options.Action != LiveAction.None)
                     {
-                        var match = frame.Hits.Where(hit => string.Equals(hit.Name, options.Label, StringComparison.OrdinalIgnoreCase))
-                            .MaxBy(hit => hit.Score);
+                        var match = frame.FindTriggerHit(options.TriggerClass);
                         var now = Environment.TickCount64;
                         if (match is null)
                         {
