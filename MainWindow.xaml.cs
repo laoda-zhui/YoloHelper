@@ -14,7 +14,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict }
+    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, DeleteProject }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -369,7 +369,7 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict) || !IsEnabled) return;
+        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict or Activity.DeleteProject) || !IsEnabled) return;
         if (project is null)
         {
             Navigate("label");
@@ -627,6 +627,7 @@ public partial class MainWindow : Window
             Activity.Train => T("正在训练模型。", "Training the model."),
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
             Activity.LivePredict => T("正在准备窗口实时识别。", "Preparing live window prediction."),
+            Activity.DeleteProject => T("正在删除项目文件…", "Deleting project files…"),
             _ => T("正在运行图片识别。", "Running image prediction.")
         };
         if (current == Activity.Deploy) ShowEnvironmentProgress(T("正在准备部署", "Preparing installation"), 0);
@@ -705,7 +706,7 @@ public partial class MainWindow : Window
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
-        AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation);
+        AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject);
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
         TrainButton.IsEnabled = idle && installed && hasProject;
@@ -739,6 +740,11 @@ public partial class MainWindow : Window
         if (operation is not null)
         {
             e.Cancel = true;
+            if (activity == Activity.DeleteProject)
+            {
+                closeAfterOperation = true;
+                return;
+            }
             if (closeAfterOperation || MessageBox.Show(this, T("当前操作还在运行。停止操作并退出吗？", "An operation is still running. Stop it and exit?"), Title,
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             closeAfterOperation = true;

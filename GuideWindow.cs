@@ -65,7 +65,9 @@ internal sealed class GuideWindow : Window
 
         AddSection(sections, T("项目管理", "Manage projects"),
             T("点击左侧「项目」，可新建项目、查看完整路径、进入标注或训练，或直接打开项目文件和图片、训练、识别目录。新项目的中文名称会转换为拼音目录，界面保留原名称。",
-                "Select Projects in the sidebar to create a project, view its path, open annotation or training, and browse its files, images, and results. New folders use Pinyin for Chinese project names. The app displays the original names."));
+                "Select Projects in the sidebar to create a project, view its path, open annotation or training, and browse its files, images, and results. New folders use Pinyin for Chinese project names. The app displays the original names."),
+            T("选中项目后点击「删除项目」。核对弹窗中的项目名称和路径，再点击「永久删除」。项目目录里的标注、图片副本和输出会一并删除。",
+                "To delete a project, select it and click Delete project. Check its name and path, then click Delete permanently to remove the project folder and its contents."));
 
         AddSection(sections, T("标注图片", "Annotate images"),
             T("点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。", "Select New project and enter a name to start with bounding boxes. Choose instance segmentation, keypoints, or rotated boxes in Advanced settings when creating the project. The task determines the export and training format. Add categories within the project."),

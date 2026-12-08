@@ -55,6 +55,44 @@ public sealed class ProjectStore(string root)
         return projects.OrderBy(project => project.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    public string? Delete(AnnotationProject project)
+    {
+        string projectsDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_directory));
+        string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project.DirectoryPath));
+        if (!string.Equals(Path.GetDirectoryName(directory), projectsDirectory, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(T("只能删除当前工作目录中的项目。", "Only projects in the current workspace can be deleted."));
+
+        for (string? path = directory; path is not null; path = Path.GetDirectoryName(path))
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException(T("项目目录经过链接，无法从此处删除。", "The project path contains a link and cannot be deleted here."));
+        }
+
+        string metadata = Path.Combine(directory, AnnotationProject.MetadataFile);
+        if (!File.Exists(metadata) || (File.GetAttributes(metadata) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(T("找不到可删除的项目文件。", "The project metadata file is missing or is a link."));
+
+        // Move the directory out of the project list before removing files, in case cleanup fails midway.
+        string pending = Path.Combine(Path.GetDirectoryName(projectsDirectory)!, $".deleting-project-{Guid.NewGuid():N}");
+        Directory.Move(directory, pending);
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(pending, recursive: true);
+                return null;
+            }
+            catch (DirectoryNotFoundException) when (!Directory.Exists(pending)) { return null; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Windows can remove a junction yet report an error on the first pass.
+                if (attempt == 0) continue;
+                return T($"项目已从列表移除，但还有文件未能删除。请关闭占用文件的程序后清理以下目录。\n{pending}\n\n{error.Message}",
+                    $"The project was removed from the list, but some files could not be deleted. Close any apps using them, then clean up this folder.\n{pending}\n\n{error.Message}");
+            }
+        }
+    }
+
     public AnnotationProject Create(string name, YoloTask task, IEnumerable<string>? keypointNames = null)
     {
         name = name.Trim();

@@ -46,6 +46,8 @@ public partial class AnnotationView
 
     private readonly Dictionary<AnnotationProject, Stack<ImageRemoval>> imageRemovalHistory = [];
 
+    internal void ForgetImageRemovalHistory(AnnotationProject deleted) => imageRemovalHistory.Remove(deleted);
+
     private void RefreshImageList(bool preserveSelection)
     {
         IReadOnlyList<ProjectImage> images = project?.Images ?? [];

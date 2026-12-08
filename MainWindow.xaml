@@ -332,7 +332,9 @@
                                     <Button x:Name="ProjectAnnotateButton" Content="{l:Text Zh='进入标注', En='Open annotation'}" Style="{StaticResource PrimaryButton}"
                                             Click="AnnotateProject_Click" IsEnabled="False" Margin="0,0,8,0" />
                                     <Button x:Name="ProjectTrainButton" Content="{l:Text Zh='进入训练', En='Open training'}" Style="{StaticResource PrimaryButton}"
-                                            Click="TrainProject_Click" IsEnabled="False" />
+                                            Click="TrainProject_Click" IsEnabled="False" Margin="0,0,8,0" />
+                                    <Button x:Name="DeleteManagedProjectButton" Content="{l:Text Zh='删除项目', En='Delete project'}"
+                                            Click="DeleteManagedProjectClick" IsEnabled="False" Foreground="Firebrick" BorderBrush="#E6B7B7" />
                                 </WrapPanel>
                                 <Label Content="{l:Text Zh='项目路径', En='Project path'}" Target="{Binding ElementName=ProjectManagerPath}"
                                        Padding="0" FontWeight="SemiBold" Margin="0,0,0,5" />

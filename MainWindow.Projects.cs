@@ -22,9 +22,9 @@ public partial class MainWindow
         var selected = ProjectManagerList.SelectedItem as AnnotationProject;
         var hasProject = selected is not null;
         var hasWorkspace = settings.Root.Length > 0;
-        ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = hasProject && operation is null;
+        ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && operation is null;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
-            ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled = hasProject;
+            ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled = hasProject && activity != Activity.DeleteProject;
         ManagerNewProjectButton.IsEnabled = hasWorkspace && operation is null;
         ProjectsRootButton.IsEnabled = hasWorkspace;
         ProjectManagerName.Text = selected?.Name ?? "";
@@ -48,6 +48,54 @@ public partial class MainWindow
     private void AnnotateProject_Click(object sender, RoutedEventArgs e) => OpenManagedProject("label");
 
     private void TrainProject_Click(object sender, RoutedEventArgs e) => OpenManagedProject("train");
+
+    private async void DeleteManagedProjectClick(object sender, RoutedEventArgs e)
+    {
+        if (operation is not null || capturing || ProjectManagerList.SelectedItem is not AnnotationProject selected) return;
+        var dialog = new DeleteProjectDialog(selected.Name, selected.DirectoryPath) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+
+        var store = new ProjectStore(settings.Root);
+        await DoAsync(Activity.DeleteProject, async _ =>
+        {
+            string? cleanupWarning = await Task.Run(() => store.Delete(selected));
+            projects = projects.Where(item => !ReferenceEquals(item, selected)).ToArray();
+            annotation.ForgetImageRemovalHistory(selected);
+            ClearDeletedPredictionPaths(selected.DirectoryPath);
+            BindProjects(ReferenceEquals(project, selected) ? projects.FirstOrDefault() : project);
+            RefreshHistory();
+            StatusLine.Text = cleanupWarning ?? T($"已删除项目“{selected.Name}”。", $"Deleted project “{selected.Name}”.");
+            if (cleanupWarning is not null && !closeAfterOperation) ShowError(cleanupWarning);
+        });
+    }
+
+    private void ClearDeletedPredictionPaths(string directory)
+    {
+        string prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        bool WasDeleted(string? path) => path is not null &&
+            Path.GetFullPath(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+
+        if (WasDeleted(modelPath))
+        {
+            modelPath = null;
+            ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
+            ModelPathHint.ToolTip = null;
+        }
+
+        bool pictureDeleted = WasDeleted(picturePath);
+        if (pictureDeleted) picturePath = null;
+        if (!WasDeleted(resultPath) && !(resultPath is null && pictureDeleted)) return;
+
+        resultPath = null;
+        PredictionImage.Source = null;
+        NoPrediction.Visibility = Visibility.Visible;
+        PredictDetails.Text = "";
+        if (picturePath is { } image)
+        {
+            try { PreviewPicture(image); }
+            catch (Exception error) { picturePath = null; PredictDetails.Text = error.Message; }
+        }
+    }
 
     private void OpenManagedProject(string page)
     {
