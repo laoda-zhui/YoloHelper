@@ -13,6 +13,9 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
     [JsonIgnore]
     public string? ProjectDirectory { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, double>? BestCheckpointMetrics { get; init; }
+
     [JsonIgnore]
     public string DisplayName => $"{Project} · {TaskName(Task)} · YOLOv8{Size} · {FinishedAt.LocalDateTime:MM-dd HH:mm}";
 
@@ -110,7 +113,11 @@ internal static partial class YoloRunner
         if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(T("训练结果里没有可用的 best.pt。", "The training results contain no usable best.pt file."));
         var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job)
-            { ProjectDirectory = project.DirectoryPath };
+        {
+            ProjectDirectory = project.DirectoryPath,
+            BestCheckpointMetrics = result.TryGetProperty("bestMetrics", out var metrics)
+                ? metrics.Deserialize<Dictionary<string, double>>() : null
+        };
         var record = Path.Combine(job, "history.json");
         File.WriteAllText(record + ".tmp", JsonSerializer.Serialize(run));
         File.Move(record + ".tmp", record);

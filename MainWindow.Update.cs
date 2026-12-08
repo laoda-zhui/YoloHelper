@@ -165,7 +165,7 @@ public partial class MainWindow
     {
         if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || SettingsMenu.IsOpen ||
             SettingsLanguage.IsDropDownOpen ||
-            operation is not null || updateDialogOpen) return;
+            operation is not null || updateDialogOpen || trainingReportOpen) return;
 
         pendingUpdate = null;
         updateDialogOpen = true;

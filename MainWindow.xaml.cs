@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool ready;
     private bool synchronizing;
     private bool capturing;
+    private bool trainingReportOpen;
     private bool closeAfterOperation;
 
     public MainWindow()
@@ -498,7 +499,7 @@ public partial class MainWindow : Window
                     TrainDetails.Text = T($"{DeviceName(device)} · 已完成 {Math.Min(done, total)} / {total} 轮", $"{DeviceName(device)} · {Math.Min(done, total)} / {total} epochs complete");
                 });
             }, ct);
-            TrainDetails.Text = T("训练完成，模型已加入识别历史。", "Training complete. The model was added to prediction history.");
+            TrainDetails.Text = T("训练完成。点击「查看训练报告」可查看验证指标。", "Training complete. Select View training report to see validation metrics.");
             StatusLine.Text = T($"模型已保存至 {run.WeightPath}", $"Model saved to {run.WeightPath}");
             RefreshHistory(run.WeightPath);
         });
@@ -519,7 +520,52 @@ public partial class MainWindow : Window
 
     private void History_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!synchronizing && History.SelectedItem is TrainingRun run) SetModel(run.WeightPath, run.DisplayName);
+        if (!ready || synchronizing) return;
+        if (History.SelectedItem is TrainingRun run) SetModel(run.WeightPath, run.DisplayName);
+        else RefreshTrainingReportButtons();
+    }
+
+    private async void LatestTrainingReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (RecentRun(project) is { } run) await ShowTrainingReportAsync(run);
+    }
+
+    private async void HistoryTrainingReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (History.SelectedItem is TrainingRun run) await ShowTrainingReportAsync(run);
+    }
+
+    private async Task ShowTrainingReportAsync(TrainingRun run)
+    {
+        if (trainingReportOpen || operation is not null || capturing || updateDialogOpen) return;
+        trainingReportOpen = true;
+        RefreshTrainingReportButtons();
+        try
+        {
+            var metrics = await Task.Run(() => TrainingMetrics.Load(run));
+            if (windowClosed || operation is not null || capturing || !IsEnabled) return;
+            new TrainingReportDialog(run, metrics) { Owner = this }.ShowDialog();
+        }
+        catch (Exception error)
+        {
+            if (!windowClosed) ShowError(error.Message, T("训练报告", "Training report"));
+        }
+        finally
+        {
+            trainingReportOpen = false;
+            if (!windowClosed)
+            {
+                RefreshTrainingReportButtons();
+                ScheduleUpdatePrompt();
+            }
+        }
+    }
+
+    private void RefreshTrainingReportButtons()
+    {
+        var canShow = operation is null && !trainingReportOpen;
+        LatestTrainingReportButton.IsEnabled = canShow && RecentRun(project) is not null;
+        HistoryTrainingReportButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
     }
 
     private void OpenLastRun_Click(object sender, RoutedEventArgs e)
@@ -719,6 +765,7 @@ public partial class MainWindow : Window
         TrainButton.IsEnabled = idle && installed && hasProject;
         ExportOnnxButton.IsEnabled = idle && installed;
         OpenLastRun.IsEnabled = RecentRun(project) is not null;
+        RefreshTrainingReportButtons();
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = idle;
         PredictButton.IsEnabled = idle && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = idle && installed && modelPath is not null;

@@ -63,7 +63,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 
 1. Choose a labeled project. Include at least two images with labeled objects for training and validation. The training split needs examples of every class.
 2. Choose a model size. Try `n` for a first run, `s` for lightweight use, `m` for general GPU training, or `l` and `x` when GPU memory and training time are available. **Training parameters** opens expanded. The recommendation row suggests starting values based on eligible labeled and negative images, model size, and whether training uses CPU or GPU. Hover over **?** for each parameter's meaning. Enter your own epochs, image size, and batch size, then select **Start training**.
-3. Follow the **Training log**. New runs are saved under the project's `runs` folder, with weights in each run's `trained\weights\best.pt`. Select either a new or an existing run from prediction history.
+3. Follow the **Training log**. After training, select **View training report** to see validation metrics, learning curves, and loss curves. On the **Image prediction** page, select a model from history to open its report. Each run saves its weights under `trained\weights\best.pt` in the project's `runs` folder.
 4. Select **Export ONNX**, pick the latest weights for the current project or a local `.pt` file, and save an `.onnx` model with a fixed 640 × 640 input. [Export instructions in Chinese](USER_GUIDE.md#导出-onnx)
 
 ## Image prediction

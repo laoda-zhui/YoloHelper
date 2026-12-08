@@ -1,4 +1,4 @@
-# YoloHelper v1.16.0 使用说明
+# YoloHelper v1.17.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.16.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.16.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.16.0) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载并运行 `YoloHelper-1.17.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.17.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.17.0) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和卸载安装版都会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -114,6 +114,12 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 4. 点击「开始训练」，在日志区查看进度。首次使用某个型号会下载预训练权重。新训练的权重位于项目的 `runs\<训练记录>\trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
 5. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。使用有归属项目的历史模型时，结果写入项目的 `predictions`。手动选择本地权重或使用无法确定归属的旧训练记录时，结果写入工作目录的 `predictions`。点击「保存结果图」可另存到指定位置。
 
+### 训练报告
+
+在「训练模型」点击「查看训练报告」可打开当前项目最近一次训练的结果。在「图片识别」先从历史下拉框选中模型，再点击「查看训练报告」可查看该次训练。报告展示实际训练设置、验证指标和逐轮的指标、损失曲线。保留 `results.csv` 的旧训练也可以查看。仅有 `.pt` 文件时，应用无法还原逐轮曲线。
+
+矩形框检测常看精确率（预测为目标的结果中有多少正确）、召回率（标注的真实目标中有多少被找到）和 mAP（综合各类别的平均精度）。mAP50 和 mAP50–95 使用不同的匹配阈值。表格按指标标出末轮和训练过程中的峰值或最低值。新版完成的训练还单独列出保存的 `best.pt` 的最终验证结果。比较不同模型时，尽量使用同一份验证集。
+
 ### 导出 ONNX
 
 在「训练模型」点击「导出 ONNX」。文件选择器会优先显示当前项目最新一次训练的 `best.pt`，也可手动选择本地 `.pt` 权重。选择 `.onnx` 的保存位置后，程序在 CPU 上导出固定输入尺寸为 640×640 的 ONNX 文件。受管环境首次使用时会按需联网安装 ONNX。使用自备环境时，可在该环境运行 `python -m pip install onnx==1.23.2`。
@@ -125,4 +131,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 在「检测后动作」中选择左键点击、右键点击或按指定按键，再打开「触发类别」。类别选项来自当前 `.pt` 权重保存的名称。权重没有保存可用名称时，列表只提供「所有类别」。选择「所有类别」时，任一类别的目标达到置信度阈值即可触发。同一帧有多个匹配目标时，最多执行一次动作，鼠标点击置信度最高的目标中心。选「按指定按键」时，点录入按钮后直接按下单键或组合键，例如 `Ctrl+Shift+A`。冲突时会提示重新录入。触发方式可设为「出现时执行一次」，或「持续出现时重复」并设置 200–10000 毫秒的间隔。
 4. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.16.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.16.0)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.17.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.17.0)

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.17.0",
+    "notes": "- 训练模型和图片识别历史新增训练报告，可查看训练参数、验证指标表、逐轮指标和损失曲线。\n- 新训练保存 best.pt 的最终验证结果。保留结果 CSV 的旧训练也可以打开报告。",
+    "notes_en": "- Open training reports from Model training or Image prediction history to review settings, validation metrics, and per-epoch performance and loss curves.\n- New runs save the final validation results for best.pt. Older runs with a results CSV can also display a report."
+  },
+  {
     "version": "v1.16.0",
     "notes": "- 新增 Windows x64 一键安装包。默认安装到当前用户目录，创建桌面和开始菜单快捷方式，无需管理员权限。\n- 保留便携 ZIP，两种版本都支持应用内更新。卸载安装版时保留已有项目、模型、Python 环境和设置。",
     "notes_en": "- Added a one-click Windows x64 installer. It installs for the current user and creates desktop and Start menu shortcuts by default, without administrator rights.\n- The portable ZIP remains available. Both distributions support in-app updates. Uninstalling preserves projects, models, the Python environment, and settings."

@@ -76,9 +76,10 @@ internal sealed class GuideWindow : DialogWindow
             T("也可使用标注页的「截图」菜单。点旁边的「截图热键」可分别改绑。拖选时按 Esc 取消。", "You can also use the Capture menu on the Annotation page. Select Hotkeys to change either shortcut. Press Esc to cancel a region capture."));
 
         AddSection(sections, T("训练模型和识别图片", "Train a model and predict on an image"),
-            T("在「训练模型」选择标注项目和模型大小，确认每个类别有训练样本，并保留足够的图片用于验证。点击「开始训练」，首次使用某个型号会下载权重。完成后可在训练记录中打开结果目录。", "On the Model training page, choose a project and model size. Include samples for each class and enough images for validation. Select Start training. Initial weights are downloaded on first use. Open the run folder after training completes."),
+            T("在「训练模型」选择标注项目和模型大小，确认每个类别有训练样本，并保留足够的图片用于验证。点击「开始训练」，首次使用某个型号会下载权重。", "On the Model training page, choose a project and model size. Include samples for each class and enough images for validation. Select Start training. Initial weights are downloaded on first use."),
             T("训练参数默认展开。起步建议会随已准备的图片数量、模型大小和计算设备变化。将鼠标移到「?」上查看参数含义，再按需要填写。",
                 "Training parameters are expanded by default. Suggested values depend on the number of prepared images, model size, and compute device. Hover over a question mark for an explanation, then enter the values you want to use."),
+            T("训练完成后点击「查看训练报告」看验证指标和逐轮曲线。在「图片识别」选中历史模型后也可以打开该次训练报告。", "After training, select View training report to see validation metrics and per-epoch curves. On the Image prediction page, you can open the report for a model selected from history."),
             T("点「导出 ONNX」选择训练结果或本地 .pt 权重，保存 640 × 640 输入的 ONNX 文件。", "Select Export ONNX to save a training result or local .pt weights as an ONNX file with a 640 × 640 input."),
             T("在「图片识别」从训练历史载入模型，或选本地 .pt 权重。打开待识别图片，开始识别后可保存结果图。", "On the Image prediction page, choose a model from training history or browse for local .pt weights. Open an image, run prediction, and save the result image."),
             T("打开「窗口实时识别」，点「目标窗口」旁的鼠标图标在屏幕上选窗口。设置动作时，从所选权重的类别中选择，或选「所有类别」。点「录入按键」可直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",

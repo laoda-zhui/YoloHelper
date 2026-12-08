@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import os
 import shutil
 import sys
@@ -62,7 +63,10 @@ def train(args):
     best = args.output / 'weights' / 'best.pt'
     if not best.is_file():
         raise RuntimeError(translate('训练结束后未找到 best.pt', 'Training finished without producing best.pt.'))
-    emit('complete', output=str(best))
+    # The trainer revalidates best.pt after the last epoch without writing that row to results.csv.
+    best_metrics = {key: float(value) for key, value in (model.trainer.metrics or {}).items()
+                    if key.startswith('metrics/') and math.isfinite(value)}
+    emit('complete', output=str(best), bestMetrics=best_metrics or None)
 
 
 def get_font(size):
