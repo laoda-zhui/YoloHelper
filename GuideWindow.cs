@@ -63,6 +63,10 @@ internal sealed class GuideWindow : Window
             T("启动时会从 GitHub 检查新版本。也可以点齿轮菜单中的「检查更新」，或进入设置页的「更新」。发现新版时可查看更新日志，再选择是否下载并重启。安装更新需要对程序文件夹有写入权限。",
                 "YoloHelper checks GitHub at startup. To check manually, choose Check for updates in the gear menu or open Updates on the settings page. Review the release notes before choosing whether to download and restart. Installing an update requires write access to the application folder."));
 
+        AddSection(sections, T("项目管理", "Manage projects"),
+            T("点击左侧「项目」，可新建项目、查看完整路径、进入标注或训练，或直接打开项目文件和图片、训练、识别目录。新项目的中文名称会转换为拼音目录，界面保留原名称。",
+                "Select Projects in the sidebar to create a project, view its path, open annotation or training, and browse its files, images, and results. New folders use Pinyin for Chinese project names. The app displays the original names."));
+
         AddSection(sections, T("标注图片", "Annotate images"),
             T("点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。", "Select New project and enter a name to start with bounding boxes. Choose instance segmentation, keypoints, or rotated boxes in Advanced settings when creating the project. The task determines the export and training format. Add categories within the project."),
             T("打开图片或文件夹，在右侧添加目标类别，再在画布上标注。修改会自动保存。无目标的图片可标为负样本，完成后可导出 YOLO 数据集。", "Open images or a folder, add categories on the right, and annotate on the canvas. Edits are saved automatically. Mark images with no targets as negatives. Export a YOLO dataset when finished."),

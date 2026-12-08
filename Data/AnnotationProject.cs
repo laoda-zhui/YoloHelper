@@ -60,6 +60,9 @@ public sealed class AnnotationProject
     [JsonIgnore]
     public string DirectoryPath { get; internal set; } = "";
 
+    [JsonIgnore]
+    public string FolderName => Path.GetFileName(Path.TrimEndingDirectorySeparator(DirectoryPath));
+
     public override string ToString() => Name;
 
     public string GetImagePath(ProjectImage image)

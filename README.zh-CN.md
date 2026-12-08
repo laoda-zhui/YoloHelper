@@ -10,7 +10,7 @@ YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标�
 
 完整解压便携包后运行 `YoloHelper\YoloHelper.exe`。保留与应用目录并列的 `ultralytics-8.4.230.zip`，部署时可直接使用。升级后可继续使用原工作目录及设置。
 
-[环境部署](#环境部署) · [数据标注](#数据标注) · [训练模型](#训练模型) · [图片识别](#图片识别) · [设置](#设置) · [应用内操作说明](#应用内操作说明)
+[环境部署](#环境部署) · [项目管理](#项目管理) · [数据标注](#数据标注) · [训练模型](#训练模型) · [图片识别](#图片识别) · [设置](#设置) · [应用内操作说明](#应用内操作说明)
 
 ## 环境部署
 
@@ -21,6 +21,12 @@ YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标�
 3. 需要新装时，点「一键部署环境」。安装阶段、下载进度和日志显示在本页。安装完成后检查计算设备，勾选「训练和识别使用 CPU」可强制使用 CPU。
 
 Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolov8` 环境中用 pip 安装。部署页会提示 CPU 回退。点「打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
+
+## 项目管理
+
+![项目管理页，显示项目列表、完整路径及标注、训练和文件夹入口](docs/images/projects-zh.png)
+
+点击左侧「项目」查看项目名称和完整路径。可以新建项目，或选中已有项目进入标注、训练，打开 `project.json`、项目目录、图片目录、训练目录或识别目录。新项目保存在工作目录的 `projects` 下，中文名称的项目用拼音作为文件夹名，界面保留中文名称。多音字采用字表默认读音。旧项目沿用原有路径。[项目文件和输出路径](USER_GUIDE.md#项目管理)
 
 ## 数据标注
 
@@ -50,7 +56,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 
 1. 选择已经标注的项目。至少准备两张标有目标的图片供训练和验证使用，训练集需要覆盖所有目标类别。
 2. 选择模型大小。首次验证可用 `n`，`s` 适合轻量应用，`m` 适合独显常规训练，`l` 和 `x` 适合显存和训练时间充足时尝试。「训练参数」默认展开，推荐行按可用的已标注图片和负样本数量、模型大小及当前 CPU 或 GPU 给出起步值。按需填写训练轮数、图片尺寸和批量大小，然后点「开始训练」。将鼠标停在参数旁的「?」上可查看含义。
-3. 在「训练日志」查看进度。训练完成后可点「打开最近训练结果」查看 `trained\weights\best.pt`，也可在「图片识别」的历史列表中直接选用。
+3. 在「训练日志」查看进度。新训练结果保存在项目的 `runs` 下，权重文件是每次训练目录中的 `trained\weights\best.pt`。也可在「图片识别」的历史列表直接选用新旧训练结果。
 4. 点「导出 ONNX」，选择当前项目最新训练权重或本地 `.pt`，然后保存成固定输入尺寸为 640×640 的 `.onnx` 文件。[导出步骤](USER_GUIDE.md#导出-onnx)
 
 ## 图片识别
@@ -59,7 +65,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 
 1. 从「历史模型」选择训练结果，或点「选择本地 .pt」指定已有权重。
 2. 点「选择图片」，再点「开始识别」。在预览区查看检测框、分割轮廓、关键点或旋转框，具体结果由所选模型决定。
-3. 点「保存结果图」可将带标注的图片另存。
+3. 使用有归属项目的历史模型时，预览结果保存到项目的 `predictions`。手动选择本地权重时，结果保存在工作目录的 `predictions`。点「保存结果图」可将带标注的图片另存。
 4. 点「窗口实时识别」并选择一个窗口，在该窗口位于前台时查看实时结果。可按类别设置点击或按键规则。按 `Ctrl+Alt+F12` 停止。[窗口实时识别步骤](USER_GUIDE.md#窗口实时识别)
 
 ## 设置
@@ -96,7 +102,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.9.2 -ZipPath .\YoloHelper-1.9.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.10.0 -ZipPath .\YoloHelper-1.10.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。

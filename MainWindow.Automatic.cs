@@ -19,7 +19,7 @@ public partial class MainWindow
         }
         if (project is not { } current || annotation.CurrentImage is null) return;
 
-        var history = YoloRunner.GetHistory(settings.Root).Where(run => run.Task == current.Task).ToArray();
+        var history = trainingRuns.Where(run => run.Task == current.Task).ToArray();
         var dialog = new AutoAnnotationDialog(current, history, lastAutoPrompt, lastAutoModel, lastAutoMode) { Owner = this };
         if (dialog.ShowDialog() != true || !annotation.PrepareAutoAnnotation()) return;
         lastAutoMode = dialog.ModeName;

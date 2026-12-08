@@ -73,14 +73,38 @@ public sealed class ProjectStore(string root)
                 "关键点模板至少需要一个点名，点名须非空且互不重复。",
                 "The keypoint template requires at least one point. Point names must be unique and nonempty."));
 
+        string slug = ProjectDirectoryName.FromDisplayName(name);
+        string staging = Path.Combine(root, "temp", $"new-project-{Guid.NewGuid():N}");
         var project = new AnnotationProject
         {
             Name = name,
             Task = task,
             KeypointNames = keypoints,
-            DirectoryPath = Path.Combine(_directory, Guid.NewGuid().ToString("N"))
+            DirectoryPath = staging
         };
-        project.Save();
-        return project;
+
+        Directory.CreateDirectory(_directory);
+        try
+        {
+            project.Save();
+            for (int number = 1; ; number++)
+            {
+                string destination = Path.Combine(_directory, ProjectDirectoryName.WithSuffix(slug, number));
+                if (Path.Exists(destination)) continue;
+                try
+                {
+                    // Renaming the completed directory also resolves simultaneous name collisions.
+                    Directory.Move(staging, destination);
+                    project.DirectoryPath = destination;
+                    return project;
+                }
+                catch (IOException) when (Path.Exists(destination)) { }
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(staging, recursive: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
     }
 }

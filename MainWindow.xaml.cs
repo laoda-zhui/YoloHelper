@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<AnnotationProject> projects = [];
     private AnnotationProject? project;
     private EnvironmentStatus? environment;
-    private TrainingRun? latestRun;
+    private IReadOnlyList<TrainingRun> trainingRuns = [];
     private ScreenshotHotkey? hotkey;
     private bool regionHotkeyRegistered;
     private bool fullScreenHotkeyRegistered;
@@ -90,12 +90,17 @@ public partial class MainWindow : Window
         TrainLog.Clear();
         TrainProgress.Value = 0;
         TrainDetails.Text = "";
+        trainingRuns = [];
         SelectProject(null);
         try
         {
-            projects = settings.Root.Length == 0 ? [] : new ProjectStore(settings.Root).LoadProjects();
+            var store = new ProjectStore(settings.Root);
+            projects = settings.Root.Length == 0 ? [] : store.LoadProjects();
             BindProjects(projects.FirstOrDefault());
             RefreshHistory();
+            if (store.LoadErrors.Count != 0)
+                StatusLine.Text = T($"有 {store.LoadErrors.Count} 个项目文件未能读取。\n{store.LoadErrors[0]}",
+                    $"Could not read {store.LoadErrors.Count} project file(s).\n{store.LoadErrors[0]}");
         }
         catch (Exception error)
         {
@@ -115,12 +120,14 @@ public partial class MainWindow : Window
         PageHeading.Visibility = workbench || page == "settings" ? Visibility.Collapsed : Visibility.Visible;
         HeaderProject.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
         DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
+        ProjectsPage.Visibility = page == "projects" ? Visibility.Visible : Visibility.Collapsed;
         LabelPage.Visibility = workbench ? Visibility.Visible : Visibility.Collapsed;
         TrainPage.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
         PredictPage.Visibility = page == "predict" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "train") RefreshTrainingRecommendation();
-        foreach (var button in new[] { DeployNav, LabelNav, TrainNav, PredictNav, SettingsButton })
+        if (page == "projects") RefreshProjectManagement();
+        foreach (var button in new[] { DeployNav, ProjectsNav, LabelNav, TrainNav, PredictNav, SettingsButton })
         {
             var selected = (string)button.Tag == page;
             System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? T("当前页面", "Current page") : "");
@@ -246,6 +253,7 @@ public partial class MainWindow : Window
         synchronizing = true;
         LabelProjects.ItemsSource = projects;
         TrainProjects.ItemsSource = projects;
+        ProjectManagerList.ItemsSource = projects;
         synchronizing = false;
         SelectProject(selected);
     }
@@ -255,6 +263,7 @@ public partial class MainWindow : Window
         synchronizing = true;
         LabelProjects.SelectedItem = selected;
         TrainProjects.SelectedItem = selected;
+        ProjectManagerList.SelectedItem = selected;
         synchronizing = false;
         if (!ReferenceEquals(project, selected))
         {
@@ -279,13 +288,15 @@ public partial class MainWindow : Window
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
     {
+        if (operation is not null || settings.Root.Length == 0 || !ConfirmProjectSwitch()) return;
         var dialog = new ProjectDialog { Owner = this };
         if (dialog.ShowDialog() != true) return;
         try
         {
             var created = new ProjectStore(settings.Root).Create(dialog.ProjectName, dialog.Task, dialog.Keypoints);
-            projects = [.. projects, created];
+            projects = projects.Append(created).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
             BindProjects(created);
+            RefreshHistory();
             StatusLine.Text = T("项目已创建。可以添加图片、文件夹或截图。", "Project created. Add images, folders, or screenshots.");
         }
         catch (Exception error) { ShowError(error.Message); }
@@ -493,12 +504,11 @@ public partial class MainWindow : Window
 
     private void RefreshHistory(string? selectPath = null)
     {
-        var runs = settings.Root.Length == 0 ? [] : YoloRunner.GetHistory(settings.Root);
-        latestRun = runs.FirstOrDefault();
+        trainingRuns = settings.Root.Length == 0 ? [] : YoloRunner.GetHistory(settings.Root, projects);
         synchronizing = true;
-        History.ItemsSource = runs;
-        History.SelectedItem = runs.FirstOrDefault(run => run.WeightPath == (selectPath ?? modelPath)) ??
-            (modelPath is null ? latestRun : null);
+        History.ItemsSource = trainingRuns;
+        History.SelectedItem = trainingRuns.FirstOrDefault(run => string.Equals(run.WeightPath, selectPath ?? modelPath, StringComparison.OrdinalIgnoreCase)) ??
+            (modelPath is null ? trainingRuns.FirstOrDefault() : null);
         synchronizing = false;
         if (History.SelectedItem is TrainingRun selected) SetModel(selected.WeightPath, selected.DisplayName);
     }
@@ -510,7 +520,7 @@ public partial class MainWindow : Window
 
     private void OpenLastRun_Click(object sender, RoutedEventArgs e)
     {
-        if (latestRun is { } run) OpenInWindows(run.OutputDirectory);
+        if (RecentRun(project) is { } run) OpenInWindows(run.OutputDirectory);
     }
 
     private void ModelFile_Click(object sender, RoutedEventArgs e)
@@ -571,7 +581,8 @@ public partial class MainWindow : Window
         PredictDetails.Text = T($"正在使用 {DeviceName(device)} 识别。", $"Running prediction on {DeviceName(device)}.");
         await DoAsync(Activity.Predict, async ct =>
         {
-            var prediction = await YoloRunner.PredictAsync(installed, device, model, image, _ => { }, ct);
+            var prediction = await YoloRunner.PredictAsync(installed, device, model, image, _ => { }, ct,
+                (History.SelectedItem as TrainingRun)?.ProjectDirectory);
             using var input = File.OpenRead(prediction.Output);
             PredictionImage.Source = ProjectImageFile.Decode(input);
             resultPath = prediction.Output;
@@ -679,6 +690,7 @@ public partial class MainWindow : Window
         var installed = environment is not null;
         var hasProject = project is not null;
         RefreshTrainingRecommendation();
+        RefreshProjectManagement();
         ChooseDirectory.IsEnabled = idle;
         DeployButton.IsEnabled = VerifyButton.IsEnabled = UseExistingButton.IsEnabled = idle && rooted;
         OpenWheelFolderButton.IsEnabled = idle && rooted;
@@ -698,7 +710,7 @@ public partial class MainWindow : Window
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
         TrainButton.IsEnabled = idle && installed && hasProject;
         ExportOnnxButton.IsEnabled = idle && installed;
-        OpenLastRun.IsEnabled = latestRun is not null;
+        OpenLastRun.IsEnabled = RecentRun(project) is not null;
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = idle;
         PredictButton.IsEnabled = idle && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = idle && installed && modelPath is not null;

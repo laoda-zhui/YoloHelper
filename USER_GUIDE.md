@@ -1,4 +1,4 @@
-# YoloHelper v1.9.2 使用说明
+# YoloHelper v1.10.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.9.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.9.2/YoloHelper-1.9.2-win-x64.zip)
+1. 下载 `YoloHelper-1.10.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.10.0/YoloHelper-1.10.0-win-x64.zip)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -42,6 +42,14 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 1. 在一台能访问 GitHub 的电脑下载最新版的 `YoloHelper-…-win-x64.zip`。可以通过 U 盘或局域网把 ZIP 发给机房电脑。[最新正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
 2. 关闭旧版，将 ZIP 完整解压到一个新目录，运行里面的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
 3. 确认新版「环境部署」显示原工作目录，再运行「环境检测」。新版可以继续使用原有项目、模型和 YOLO 环境。
+
+## 项目管理
+
+点击左侧「项目」，可新建项目，或在列表中查看已有项目及其完整路径。选中某项可直接进入标注或训练、打开 `project.json`，或者在资源管理器中打开项目目录、图片目录、训练目录和识别目录。
+
+新项目保存在工作目录的 `projects` 下。界面显示原项目名称，中文名称对应的文件夹会使用拼音。多音字采用字表默认读音，重名文件夹会加上数字后缀。项目文件夹内的 `project.json` 保存项目与标注信息，`images` 保存导入图片副本，`runs` 保存新训练结果，`predictions` 保存调用该项目历史模型后的单图识别结果。
+
+升级后，原有项目继续显示在列表中，其目录保持原样。已有的工作目录 `runs` 中的训练历史也可以继续选择。
 
 ## 标注图片
 
@@ -86,8 +94,8 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 1. 打开「训练模型」，选择项目和模型大小。初次使用可从 `n` 开始。`s`、`m`、`l`、`x` 依次增大，对计算资源的要求也随之提高。
 2. 至少准备两张标有目标的图片，供程序划分训练集与验证集。训练集需要覆盖所有要识别的类别。「训练参数」默认展开，推荐行会根据可用的已标注图片和负样本数量、模型大小及当前 CPU 或 GPU 更新。建议值供首次尝试参考，实际训练采用输入框中的值。
 3. 将鼠标停在每项参数旁的「?」上可查看说明。训练轮数表示完整遍历训练集的次数。图片尺寸是训练输入的缩放目标，须为 32 的正整数倍。批量大小表示每批处理的图片数，较大的批量会占用更多内存或显存。
-4. 点击「开始训练」，在日志区查看进度。首次使用某个型号会下载预训练权重。训练完成后，点击「打开最近训练结果」查看 `trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
-5. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。识别完成后可保存结果图。
+4. 点击「开始训练」，在日志区查看进度。首次使用某个型号会下载预训练权重。新训练的权重位于项目的 `runs\<训练记录>\trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
+5. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。使用有归属项目的历史模型时，结果写入项目的 `predictions`。手动选择本地权重或使用无法确定归属的旧训练记录时，结果写入工作目录的 `predictions`。点击「保存结果图」可另存到指定位置。
 
 ### 导出 ONNX
 
@@ -100,4 +108,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 如需根据识别结果操作目标窗口，在「检测后动作」中选择左键点击、右键点击或指定按键，并填写与模型标签一致的类别名称。点击位置是检测到的目标中心。可选择「出现时执行一次」，或选择「持续出现时重复」并将间隔设为 200–10000 毫秒。
 4. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.9.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.9.2)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.10.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.10.0)

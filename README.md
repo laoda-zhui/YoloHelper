@@ -13,6 +13,7 @@ YoloHelper is a desktop app for setting up YOLOv8, labeling images, exporting da
 | 简体中文 | English |
 | --- | --- |
 | [环境部署](README.zh-CN.md#环境部署) | [Environment setup](README.en.md#environment-setup) |
+| [项目管理](README.zh-CN.md#项目管理) | [Projects](README.en.md#projects) |
 | [数据标注](README.zh-CN.md#数据标注) | [Annotation](README.en.md#annotation) |
 | [训练模型](README.zh-CN.md#训练模型) | [Model training](README.en.md#model-training) |
 | [图片识别](README.zh-CN.md#图片识别) | [Image prediction](README.en.md#image-prediction) |

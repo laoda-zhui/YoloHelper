@@ -10,7 +10,7 @@ YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, ex
 
 Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Keep `ultralytics-8.4.230.zip` next to the application folder so setup can use it. Upgrades keep your workspace and settings.
 
-[Environment setup](#environment-setup) · [Annotation](#annotation) · [Model training](#model-training) · [Image prediction](#image-prediction) · [Settings](#settings) · [In-app user guide](#in-app-user-guide)
+[Environment setup](#environment-setup) · [Projects](#projects) · [Annotation](#annotation) · [Model training](#model-training) · [Image prediction](#image-prediction) · [Settings](#settings) · [In-app user guide](#in-app-user-guide)
 
 ## Environment setup
 
@@ -21,6 +21,12 @@ Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Keep 
 3. For a new installation, select **Install environment**. Watch the setup stages, download progress, and log on this page. Once setup finishes, check the detected device. Select **Use CPU for training and prediction** to run on CPU.
 
 Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolov8` environment. The setup page reports CPU fallback. Choose **Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
+
+## Projects
+
+![Projects page showing the project list, full paths, and shortcuts to annotation, training, and folders](docs/images/projects-en.png)
+
+Select **Projects** in the sidebar to see project names and full paths. You can create a project, open an existing one for annotation or training, or open `project.json`, the project folder, and its image, training, and prediction folders. New project folders are stored under the workspace's `projects` folder. Chinese project names use Pinyin for the folder name and keep the original name in the app. Characters with multiple pronunciations use the default reading. Existing projects keep their folders. [Project files and output paths in Chinese](USER_GUIDE.md#项目管理)
 
 ## Annotation
 
@@ -50,7 +56,7 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 
 1. Choose a labeled project. Include at least two images with labeled objects for training and validation. The training split needs examples of every class.
 2. Choose a model size. Try `n` for a first run, `s` for lightweight use, `m` for general GPU training, or `l` and `x` when GPU memory and training time are available. **Training parameters** opens expanded. The recommendation row suggests starting values based on eligible labeled and negative images, model size, and whether training uses CPU or GPU. Hover over **?** for each parameter's meaning. Enter your own epochs, image size, and batch size, then select **Start training**.
-3. Follow the **Training log**. Select **Open latest results** after completion to find `trained\weights\best.pt`, or choose the run directly from the prediction history.
+3. Follow the **Training log**. New runs are saved under the project's `runs` folder, with weights in each run's `trained\weights\best.pt`. Select either a new or an existing run from prediction history.
 4. Select **Export ONNX**, pick the latest weights for the current project or a local `.pt` file, and save an `.onnx` model with a fixed 640 × 640 input. [Export instructions in Chinese](USER_GUIDE.md#导出-onnx)
 
 ## Image prediction
@@ -59,7 +65,7 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 
 1. Select a trained model from **Model history** or choose **Browse for .pt** to load existing weights.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
-3. Use **Save result image** to save a copy with the predictions drawn on it.
+3. If the selected history model belongs to a project, the result is stored in that project's `predictions` folder. Selecting local weights stores the result in the workspace's `predictions` folder. Use **Save result image** to save a copy anywhere.
 4. Select **Live window prediction** and choose a window. Prediction runs while the target window is in the foreground. You can set a class-based rule for a click or key press. Press `Ctrl+Alt+F12` to stop the session. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
 
 ## Settings
@@ -98,7 +104,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.9.2 -ZipPath .\YoloHelper-1.9.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.10.0 -ZipPath .\YoloHelper-1.10.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

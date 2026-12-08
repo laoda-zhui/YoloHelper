@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using YoloStudio.Data;
 
@@ -9,6 +10,10 @@ namespace YoloStudio.Services;
 
 internal sealed record TrainingRun(string Project, YoloTask Task, string Size, DateTimeOffset FinishedAt, string Device, string WeightPath, string OutputDirectory)
 {
+    [JsonIgnore]
+    public string? ProjectDirectory { get; init; }
+
+    [JsonIgnore]
     public string DisplayName => $"{Project} · {TaskName(Task)} · YOLOv8{Size} · {FinishedAt.LocalDateTime:MM-dd HH:mm}";
 
     public static string TaskName(YoloTask task) => task switch
@@ -34,34 +39,54 @@ internal static partial class YoloRunner
     private const string EventPrefix = "YOLO_STUDIO_EVENT ";
     private static readonly Regex TerminalCommands = new("\u001b\\[[0-?]*[ -/]*[@-~]", RegexOptions.CultureInvariant);
 
-    public static IReadOnlyList<TrainingRun> GetHistory(string root)
+    public static IReadOnlyList<TrainingRun> GetHistory(string root, IReadOnlyList<AnnotationProject>? projects = null)
     {
-        var directory = Path.Combine(root, "runs");
-        if (!Directory.Exists(directory)) return [];
-
+        projects ??= new ProjectStore(root).LoadProjects();
         var history = new List<TrainingRun>();
-        foreach (var entry in Directory.EnumerateDirectories(directory))
+        var legacyDirectory = Path.Combine(root, "runs");
+        ReadRuns(legacyDirectory, null);
+        foreach (var project in projects)
+            ReadRuns(Path.Combine(project.DirectoryPath, "runs"), project);
+        return history.OrderByDescending(item => item.FinishedAt).ToArray();
+
+        void ReadRuns(string directory, AnnotationProject? owner)
         {
-            var record = Path.Combine(entry, "history.json");
-            if (!File.Exists(record)) continue;
-            try
+            if (!Directory.Exists(directory)) return;
+            foreach (var entry in Directory.EnumerateDirectories(directory))
             {
-                var item = JsonSerializer.Deserialize<TrainingRun>(File.ReadAllText(record));
-                if (item is not null && Enum.IsDefined(item.Task) && File.Exists(item.WeightPath)) history.Add(item);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-            {
-                // A damaged or unreadable record does not prevent other runs from loading.
+                var record = Path.Combine(entry, "history.json");
+                if (!File.Exists(record)) continue;
+                try
+                {
+                    var item = JsonSerializer.Deserialize<TrainingRun>(File.ReadAllText(record));
+                    if (item is null || !Enum.IsDefined(item.Task)) continue;
+
+                    var weight = Path.Combine(entry, "trained", "weights", "best.pt");
+                    if (File.Exists(weight))
+                        item = item with { WeightPath = weight, OutputDirectory = entry };
+                    else if (owner is not null || !File.Exists(item.WeightPath))
+                        continue;
+
+                    string? projectDirectory = owner?.DirectoryPath;
+                    if (owner is null)
+                    {
+                        var matching = projects.Where(project => project.Name == item.Project && project.Task == item.Task).Take(2).ToArray();
+                        if (matching.Length == 1) projectDirectory = matching[0].DirectoryPath;
+                    }
+                    history.Add(item with { ProjectDirectory = projectDirectory });
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    // A damaged or unreadable record does not prevent other runs from loading.
+                }
             }
         }
-
-        return history.OrderByDescending(item => item.FinishedAt).ToArray();
     }
 
     public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
         string size, int epochs, int imageSize, int batch, Action<string> log, Action<int, int> progress, CancellationToken ct)
     {
-        var job = Path.Combine(environment.Root, "runs", NewId());
+        var job = Path.Combine(project.DirectoryPath, "runs", NewId());
         Directory.CreateDirectory(job);
         var dataset = await Task.Run(() => DatasetExporter.Export(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
         log(T(
@@ -82,7 +107,8 @@ internal static partial class YoloRunner
         var weight = Path.Combine(output, "weights", "best.pt");
         if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(T("训练结果里没有可用的 best.pt。", "The training results contain no usable best.pt file."));
-        var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job);
+        var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job)
+            { ProjectDirectory = project.DirectoryPath };
         var record = Path.Combine(job, "history.json");
         File.WriteAllText(record + ".tmp", JsonSerializer.Serialize(run));
         File.Move(record + ".tmp", record);
@@ -90,7 +116,7 @@ internal static partial class YoloRunner
     }
 
     public static async Task<Prediction> PredictAsync(EnvironmentStatus environment, string device, string model,
-        string image, Action<string> log, CancellationToken ct)
+        string image, Action<string> log, CancellationToken ct, string? projectDirectory = null)
     {
         var job = Path.Combine(environment.Root, "temp", "predict-" + NewId());
         Directory.CreateDirectory(job);
@@ -105,7 +131,7 @@ internal static partial class YoloRunner
                 using var source = File.OpenRead(image);
                 ProjectImageFile.WritePng(ProjectImageFile.Decode(source), imageCopy);
             }, ct).ConfigureAwait(false);
-            var outputDirectory = Path.Combine(environment.Root, "predictions");
+            var outputDirectory = Path.Combine(projectDirectory ?? environment.Root, "predictions");
             Directory.CreateDirectory(outputDirectory);
             var output = Path.Combine(outputDirectory, Path.GetFileName(job) + ".png");
             var result = await RunAsync(environment, ["predict", "--model", modelCopy, "--image", imageCopy, "--device", device,

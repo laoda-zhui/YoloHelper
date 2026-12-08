@@ -10,9 +10,7 @@ public partial class MainWindow
     private async void ExportOnnx_Click(object sender, RoutedEventArgs e)
     {
         if (environment is not { } installed || operation is not null) return;
-        var recent = project is { } current
-            ? YoloRunner.GetHistory(settings.Root).FirstOrDefault(run => run.Project == current.Name && run.Task == current.Task)
-            : latestRun;
+        var recent = RecentRun(project);
         var weights = new OpenFileDialog
         {
             Title = T("选择要导出的 PyTorch 权重", "Choose PyTorch weights to export"),

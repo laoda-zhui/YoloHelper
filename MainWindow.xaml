@@ -114,6 +114,9 @@
                     <Button x:Name="DeployNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='环境部署', En='Environment setup'}" AutomationProperties.Name="{l:Text Zh='环境部署', En='Environment setup'}" Tag="deploy" Click="Navigate_Click">
                         <StackPanel><TextBlock Text="&#xE8B7;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='部署', En='Setup'}" /></StackPanel>
                     </Button>
+                    <Button x:Name="ProjectsNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='项目', En='Projects'}" AutomationProperties.Name="{l:Text Zh='项目', En='Projects'}" Tag="projects" Click="Navigate_Click">
+                        <StackPanel><TextBlock Text="&#xE838;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='项目', En='Projects'}" /></StackPanel>
+                    </Button>
                     <Button x:Name="LabelNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='数据标注', En='Annotation'}" AutomationProperties.Name="{l:Text Zh='数据标注', En='Annotation'}" Tag="label" Click="Navigate_Click">
                         <StackPanel><TextBlock Text="&#xE8EC;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='标注', En='Annotate'}" /></StackPanel>
                     </Button>
@@ -236,6 +239,153 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="ProjectsPage" Grid.Row="1" Visibility="Collapsed">
+                <Grid.Resources>
+                    <Style x:Key="ProjectFolderRow" TargetType="Border" BasedOn="{StaticResource SettingsRow}">
+                        <Setter Property="Padding" Value="0,9" />
+                    </Style>
+                    <Style x:Key="ProjectStorageLabel" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                        <Setter Property="FontFamily" Value="Consolas" />
+                        <Setter Property="Margin" Value="0,3,0,0" />
+                    </Style>
+                    <Style x:Key="ProjectListItem" TargetType="ListBoxItem" BasedOn="{StaticResource SettingsSectionItem}">
+                        <Setter Property="ToolTip" Value="{Binding DirectoryPath}" />
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FolderName}" Foreground="{StaticResource Muted}" FontFamily="Consolas"
+                                                   FontSize="12" FontWeight="Normal" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Grid.Resources>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="220" /><ColumnDefinition Width="12" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <WrapPanel Grid.ColumnSpan="3" Margin="0,0,0,12">
+                    <Button x:Name="ManagerNewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Style="{StaticResource PrimaryButton}"
+                            Click="NewProject_Click" IsEnabled="False" Margin="0,0,8,0" />
+                    <Button x:Name="ProjectsRootButton" Content="{l:Text Zh='打开项目总目录', En='Open projects folder'}"
+                            Click="OpenProjectsRoot_Click" IsEnabled="False" />
+                </WrapPanel>
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,16">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='项目列表', En='Project list'}" Style="{StaticResource PanelTitle}" Margin="1,0,0,12" />
+                        <Grid>
+                            <ListBox x:Name="ProjectManagerList" DisplayMemberPath="Name" SelectionChanged="ProjectManager_SelectionChanged"
+                                     ItemContainerStyle="{StaticResource ProjectListItem}" Background="Transparent" BorderThickness="0" Padding="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     AutomationProperties.Name="{l:Text Zh='项目列表', En='Project list'}" />
+                            <TextBlock Text="{l:Text Zh='还没有项目。点击「新建项目」开始。', En='No projects yet. Select New project to begin.'}"
+                                       IsHitTestVisible="False" Margin="10,7,10,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasItems, ElementName=ProjectManagerList}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" Padding="20,16">
+                    <Grid>
+                        <TextBlock Text="{l:Text Zh='选择一个项目查看详情。', En='Select a project to view its details.'}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=ProjectManagerList}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ScrollViewer.Style>
+                                <Style TargetType="ScrollViewer">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=ProjectManagerList}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ScrollViewer.Style>
+                            <StackPanel>
+                                <TextBlock x:Name="ProjectManagerName" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <TextBlock x:Name="ProjectManagerSummary" Style="{StaticResource Hint}" Margin="0,5,0,13" />
+                                <WrapPanel Margin="0,0,0,13">
+                                    <Button x:Name="ProjectAnnotateButton" Content="{l:Text Zh='进入标注', En='Open annotation'}" Style="{StaticResource PrimaryButton}"
+                                            Click="AnnotateProject_Click" IsEnabled="False" Margin="0,0,8,0" />
+                                    <Button x:Name="ProjectTrainButton" Content="{l:Text Zh='进入训练', En='Open training'}" Style="{StaticResource PrimaryButton}"
+                                            Click="TrainProject_Click" IsEnabled="False" />
+                                </WrapPanel>
+                                <Label Content="{l:Text Zh='项目路径', En='Project path'}" Target="{Binding ElementName=ProjectManagerPath}"
+                                       Padding="0" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                <TextBox x:Name="ProjectManagerPath" IsReadOnly="True" Margin="0,0,0,12" FontFamily="Consolas, Microsoft YaHei UI"
+                                         AutomationProperties.Name="{l:Text Zh='项目路径', En='Project path'}"
+                                         ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <Border Style="{StaticResource ProjectFolderRow}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                            <Button x:Name="ProjectMetadataButton" Content="{l:Text Zh='打开文件', En='Open file'}"
+                                                    Click="OpenProjectMetadata_Click" IsEnabled="False" Margin="0,0,6,0"
+                                                    AutomationProperties.Name="{l:Text Zh='打开项目文件 project.json', En='Open project.json'}" />
+                                            <Button x:Name="ProjectFolderButton" Content="{l:Text Zh='打开项目目录', En='Open project folder'}"
+                                                    Click="OpenProjectFolder_Click" IsEnabled="False" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{l:Text Zh='项目数据', En='Project data'}" FontWeight="SemiBold" />
+                                            <TextBlock Text="project.json" Style="{StaticResource ProjectStorageLabel}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource ProjectFolderRow}">
+                                    <DockPanel>
+                                        <Button x:Name="ProjectImagesButton" Content="{l:Text Zh='打开图片目录', En='Open image folder'}"
+                                                Click="OpenProjectImages_Click" IsEnabled="False" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{l:Text Zh='项目图片', En='Project images'}" FontWeight="SemiBold" />
+                                            <TextBlock Text="images" Style="{StaticResource ProjectStorageLabel}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource ProjectFolderRow}">
+                                    <DockPanel>
+                                        <Button x:Name="ProjectRunsButton" Content="{l:Text Zh='打开训练目录', En='Open training folder'}"
+                                                Click="OpenProjectRuns_Click" IsEnabled="False" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{l:Text Zh='训练结果', En='Training results'}" FontWeight="SemiBold" />
+                                            <TextBlock Text="runs" Style="{StaticResource ProjectStorageLabel}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource ProjectFolderRow}">
+                                    <DockPanel>
+                                        <Button x:Name="ProjectPredictionsButton" Content="{l:Text Zh='打开识别目录', En='Open prediction folder'}"
+                                                Click="OpenProjectPredictions_Click" IsEnabled="False" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{l:Text Zh='识别结果', En='Prediction results'}" FontWeight="SemiBold" />
+                                            <TextBlock Text="predictions" Style="{StaticResource ProjectStorageLabel}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Grid>
                 </Border>
             </Grid>
