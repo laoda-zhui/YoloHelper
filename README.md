@@ -20,6 +20,6 @@ YoloHelper is a desktop app for setting up YOLOv8, labeling images, exporting da
 | [设置](README.zh-CN.md#设置) | [Settings](README.en.md#settings) |
 | [应用内操作说明](README.zh-CN.md#应用内操作说明) | [In-app user guide](README.en.md#in-app-user-guide) |
 
-[应用内更新连不上](USER_GUIDE.md#应用内更新连不上) · [Updating when GitHub is unreachable](README.en.md#updating-when-github-is-unreachable)
+[应用内更新连不上](USER_GUIDE.md#应用内更新连不上) · [Updating when the app cannot connect](README.en.md#updating-when-the-app-cannot-connect) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 
 ![YoloHelper 数据标注工作台 / Annotation workspace](docs/images/annotation-zh.png)

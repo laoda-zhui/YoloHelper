@@ -4,7 +4,7 @@
 
 YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images and live windows. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
-[Download the Windows x64 portable package](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Read the Chinese user guide](USER_GUIDE.md)
+Download the Windows x64 portable package from [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) or the [Gitee mirror](https://gitee.com/laodazhui/yolo-helper/releases) when the corresponding release is available there. [Read the Chinese user guide](USER_GUIDE.md)
 
 ## Getting started
 
@@ -77,12 +77,12 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 ![Settings with General, Updates, and About on the left and the app language control on the right](docs/images/settings-en.png)
 
 - Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Your choice saves immediately and takes effect on the next launch.
-- YoloHelper checks GitHub Releases at startup. To check manually, choose **Check for updates** from the gear menu or under **Updates** on the settings page. If a release is available, review its version and release notes before choosing **Download and restart** or **Later**. Installing an update requires write access to the application folder.
+- Starting with v1.11.0, YoloHelper checks the Gitee mirror at startup and falls back to GitHub when needed. Downloads are checked against the update manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or under **Updates** on the settings page. If a release is available, review its version and release notes before choosing **Download and restart** or **Later**. Installing an update requires write access to the application folder.
 - **About** shows the installed version and GitHub project link.
 
-### Updating when GitHub is unreachable
+### Updating when the app cannot connect
 
-On a computer that can reach GitHub, download the entire Windows x64 portable ZIP from the official release page. Transfer it to the target computer and extract it into a new folder. Run `YoloHelper.exe` from the new folder and keep using the same workspace. [Official releases](https://github.com/laoda-zhui/YoloHelper/releases/latest)
+On a computer that can reach either release site, download the entire Windows x64 portable ZIP. Transfer it to the target computer and extract it into a new folder. Run `YoloHelper.exe` from the new folder and keep using the same workspace. If an older version cannot connect to GitHub, use this procedure once to install v1.11.0 or later. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee Releases](https://gitee.com/laodazhui/yolo-helper/releases)
 
 ## In-app user guide
 
@@ -106,7 +106,11 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.10.2 -ZipPath .\YoloHelper-1.10.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.11.0 -ZipPath .\YoloHelper-1.11.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
-Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.
+First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Run the following command in PowerShell 7.4 or later to mirror the same tag and attachments to Gitee. Supply a Gitee access token locally through the script's masked prompt or the `GITEE_TOKEN` environment variable. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
+
+```powershell
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.11.0 -ReleaseDirectory C:\YoloHelperRelease\v1.11.0
+```

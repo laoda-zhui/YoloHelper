@@ -113,7 +113,7 @@ public partial class MainWindow
                 return;
             }
             manualUpdateRequested = true;
-            StatusLine.Text = T("正在检查 GitHub Releases。", "Checking GitHub Releases…");
+            StatusLine.Text = T("正在检查软件更新…", "Checking for updates…");
         }
         if (updateCheck is not null) return;
         using var cancellation = new CancellationTokenSource();
@@ -149,7 +149,7 @@ public partial class MainWindow
             updateCheck = null;
             if (!windowClosed)
             {
-                if (manualUpdateRequested && StatusLine.Text == T("正在检查 GitHub Releases。", "Checking GitHub Releases…"))
+                if (manualUpdateRequested && StatusLine.Text == T("正在检查软件更新…", "Checking for updates…"))
                     StatusLine.Text = "";
                 ScheduleUpdatePrompt();
             }

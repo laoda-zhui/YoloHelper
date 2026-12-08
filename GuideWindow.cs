@@ -60,8 +60,8 @@ internal sealed class GuideWindow : Window
         AddSection(sections, T("语言和更新", "Language and updates"),
             T("点击左下角齿轮，再点菜单里的「设置」。在「常规」中选择应用语言，选择后自动保存，重启生效。在「关于」可以查看版本并打开 GitHub 项目主页。",
                 "Select the gear at the lower left, then Settings. Choose the app language under General. It is saved immediately and applied on restart. Open About to see the version and visit the GitHub project page."),
-            T("启动时会从 GitHub 检查新版本。也可以点齿轮菜单中的「检查更新」，或进入设置页的「更新」。发现新版时可查看更新日志，再选择是否下载并重启。安装更新需要对程序文件夹有写入权限。",
-                "YoloHelper checks GitHub at startup. To check manually, choose Check for updates in the gear menu or open Updates on the settings page. Review the release notes before choosing whether to download and restart. Installing an update requires write access to the application folder."));
+            T("启动时优先从 Gitee 检查更新，必要时改用 GitHub。也可以点齿轮菜单或设置页中的「检查更新」。发现新版时可查看更新日志，再选择是否下载并重启。安装更新需要对程序文件夹有写入权限。",
+                "YoloHelper checks Gitee first at startup and uses GitHub when needed. To check manually, choose Check for updates in the gear menu or on the settings page. Review the release notes before choosing whether to download and restart. Installing an update requires write access to the application folder."));
 
         AddSection(sections, T("项目管理", "Manage projects"),
             T("点击左侧「项目」，可新建项目、查看完整路径、进入标注或训练，或直接打开项目文件和图片、训练、识别目录。新项目的中文名称会转换为拼音目录，界面保留原名称。",

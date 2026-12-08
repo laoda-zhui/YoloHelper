@@ -1,4 +1,4 @@
-# YoloHelper v1.10.2 使用说明
+# YoloHelper v1.11.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.10.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.10.2/YoloHelper-1.10.2-win-x64.zip)
+1. 下载 `YoloHelper-1.11.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.11.0) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -31,15 +31,15 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ### 软件更新
 
-启动时会自动检查 GitHub Releases。齿轮菜单的「检查更新」和设置页的「更新」也可手动检查。发现新版后可查看版本号和更新日志，再选择「下载并重启更新」或「稍后」。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
+从 v1.11.0 起，启动时优先检查 Gitee 镜像，必要时改用 GitHub。下载后会按更新清单校验大小及 SHA-256。齿轮菜单的「检查更新」和设置页的「更新」也可手动检查。发现新版后可查看版本号和更新日志，再选择「下载并重启更新」或「稍后」。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
 
 在设置页的「关于」可以查看当前版本并打开 GitHub 项目主页。
 
 #### 应用内更新连不上
 
-应用会先读取 GitHub 的更新清单，再下载便携包。GitHub 发布页即使能打开，安装包使用的 `release-assets.githubusercontent.com` 仍可能连不上。
+旧版应用通过 GitHub 检查更新。旧版连不上 GitHub 时，请用下面的步骤手动升级一次，从 v1.11.0 起即可使用 Gitee 更新源。
 
-1. 在一台能访问 GitHub 的电脑下载最新版的 `YoloHelper-…-win-x64.zip`。可以通过 U 盘或局域网把 ZIP 发给机房电脑。[最新正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
+1. 在能访问发布站点的电脑下载新版的 `YoloHelper-…-win-x64.zip`。可以通过 U 盘或局域网把 ZIP 发给机房电脑。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 关闭旧版，将 ZIP 完整解压到一个新目录，运行里面的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
 3. 确认新版「环境部署」显示原工作目录，再运行「环境检测」。新版可以继续使用原有项目、模型和 YOLO 环境。
 
@@ -112,4 +112,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 如需根据识别结果操作目标窗口，在「检测后动作」中选择左键点击、右键点击或指定按键，并填写与模型标签一致的类别名称。点击位置是检测到的目标中心。可选择「出现时执行一次」，或选择「持续出现时重复」并将间隔设为 200–10000 毫秒。
 4. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.10.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.10.2)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.11.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.11.0)

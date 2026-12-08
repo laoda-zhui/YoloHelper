@@ -4,7 +4,7 @@
 
 YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片和窗口实时识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
-[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
+Windows x64 便携包可从 GitHub 下载。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases) · [查看使用说明](USER_GUIDE.md)
 
 ## 快速开始
 
@@ -77,10 +77,10 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 ![设置页，左侧有常规、更新与关于，右侧显示应用语言选项](docs/images/settings-zh.png)
 
 - 点左下角齿轮，再点菜单里的「设置」。在「常规」中选「跟随 Windows」「简体中文」或「English」。选择后自动保存，下次启动生效。
-- YoloHelper 启动时会检查 GitHub Releases。齿轮菜单和设置页的「更新」也提供「检查更新」。发现新版时，可查看版本和更新日志，再选择「下载并重启更新」或「稍后」。安装需要对程序文件夹有写入权限。
+- 从 v1.11.0 起，YoloHelper 启动时优先检查 Gitee 镜像，必要时改用 GitHub。下载后会按更新清单校验文件大小和 SHA-256。齿轮菜单和设置页的「更新」也提供「检查更新」。发现新版时，可查看版本和更新日志，再选择「下载并重启更新」或「稍后」。安装需要对程序文件夹有写入权限。
 - 「关于」显示当前版本并提供 GitHub 项目链接。
 
-应用内连不上 GitHub 时，可在能访问 GitHub 的电脑下载完整便携包，复制到目标电脑并解压到新文件夹。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
+应用内更新连不上时，可从任一可访问的发布站点下载完整便携包，复制到目标电脑并解压到新文件夹。旧版连不上 GitHub 时，可用此方法手动升级一次。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
 
 ## 应用内操作说明
 
@@ -104,7 +104,11 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.10.2 -ZipPath .\YoloHelper-1.10.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.11.0 -ZipPath .\YoloHelper-1.11.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
-将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。
+先将 ZIP、`YoloHelper-update.json` 和 `USER_GUIDE.md` 上传至同一个公开的 GitHub Release，并设为 Latest。用 PowerShell 7.4 或更新版本运行下面的命令，会将相同标签和附件同步到 Gitee。可在本机的脚本隐藏输入提示中填写令牌，也可通过环境变量 `GITEE_TOKEN` 提供。脚本验证 Gitee 的公开附件后会发布更新清单。加上 `-VerifyOnly` 可仅核对 GitHub 的公开附件。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)
+
+```powershell
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.11.0 -ReleaseDirectory C:\YoloHelperRelease\v1.11.0
+```

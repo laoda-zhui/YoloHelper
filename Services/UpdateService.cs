@@ -13,6 +13,8 @@ internal sealed record StagedUpdate(string Directory, IReadOnlyList<string> File
 internal static class UpdateService
 {
     private const string Repository = "https://github.com/laoda-zhui/YoloHelper/releases";
+    private const string GiteeRepository = "https://gitee.com/laodazhui/yolo-helper";
+    private const string GiteeRepositoryPath = "/laodazhui/yolo-helper/";
     private const string MetadataFile = "YoloHelper-update.json";
     private const string ApplicationFolder = "YoloHelper/";
     private const long MaxDownload = 256 * 1024 * 1024;
@@ -20,6 +22,7 @@ internal static class UpdateService
     private const int MaxMetadata = 512 * 1024;
     private const int MaxNotes = 64 * 1024;
     private static readonly Uri ManifestUrl = new($"{Repository}/latest/download/{MetadataFile}");
+    private static readonly Uri GiteeManifestUrl = new($"{GiteeRepository}/raw/update-feed/{MetadataFile}");
     private static readonly Uri ReleaseApi = new("https://api.github.com/repos/laoda-zhui/YoloHelper/releases/latest");
     public static Version CurrentVersion { get; } = ReleaseVersion(typeof(UpdateService).Assembly.GetName().Version!);
     private static readonly HttpClient Http = CreateHttpClient();
@@ -42,36 +45,56 @@ internal static class UpdateService
     internal static async Task<UpdateRelease?> CheckAsync(HttpClient http, Version currentVersion, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        timeout.CancelAfter(TimeSpan.FromSeconds(28));
         try
         {
-            return await CheckCoreAsync(http, ReleaseVersion(currentVersion), timeout.Token).ConfigureAwait(false);
+            var current = ReleaseVersion(currentVersion);
+            var mirror = await TryReadManifestAsync(http, GiteeManifestUrl, timeout.Token).ConfigureAwait(false);
+            if (mirror is not null && mirror.Version > current) return mirror;
+
+            try
+            {
+                return await CheckGitHubAsync(http, current, timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception error) when (mirror?.Version == current && !ct.IsCancellationRequested &&
+                (error is InvalidOperationException || IsEndpointFailure(error)))
+            {
+                return null;
+            }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException(T("连接 GitHub 检查更新超时，请稍后重试。", "Checking GitHub for updates timed out. Please try again later."));
+            throw new InvalidOperationException(T("检查更新超时，请稍后重试。", "Checking for updates timed out. Please try again later."));
         }
     }
 
-    private static async Task<UpdateRelease?> CheckCoreAsync(HttpClient http, Version currentVersion, CancellationToken ct)
+    private static async Task<UpdateRelease?> TryReadManifestAsync(HttpClient http, Uri address, CancellationToken ct)
     {
         using var manifestTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         manifestTimeout.CancelAfter(TimeSpan.FromSeconds(8));
         try
         {
-            using var manifestResponse = await GetAsync(http, ManifestUrl, manifestTimeout.Token).ConfigureAwait(false);
-            if (manifestResponse.IsSuccessStatusCode)
-            {
-                using var manifest = await ReadMetadataAsync(manifestResponse.Content, manifestTimeout.Token).ConfigureAwait(false);
-                var root = manifest.RootElement;
-                var version = ReadVersion(root, "version");
-                return version > currentVersion
-                    ? ReadRelease(root, version, "notes", "sha256", IsChinese ? null : ReadString(root, "notes_en"))
-                    : null;
-            }
+            using var response = await GetAsync(http, address, manifestTimeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+            using var manifest = await ReadMetadataAsync(response.Content, manifestTimeout.Token).ConfigureAwait(false);
+            var root = manifest.RootElement;
+            var version = ReadVersion(root, "version");
+            return ReadRelease(root, version, "notes", "sha256", IsChinese ? null : ReadString(root, "notes_en"),
+                fromGitee: address.Host == "gitee.com");
         }
-        catch (HttpRequestException) { }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        catch (Exception error) when (!ct.IsCancellationRequested && IsEndpointFailure(error))
+        {
+            return null;
+        }
+    }
+
+    private static bool IsEndpointFailure(Exception error) =>
+        error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException;
+
+    private static async Task<UpdateRelease?> CheckGitHubAsync(HttpClient http, Version currentVersion, CancellationToken ct)
+    {
+        var manifest = await TryReadManifestAsync(http, ManifestUrl, ct).ConfigureAwait(false);
+        if (manifest is not null) return manifest.Version > currentVersion ? manifest : null;
 
         using var apiResponse = await GetAsync(http, ReleaseApi, ct).ConfigureAwait(false);
         if (!apiResponse.IsSuccessStatusCode)
@@ -111,7 +134,17 @@ internal static class UpdateService
         try
         {
             var bundle = Path.Combine(directory, "package.zip");
-            await DownloadAsync(http, update, bundle, progress, ct).ConfigureAwait(false);
+            bool fromGitee = update.ReleasePage.Host == "gitee.com";
+            try
+            {
+                await DownloadAsync(http, update, AssetUrl(update.Version, fromGitee), bundle, progress, ct).ConfigureAwait(false);
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested && IsEndpointFailure(error))
+            {
+                File.Delete(bundle);
+                progress?.Report(0);
+                await DownloadAsync(http, update, AssetUrl(update.Version, !fromGitee), bundle, progress, ct).ConfigureAwait(false);
+            }
             var files = await StageArchiveAsync(bundle, directory, update.Version, ct).ConfigureAwait(false);
             File.Delete(bundle);
             return new StagedUpdate(directory, files);
@@ -129,14 +162,16 @@ internal static class UpdateService
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    private static async Task DownloadAsync(HttpClient http, UpdateRelease update, string bundle, IProgress<int>? progress,
+    private static async Task DownloadAsync(HttpClient http, UpdateRelease update, Uri address, string bundle, IProgress<int>? progress,
         CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(15));
         try
         {
-            using var response = await GetAsync(http, AssetUrl(update.Version), timeout.Token).ConfigureAwait(false);
+            using var headersTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+            headersTimeout.CancelAfter(TimeSpan.FromSeconds(20));
+            using var response = await GetAsync(http, address, headersTimeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             if (update.DownloadSize is <= 0 or > MaxDownload ||
                 response.Content.Headers.ContentLength is { } declared && declared != update.DownloadSize)
@@ -170,7 +205,7 @@ internal static class UpdateService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException(T("下载 GitHub 更新包超时，请稍后重试。", "Downloading the update from GitHub timed out. Please try again later."));
+            throw new IOException(T($"下载更新包超时（{address.Host}）。", $"Downloading the update from {address.Host} timed out."));
         }
     }
 
@@ -263,7 +298,8 @@ internal static class UpdateService
             ParseVersion(name[prefix.Length..^4]) is not null;
     }
 
-    private static UpdateRelease ReadRelease(JsonElement asset, Version version, string notesKey, string digestKey, string? notes = null)
+    private static UpdateRelease ReadRelease(JsonElement asset, Version version, string notesKey, string digestKey,
+        string? notes = null, bool fromGitee = false)
     {
         var hash = ReadString(asset, digestKey);
         if (hash?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true) hash = hash[7..];
@@ -271,20 +307,21 @@ internal static class UpdateService
             !asset.TryGetProperty("size", out var size) || size.ValueKind != JsonValueKind.Number ||
             !size.TryGetInt64(out long length) || length is <= 0 or > MaxDownload)
             throw new InvalidDataException(T(
-                "GitHub 发布缺少有效的更新包大小或 SHA-256 校验值。",
-                "The GitHub release is missing a valid package size or SHA-256 checksum."));
+                "发布信息缺少有效的更新包大小或 SHA-256 校验值。",
+                "The release is missing a valid package size or SHA-256 checksum."));
 
         if (string.IsNullOrWhiteSpace(notes)) notes = ReadString(asset, notesKey);
         if (string.IsNullOrWhiteSpace(notes)) notes = T("此版本没有附带更新日志。", "This version has no release notes.");
         if (notes.Length > MaxNotes) notes = notes[..MaxNotes];
-        return new UpdateRelease(version, notes, new Uri($"{Repository}/tag/v{version}"), length, hash);
+        var releasePage = fromGitee ? $"{GiteeRepository}/releases/tag/v{version}" : $"{Repository}/tag/v{version}";
+        return new UpdateRelease(version, notes, new Uri(releasePage), length, hash);
     }
 
     private static string? ReadString(JsonElement element, string key) => element.ValueKind == JsonValueKind.Object &&
         element.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
 
     private static Version ReadVersion(JsonElement element, string key) => ParseVersion(ReadString(element, key))
-        ?? throw new InvalidDataException(T("GitHub 发布中的版本号格式无效。", "The GitHub release version is invalid."));
+        ?? throw new InvalidDataException(T("发布信息中的版本号格式无效。", "The release version is invalid."));
 
     private static Version? ParseVersion(string? value)
     {
@@ -295,7 +332,8 @@ internal static class UpdateService
 
     private static Version ReleaseVersion(Version version) => new(version.Major, version.Minor, Math.Max(0, version.Build));
     private static string AssetName(Version version) => $"YoloHelper-{version}-win-x64.zip";
-    private static Uri AssetUrl(Version version) => new($"{Repository}/download/v{version}/{AssetName(version)}");
+    private static Uri AssetUrl(Version version, bool fromGitee = false) =>
+        new($"{(fromGitee ? $"{GiteeRepository}/releases" : Repository)}/download/v{version}/{AssetName(version)}");
 
     private static HttpClient CreateHttpClient()
     {
@@ -306,11 +344,12 @@ internal static class UpdateService
 
     private static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri address, CancellationToken ct)
     {
+        bool fromGitee = address.Host == "gitee.com";
         for (int redirects = 0; redirects < 6; redirects++)
         {
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || address.UserInfo.Length != 0 ||
-                address.Host is not ("github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
-                throw new InvalidDataException(T("GitHub 返回了不受支持的更新地址。", "GitHub returned an unsupported update URL."));
+                !IsTrustedUpdateAddress(address, fromGitee))
+                throw new InvalidDataException(T("更新服务器返回了不受支持的地址。", "The update server returned an unsupported URL."));
 
             var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             if (response.StatusCode is not (HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther or
@@ -321,8 +360,17 @@ internal static class UpdateService
             if (next is null) break;
             address = new Uri(address, next);
         }
-        throw new InvalidDataException(T("GitHub 更新地址重定向失败。", "The GitHub update URL could not be redirected."));
+        throw new InvalidDataException(T("更新地址重定向失败。", "The update URL could not be redirected."));
     }
+
+    private static bool IsTrustedUpdateAddress(Uri address, bool fromGitee) => fromGitee
+        ? address.Host switch
+        {
+            "gitee.com" or "raw.giteeusercontent.com" => address.AbsolutePath.StartsWith(GiteeRepositoryPath, StringComparison.Ordinal),
+            "foruda.gitee.com" => address.AbsolutePath.StartsWith("/attach_file/", StringComparison.Ordinal),
+            _ => false
+        }
+        : address.Host is "github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com";
 
     private static async Task<JsonDocument> ReadMetadataAsync(HttpContent content, CancellationToken ct)
     {
@@ -332,12 +380,12 @@ internal static class UpdateService
         for (int count; (count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)
         {
             if (data.Length + count > MaxMetadata) throw new InvalidDataException(T(
-                "GitHub 发布信息超过大小限制。",
-                "The GitHub release metadata exceeds the size limit."));
+                "发布信息超过大小限制。",
+                "The release metadata exceeds the size limit."));
             data.Write(buffer, 0, count);
         }
         data.Position = 0;
         try { return await JsonDocument.ParseAsync(data, cancellationToken: ct).ConfigureAwait(false); }
-        catch (JsonException error) { throw new InvalidDataException(T("GitHub 发布信息格式不正确。", "The GitHub release metadata is malformed."), error); }
+        catch (JsonException error) { throw new InvalidDataException(T("发布信息格式不正确。", "The release metadata is malformed."), error); }
     }
 }

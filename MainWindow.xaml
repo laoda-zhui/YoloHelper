@@ -639,7 +639,7 @@
                                         <StackPanel>
                                             <TextBlock Text="{l:Text Zh='软件更新', En='Software updates'}" FontWeight="SemiBold" />
                                             <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                                       Text="{l:Text Zh='每次启动时自动检查 GitHub Releases。', En='YoloHelper checks GitHub Releases each time it starts.'}" />
+                                                       Text="{l:Text Zh='启动时优先检查 Gitee，必要时改用 GitHub。', En='Checks Gitee on startup and uses GitHub when needed.'}" />
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>
