@@ -4,11 +4,12 @@
 
 YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片和窗口实时识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
-Windows x64 便携包可从 GitHub 下载。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases) · [查看使用说明](USER_GUIDE.md)
+Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases) · [查看使用说明](USER_GUIDE.md)
 
 ## 快速开始
 
-完整解压便携包后运行 `YoloHelper\YoloHelper.exe`。保留与应用目录并列的 `ultralytics-8.4.230.zip`，部署时可直接使用。升级后可继续使用原工作目录及设置。
+- **安装版**。运行 `YoloHelper-…-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也会在开始菜单添加入口。安装或卸载只管理程序文件和快捷方式，已有工作目录及设置可继续使用。
+- **便携版**。完整解压 `YoloHelper-…-win-x64.zip` 后运行 `YoloHelper\YoloHelper.exe`。保留与应用目录并列的 `ultralytics-8.4.230.zip`，部署时可直接使用。
 
 [环境部署](#环境部署) · [项目管理](#项目管理) · [数据标注](#数据标注) · [训练模型](#训练模型) · [图片识别](#图片识别) · [设置](#设置) · [应用内操作说明](#应用内操作说明)
 
@@ -84,7 +85,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 - YoloHelper 启动时检查 GitHub 和 Gitee，直接提供能获取的最新版本，同版本优先从 Gitee 下载。更新弹窗按版本顺序显示本机尚未安装的各版日志。下载后会校验文件大小和 SHA-256。也可在齿轮菜单或设置页点「检查更新」。安装需要对程序文件夹有写入权限。
 - 「关于」显示当前版本并提供 GitHub 项目链接。
 
-应用内更新连不上时，可从任一可访问的发布站点下载完整便携包，复制到目标电脑并解压到新文件夹。旧版连不上 GitHub 时，可用此方法手动升级一次。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
+应用内更新连不上时，可从任一可访问的发布站点下载安装包或便携 ZIP，复制到目标电脑手动升级。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
 
 ## 应用内操作说明
 
@@ -105,13 +106,13 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 
 ## 发布更新
 
-使用 PowerShell 7.4+、.NET 10 SDK 和 GitHub CLI。首次配置时运行 `gh auth login`，再用下方命令将 Gitee 令牌保存到 Windows 凭据管理器。后续发布会复用凭据。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)
+使用 PowerShell 7.4+、.NET 10 SDK、GitHub CLI 和 Inno Setup 6.7.4，并将对应版本的 `ChineseSimplified.isl` 放进 Inno Setup 的 `Languages` 目录。首次配置时运行 `gh auth login`，再用下方命令将 Gitee 令牌保存到 Windows 凭据管理器。后续发布会复用凭据。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) · [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
 .\scripts\Publish-Release.ps1
 ```
 
-更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。脚本打包、生成累计更新清单并依次发布 GitHub 和 Gitee。文件保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时重跑同一命令即可复用构建结果并续传。
+更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。脚本生成安装包、便携 ZIP 和累计更新清单，并依次发布 GitHub 和 Gitee。文件保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时重跑同一命令即可复用构建结果并续传。
 
-加 `-BuildOnly` 可仅生成本地发布文件。工具不在 PATH 时可用 `-Dotnet` 和 `-GitHubCli` 指定路径。新版更新器直接安装最新包，并显示从本机版本起跳过的各版日志。
+加 `-BuildOnly` 可仅生成本地发布文件。工具不在 PATH 时可用 `-Dotnet`、`-GitHubCli` 或 `-InnoSetupCompiler` 指定路径。

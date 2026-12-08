@@ -9,6 +9,7 @@ Synchronize a published YoloHelper release to the official Gitee mirror.
 ./scripts/Sync-GiteeRelease.ps1 -StoreCredential
 .NOTES
 The release directory must contain the exact ZIP, YoloHelper-update.json, and USER_GUIDE.md published on GitHub.
+If present, the setup EXE must also match GitHub. Use RequireInstaller to require it.
 Use a Gitee token for laodazhui with repository write access. Sync checks GITEE_TOKEN, then this Windows user's stored credential, then prompts.
 VerifyOnly checks local artifacts and public GitHub without authenticating or changing the mirror.
 NonInteractive requires an available credential and never prompts for one.
@@ -20,6 +21,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Sync')][string]$ReleaseDirectory,
     [Parameter(ParameterSetName = 'Sync')][switch]$VerifyOnly,
     [Parameter(ParameterSetName = 'Sync')][switch]$NonInteractive,
+    [Parameter(ParameterSetName = 'Sync')][switch]$RequireInstaller,
     [Parameter(Mandatory, ParameterSetName = 'Setup')][switch]$StoreCredential
 )
 
@@ -38,6 +40,7 @@ $tagRef = "refs/tags/$Version"
 $feedRef = 'refs/heads/update-feed'
 $manifestName = 'YoloHelper-update.json'
 $zipName = "YoloHelper-$($Version.Substring(1))-win-x64.zip"
+$setupName = "YoloHelper-$($Version.Substring(1))-win-x64-setup.exe"
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.AllowAutoRedirect = $false
 $http = [Net.Http.HttpClient]::new($handler)
@@ -225,10 +228,12 @@ $assets = [Collections.Generic.List[object]]::new()
 try {
     $folder = Get-Item -LiteralPath $ReleaseDirectory
     if ($folder -isnot [IO.DirectoryInfo]) { throw 'ReleaseDirectory must be a directory.' }
-    foreach ($name in @($zipName, 'USER_GUIDE.md', $manifestName)) {
+    $names = @($zipName, 'USER_GUIDE.md', $manifestName)
+    if ($RequireInstaller -or (Test-Path -LiteralPath (Join-Path $folder.FullName $setupName))) { $names += $setupName }
+    foreach ($name in $names) {
         $file = Get-Item -LiteralPath (Join-Path $folder.FullName $name)
         if ($file -isnot [IO.FileInfo] -or $file.Name -cne $name -or $file.Length -lt 1 -or $file.Length -gt 256MB -or
-            ($name -ne $zipName -and $file.Length -gt 512KB)) {
+            ($name -notin @($zipName, $setupName) -and $file.Length -gt 512KB)) {
             throw "Unexpected local artifact $name."
         }
         $stream = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)

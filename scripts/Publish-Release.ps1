@@ -7,6 +7,7 @@ param(
     [string]$Dotnet,
     [string]$GitHubCli,
     [string]$UltralyticsArchive,
+    [string]$InnoSetupCompiler,
     [switch]$BuildOnly
 )
 
@@ -44,7 +45,7 @@ function Get-LatestTag {
 
 function Get-AssetMetadata([string]$Directory) {
     $assets = [ordered]@{}
-    foreach ($name in $names) {
+    foreach ($name in $receiptNames) {
         $file = Get-Item -LiteralPath (Join-Path $Directory $name)
         if ($file -isnot [IO.FileInfo] -or $file.Length -le 0) { throw "Missing or empty release file: $name." }
         $assets[$name] = @{
@@ -57,7 +58,7 @@ function Get-AssetMetadata([string]$Directory) {
 
 function Find-MissingGitHubAssets($Release) {
     if ($Release.tagName -cne $version -or $Release.isPrerelease -ne $false) { throw "Invalid GitHub release for $version." }
-    foreach ($name in $names) {
+    foreach ($name in $assetNames) {
         $matches = @($Release.assets | Where-Object { $_.name -ieq $name })
         if ($matches.Count -eq 0) { $name; continue }
         if ($matches.Count -eq 1 -and $Release.isDraft -and $matches[0].name -ceq $name -and
@@ -81,7 +82,10 @@ $projectVersion = ([xml](Get-Content -LiteralPath (Join-Path $repo 'YOLOStudio.c
 $version = "v$projectVersion"
 if ($version -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Expected an app version in X.Y.Z format.' }
 $tag = "refs/tags/$version"
-$names = @("YoloHelper-$projectVersion-win-x64.zip", 'YoloHelper-update.json', 'USER_GUIDE.md', 'release-notes.md')
+$zipName = "YoloHelper-$projectVersion-win-x64.zip"
+$setupName = "YoloHelper-$projectVersion-win-x64-setup.exe"
+$assetNames = @($zipName, $setupName, 'YoloHelper-update.json', 'USER_GUIDE.md')
+$receiptNames = $assetNames + 'release-notes.md'
 if (!$ReleaseDirectory) { $ReleaseDirectory = Join-Path $base $version }
 $directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReleaseDirectory)
 $receiptPath = Join-Path $directory 'release-receipt.json'
@@ -132,7 +136,7 @@ if (Test-Path -LiteralPath $directory) {
     $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
     if ($receipt.version -cne $version -or $receipt.commit -cne $commit) { throw 'Local artifacts were built for another version or commit.' }
     $assets = Get-AssetMetadata $directory
-    foreach ($name in $names) {
+    foreach ($name in $receiptNames) {
         if ($receipt.assets[$name].sha256 -cne $assets[$name].sha256 -or $receipt.assets[$name].size -ne $assets[$name].size) {
             throw "Local release file changed after packaging: $name."
         }
@@ -160,12 +164,34 @@ if (Test-Path -LiteralPath $directory) {
         $localDotnet = Join-Path $base 'tools/dotnet/dotnet.exe'
         $Dotnet = if (Test-Path -LiteralPath $localDotnet -PathType Leaf) { $localDotnet } else { 'dotnet' }
     }
+    if (!$InnoSetupCompiler) {
+        $localCompiler = Join-Path $base 'tools/innosetup-6.7.4/ISCC.exe'
+        $InnoSetupCompiler = if (Test-Path -LiteralPath $localCompiler -PathType Leaf) { $localCompiler } else { 'ISCC.exe' }
+    }
+    $compiler = (Get-Command -Name $InnoSetupCompiler -CommandType Application -ErrorAction SilentlyContinue).Source
+    if (!$compiler) { throw 'Inno Setup compiler not found. Supply -InnoSetupCompiler with the path to ISCC.exe.' }
+    $translation = Join-Path (Split-Path -Parent $compiler) 'Languages/ChineseSimplified.isl'
+    if (!(Test-Path -LiteralPath $translation -PathType Leaf)) {
+        throw "Install the matching Inno Setup ChineseSimplified.isl translation at $translation."
+    }
+
     $parent = [IO.Directory]::CreateDirectory((Split-Path -Parent $directory)).FullName
     $stage = [IO.Directory]::CreateDirectory((Join-Path $parent ".$version-$([Guid]::NewGuid().ToString('N')).tmp")).FullName
     try {
         $package = @{ Version = $version; ReleaseDirectory = $stage; Dotnet = $Dotnet }
         if ($UltralyticsArchive) { $package['UltralyticsArchive'] = $UltralyticsArchive }
         & (Join-Path $PSScriptRoot 'New-PortablePackage.ps1') @package | Out-Host
+        $zipPath = Join-Path $stage $zipName
+        $payload = Join-Path $stage 'installer-payload'
+        try {
+            [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $payload)
+            Write-Host "Building $setupName"
+            $recipe = Join-Path $repo 'installer/YoloHelper.iss'
+            & $compiler /Qp "/DAppVersion=$projectVersion" "/DPayloadDir=$payload" "/DOutputDir=$stage" $recipe
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
+        } finally {
+            if ([IO.Directory]::Exists($payload)) { [IO.Directory]::Delete($payload, $true) }
+        }
         $zhPath = Join-Path $stage 'release-notes.zh-CN.md'
         $enPath = Join-Path $stage 'release-notes.en.md'
         [IO.File]::WriteAllText($zhPath, $zh, $utf8)
@@ -173,7 +199,7 @@ if (Test-Path -LiteralPath $directory) {
         [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'), "## 简体中文`n`n$zh`n`n## English`n`n$en`n", $utf8)
         Copy-Item -LiteralPath (Join-Path $repo 'USER_GUIDE.md') -Destination $stage
         $manifest = @{
-            Version = $version; ZipPath = (Join-Path $stage $names[0])
+            Version = $version; ZipPath = $zipPath
             ReleaseNotesPath = $zhPath; EnglishReleaseNotesPath = $enPath
         }
         if (Test-Path -LiteralPath $historyPath -PathType Leaf) { $manifest['HistoryPath'] = $historyPath }
@@ -214,7 +240,6 @@ if (!$githubRelease) {
         "YoloHelper $version", '--notes-file', $notes) | Out-Host
     $githubRelease = Get-GitHubRelease
 }
-$names = $names[0..2]
 $missing = @(Find-MissingGitHubAssets $githubRelease)
 if ($missing.Count) {
     if (!$githubRelease.isDraft) { throw "GitHub $version is public and missing release files." }
@@ -233,5 +258,5 @@ if ($githubRelease.isDraft -or $latest -cne $version) {
 }
 if ((Get-LatestTag) -cne $version) { throw "GitHub Latest did not advance to $version." }
 Write-Host "GitHub published: https://github.com/$github/releases/tag/$version"
-& (Join-Path $PSScriptRoot 'Sync-GiteeRelease.ps1') -Version $version -ReleaseDirectory $directory -NonInteractive
+& (Join-Path $PSScriptRoot 'Sync-GiteeRelease.ps1') -Version $version -ReleaseDirectory $directory -RequireInstaller -NonInteractive
 Write-Host "Gitee published: https://gitee.com/laodazhui/yolo-helper/releases/tag/$version"

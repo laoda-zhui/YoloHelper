@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.16.0",
+    "notes": "- 新增 Windows x64 一键安装包。默认安装到当前用户目录，创建桌面和开始菜单快捷方式，无需管理员权限。\n- 保留便携 ZIP，两种版本都支持应用内更新。卸载安装版时保留已有项目、模型、Python 环境和设置。",
+    "notes_en": "- Added a one-click Windows x64 installer. It installs for the current user and creates desktop and Start menu shortcuts by default, without administrator rights.\n- The portable ZIP remains available. Both distributions support in-app updates. Uninstalling preserves projects, models, the Python environment, and settings."
+  },
+  {
     "version": "v1.15.3",
     "notes": "- 窗口实时识别的单个触发类别和预览名称直接使用当前 .pt 权重保存的名称，保留原大小写。\n- 权重未保存类别名称时，列表只提供「所有类别」。",
     "notes_en": "- Live window prediction uses the class names saved in the selected .pt weights for its trigger list and preview, preserving their case.\n- Models without saved class names show only the All classes trigger option."

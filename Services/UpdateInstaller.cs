@@ -26,8 +26,8 @@ internal static class UpdateInstaller
             !string.Equals(Environment.ProcessPath, app, StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(install, "coreclr.dll")))
             throw new InvalidOperationException(T(
-                "请从本机磁盘上的完整 Windows 便携包启动 YoloHelper 后再安装更新。",
-                "To install updates, run YoloHelper from the complete Windows portable package extracted to a local disk."));
+                "请在本机磁盘上安装或完整解压 YoloHelper，再启动应用安装更新。",
+                "To install updates, first run YoloHelper from a complete installation or portable package on a local disk."));
 
         EnsurePlainPath(install);
         EnsurePlainPath(stagedAppDirectory);
@@ -246,8 +246,8 @@ internal static class UpdateInstaller
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(T(
-                "无法锁定程序目录。请关闭其它 YoloHelper 进程，或将便携包解压到可写目录。",
-                "Could not lock the application directory. Close other YoloHelper processes or extract the portable package to a writable directory."), error);
+                "无法锁定程序目录。请关闭其它 YoloHelper 进程，并确认当前用户有权限写入程序目录。",
+                "Could not lock the application directory. Close other YoloHelper processes and check that your Windows account can write to the application folder."), error);
         }
     }
 
@@ -259,8 +259,8 @@ internal static class UpdateInstaller
             {
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                     throw new InvalidDataException(T(
-                        "更新目录不能经过链接或重解析目录，请手动解压新版。",
-                        "The update directory contains a link or reparse point. Extract the new version manually."));
+                        "更新目录不能经过链接或重解析目录，请在本机磁盘的普通目录手动安装或解压新版。",
+                        "The update directory contains a link or reparse point. Install or extract the new version to a regular folder on a local disk."));
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }

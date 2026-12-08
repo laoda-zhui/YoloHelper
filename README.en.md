@@ -4,11 +4,12 @@
 
 YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images and live windows. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
-Download the Windows x64 portable package from [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) or the [Gitee mirror](https://gitee.com/laodazhui/yolo-helper/releases) when the corresponding release is available there. [Read the Chinese user guide](USER_GUIDE.md)
+Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee mirror](https://gitee.com/laodazhui/yolo-helper/releases) · [Chinese user guide](USER_GUIDE.md)
 
 ## Getting started
 
-Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Keep `ultralytics-8.4.230.zip` next to the application folder so setup can use it. Upgrades keep your workspace and settings.
+- **Installer**. Run `YoloHelper-…-win-x64-setup.exe`. It installs for the current user under `%LOCALAPPDATA%\Programs\YoloHelper` by default. Administrator rights are unnecessary. Setup adds a Start menu entry and creates a desktop shortcut by default. Your workspace and settings are stored separately and remain available after uninstalling.
+- **Portable ZIP**. Extract the complete ZIP and run `YoloHelper\YoloHelper.exe`. Keep `ultralytics-8.4.230.zip` next to the application folder so environment setup can use it.
 
 [Environment setup](#environment-setup) · [Projects](#projects) · [Annotation](#annotation) · [Model training](#model-training) · [Image prediction](#image-prediction) · [Settings](#settings) · [In-app user guide](#in-app-user-guide)
 
@@ -86,7 +87,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 
 ### Updating when the app cannot connect
 
-On a computer that can reach either release site, download the entire Windows x64 portable ZIP. Transfer it to the target computer and extract it into a new folder. Run `YoloHelper.exe` from the new folder and keep using the same workspace. If an older version cannot connect to GitHub, use this procedure once to install v1.11.0 or later. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee Releases](https://gitee.com/laodazhui/yolo-helper/releases)
+On a computer that can reach either release site, download the Windows x64 installer or the complete portable ZIP. Transfer it to the target computer and close the old app. Run the installer, or extract the portable ZIP into a new folder and open `YoloHelper.exe` from there. Keep using your existing workspace. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee Releases](https://gitee.com/laodazhui/yolo-helper/releases)
 
 ## In-app user guide
 
@@ -107,13 +108,13 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 
 ## Publishing an update
 
-Use PowerShell 7.4 or later, the .NET 10 SDK, and GitHub CLI. Run `gh auth login` once, then store the Gitee token in Windows Credential Manager with the command below. Later releases reuse these credentials. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
+Use PowerShell 7.4 or later, the .NET 10 SDK, GitHub CLI, and Inno Setup 6.7.4. Place the matching `ChineseSimplified.isl` in Inno Setup's `Languages` directory. Run `gh auth login` once, then store the Gitee token in Windows Credential Manager with the command below. Later releases reuse these credentials. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens) · [Inno Setup Simplified Chinese translation](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
 .\scripts\Publish-Release.ps1
 ```
 
-Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. The script builds the package, generates the cumulative update manifest, publishes to GitHub, and syncs to Gitee. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Run the same command again to reuse the build and resume an interrupted release.
+Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. The script builds the installer and portable ZIP, generates the cumulative update manifest, publishes to GitHub, and syncs to Gitee. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Run the same command again to reuse the build and resume an interrupted release.
 
-Add `-BuildOnly` to prepare local release files. Use `-Dotnet` and `-GitHubCli` to pass executable paths if needed. The new updater installs the latest package directly and shows the notes for the releases since your installed version.
+Add `-BuildOnly` to prepare local release files. Use `-Dotnet`, `-GitHubCli`, or `-InnoSetupCompiler` to pass executable paths if needed.
