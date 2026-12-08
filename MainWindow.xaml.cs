@@ -81,7 +81,7 @@ public partial class MainWindow : Window
         picturePath = resultPath = modelPath = null;
         PredictionImage.Source = null;
         NoPrediction.Visibility = Visibility.Visible;
-        ModelPathHint.Text = "从训练历史选择一个模型，或指定本地 .pt 文件。";
+        ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
         PredictDetails.Text = "";
         DeployLog.Clear();
         TrainLog.Clear();
@@ -97,7 +97,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             BindProjects(null);
-            StatusLine.Text = $"读取目录失败。{error.Message}";
+            StatusLine.Text = T($"读取目录失败。{error.Message}", $"Could not read the workspace. {error.Message}");
         }
         RefreshControls();
     }
@@ -118,14 +118,14 @@ public partial class MainWindow : Window
         foreach (var button in new[] { DeployNav, LabelNav, TrainNav, PredictNav })
         {
             var selected = (string)button.Tag == page;
-            System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? "当前页面" : "");
+            System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? T("当前页面", "Current page") : "");
             if (selected) PageTitle.Text = System.Windows.Automation.AutomationProperties.GetName(button);
         }
     }
 
     private void ChooseDirectory_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFolderDialog { Title = "选择可写的英文目录，例如 C:\\YoloHelper" };
+        var picker = new OpenFolderDialog { Title = T("选择可写的英文目录，例如 C:\\YoloHelper", "Choose a writable ASCII path, such as C:\\YoloHelper") };
         if (Directory.Exists(settings.Root)) picker.InitialDirectory = settings.Root;
         if (picker.ShowDialog(this) != true) return;
         if (!StudioSettings.TryPrepare(picker.FolderName, out var error)) { ShowError(error); return; }
@@ -159,7 +159,7 @@ public partial class MainWindow : Window
                 SaveSettings();
             }
             if (showResult)
-                LogDeploy(environment is { } detected ? $"环境检测通过。{detected.Description}" : "未找到兼容的 YOLOv8 环境。");
+                LogDeploy(environment is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}") : T("未找到兼容的 YOLOv8 环境。", "No compatible YOLOv8 environment was found."));
             StatusLine.Text = "";
             completed = true;
         }, showError: showResult);
@@ -167,9 +167,9 @@ public partial class MainWindow : Window
         if (showResult && completed && !closeAfterOperation)
         {
             var message = environment is { } installed
-                ? $"{(installed.IsManaged ? "内置环境已就绪。" : "已有环境可直接使用。")}\n\n{installed.Description}{(settings.ForceCpu ? "\n当前设置为使用 CPU。" : "")}\n\n{installed.PythonExecutable}"
-                : "未找到兼容的 YOLOv8 环境。\n\n点击「查找已有环境」查看 Conda 清单，或手动选择 python.exe。没有环境时可点击「一键部署环境」。";
-            MessageBox.Show(this, message, "环境检测", MessageBoxButton.OK,
+                ? $"{(installed.IsManaged ? T("内置环境已就绪。", "The managed environment is ready.") : T("已有环境可直接使用。", "The existing environment is ready to use."))}\n\n{installed.Description}{(settings.ForceCpu ? T("\n当前设置为使用 CPU。", "\nThe app is set to use the CPU.") : "")}\n\n{installed.PythonExecutable}"
+                : T("未找到兼容的 YOLOv8 环境。\n\n点击「查找已有环境」查看 Conda 清单，或手动选择 python.exe。没有环境时可点击「一键部署环境」。", "No compatible YOLOv8 environment was found.\n\nSelect Find existing environment to list Conda environments or choose python.exe manually. Use Install environment to create one.");
+            MessageBox.Show(this, message, T("环境检测", "Check environment"), MessageBoxButton.OK,
                 environment is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
     }
@@ -193,7 +193,7 @@ public partial class MainWindow : Window
 
     private async Task ChooseExistingPythonAsync()
     {
-        var picker = new OpenFileDialog { Title = "选择已有 YOLO 环境中的 python.exe", Filter = "Python (python.exe)|python.exe", FileName = "python.exe" };
+        var picker = new OpenFileDialog { Title = T("选择已有 YOLO 环境中的 python.exe", "Select python.exe from an existing YOLO environment"), Filter = "Python (python.exe)|python.exe", FileName = "python.exe" };
         if (Path.GetDirectoryName(settings.ExistingPython ?? environment?.PythonExecutable ?? "") is { } directory && Directory.Exists(directory))
             picker.InitialDirectory = directory;
         if (picker.ShowDialog(this) == true) await VerifyAsync(showResult: true, candidate: picker.FileName);
@@ -265,7 +265,7 @@ public partial class MainWindow : Window
             var created = new ProjectStore(settings.Root).Create(dialog.ProjectName, dialog.Task, dialog.Keypoints);
             projects = [.. projects, created];
             BindProjects(created);
-            StatusLine.Text = "项目已创建。可以添加图片、文件夹或截图。";
+            StatusLine.Text = T("项目已创建。可以添加图片、文件夹或截图。", "Project created. Add images, folders, or screenshots.");
         }
         catch (Exception error) { ShowError(error.Message); }
     }
@@ -273,21 +273,21 @@ public partial class MainWindow : Window
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
         if (project is not { } selected) return;
-        var picker = new OpenFolderDialog { Title = "选择数据集导出的上级目录" };
+        var picker = new OpenFolderDialog { Title = T("选择数据集导出的上级目录", "Choose the parent folder for the exported dataset") };
         if (picker.ShowDialog(this) != true) return;
         var path = Path.Combine(picker.FolderName, $"yolo-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}");
         await DoAsync(Activity.Export, async ct =>
         {
             var dataset = await Task.Run(() => DatasetExporter.Export(selected, path, ct), ct);
-            StatusLine.Text = $"已导出训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张。目录为 {path}";
+            StatusLine.Text = T($"已导出训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张。目录为 {path}", $"Exported {dataset.TrainCount} training images and {dataset.ValidationCount} validation images to {path}");
         });
     }
 
     private void SetHotkeyDisplay()
     {
-        var full = $"快速全屏截图  {settings.FullScreenScreenshot.Display}{(fullScreenHotkeyRegistered ? "" : "（未注册）")}";
-        var region = $"指定区域截图  {settings.Screenshot.Display}{(regionHotkeyRegistered ? "" : "（未注册）")}";
-        HotkeyButton.ToolTip = $"{full}\n{region}\n单击更改截图热键。";
+        var full = $"{T("快速全屏截图", "Full-screen capture")}  {settings.FullScreenScreenshot.Display}{(fullScreenHotkeyRegistered ? "" : T("（未注册）", " (unavailable)"))}";
+        var region = $"{T("指定区域截图", "Region capture")}  {settings.Screenshot.Display}{(regionHotkeyRegistered ? "" : T("（未注册）", " (unavailable)"))}";
+        HotkeyButton.ToolTip = T($"{full}\n{region}\n单击更改截图热键。", $"{full}\n{region}\nClick to change the capture shortcuts.");
     }
 
     private void Hotkey_Click(object sender, RoutedEventArgs e)
@@ -343,7 +343,7 @@ public partial class MainWindow : Window
             Navigate("label");
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
-            StatusLine.Text = "请先新建或选择一个标注项目。";
+            StatusLine.Text = T("请先新建或选择一个标注项目。", "Create or select an annotation project first.");
             return;
         }
         capturing = true;
@@ -360,7 +360,7 @@ public partial class MainWindow : Window
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
             Navigate("label");
-            if (annotation.ImportFiles([path]) > 0) StatusLine.Text = fullScreen ? "全屏截图已加入当前项目。" : "区域截图已加入当前项目。";
+            if (annotation.ImportFiles([path]) > 0) StatusLine.Text = fullScreen ? T("全屏截图已加入当前项目。", "Full-screen capture added to the current project.") : T("区域截图已加入当前项目。", "Region capture added to the current project.");
         }
         catch (Exception error) { ShowError(error.Message); }
         finally
@@ -380,11 +380,11 @@ public partial class MainWindow : Window
         if (ModelHint is null) return;
         ModelHint.Text = (ModelSize.SelectedItem as string) switch
         {
-            "s" => "轻量应用。在训练速度和模型容量之间取平衡。",
-            "m" => "适合有独立显卡的常规训练，建议先确认显存是否够用。",
-            "l" => "适合显存较充裕时做效果对照，训练时间更长。",
-            "x" => "这一系列中容量最大，适合显存和训练时间充足时使用。",
-            _ => "最小模型。适合快速验证、CPU 和第一次训练。"
+            "s" => T("轻量应用。在训练速度和模型容量之间取平衡。", "For lightweight applications. Balances training speed and model capacity."),
+            "m" => T("适合有独立显卡的常规训练，建议先确认显存是否够用。", "For general training on a dedicated GPU. Check available GPU memory first."),
+            "l" => T("适合显存较充裕时做效果对照，训练时间更长。", "For accuracy comparisons with more GPU memory and longer training times."),
+            "x" => T("这一系列中容量最大，适合显存和训练时间充足时使用。", "The largest model in the series. Use it when GPU memory and training time are available."),
+            _ => T("最小模型。适合快速验证、CPU 和第一次训练。", "The smallest model. Use it for a quick check, CPU training, or a first run.")
         };
     }
 
@@ -395,7 +395,7 @@ public partial class MainWindow : Window
             !int.TryParse(ImageSize.Text, out var size) || size < 32 || size % 32 != 0 ||
             !int.TryParse(Batch.Text, out var batch) || batch < 1)
         {
-            ShowError("轮数和批量大小须为正整数，图片尺寸须为 32 的正整数倍。");
+            ShowError(T("轮数和批量大小须为正整数，图片尺寸须为 32 的正整数倍。", "Epochs and batch size must be positive integers. Image size must be a positive multiple of 32."));
             return;
         }
         var variant = (string)ModelSize.SelectedItem;
@@ -403,7 +403,7 @@ public partial class MainWindow : Window
         TrainLog.Clear();
         TrainProgress.Maximum = epochs;
         TrainProgress.Value = 0;
-        TrainDetails.Text = $"正在用 {DeviceName(device)} 准备数据集。";
+        TrainDetails.Text = T($"正在用 {DeviceName(device)} 准备数据集。", $"Preparing the dataset for {DeviceName(device)}.");
         await DoAsync(Activity.Train, async ct =>
         {
             var run = await YoloRunner.TrainAsync(installed, device, selected, variant, epochs, size, batch, LogTrain, (done, total) =>
@@ -411,16 +411,16 @@ public partial class MainWindow : Window
                 _ = Dispatcher.InvokeAsync(() =>
                 {
                     TrainProgress.Value = Math.Min(done, total);
-                    TrainDetails.Text = $"{DeviceName(device)} · 已完成 {Math.Min(done, total)} / {total} 轮";
+                    TrainDetails.Text = T($"{DeviceName(device)} · 已完成 {Math.Min(done, total)} / {total} 轮", $"{DeviceName(device)} · {Math.Min(done, total)} / {total} epochs complete");
                 });
             }, ct);
-            TrainDetails.Text = "训练完成，模型已加入识别历史。";
-            StatusLine.Text = $"模型已保存至 {run.WeightPath}";
+            TrainDetails.Text = T("训练完成，模型已加入识别历史。", "Training complete. The model was added to prediction history.");
+            StatusLine.Text = T($"模型已保存至 {run.WeightPath}", $"Model saved to {run.WeightPath}");
             RefreshHistory(run.WeightPath);
         });
     }
 
-    private static string DeviceName(string device) => device == "cpu" ? "CPU" : $"CUDA 显卡 {device}";
+    private static string DeviceName(string device) => device == "cpu" ? "CPU" : T($"CUDA 显卡 {device}", $"CUDA GPU {device}");
 
     private void RefreshHistory(string? selectPath = null)
     {
@@ -446,7 +446,7 @@ public partial class MainWindow : Window
 
     private void ModelFile_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Title = "选择 Ultralytics 模型", Filter = "Ultralytics 权重 (*.pt)|*.pt" };
+        var picker = new OpenFileDialog { Title = T("选择 Ultralytics 模型", "Choose an Ultralytics model"), Filter = T("Ultralytics 权重 (*.pt)|*.pt", "Ultralytics weights (*.pt)|*.pt") };
         if (picker.ShowDialog(this) != true) return;
         History.SelectedIndex = -1;
         SetModel(picker.FileName, picker.FileName);
@@ -473,7 +473,7 @@ public partial class MainWindow : Window
 
     private void Picture_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Title = "选择要识别的图片", Filter = "图片 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp" };
+        var picker = new OpenFileDialog { Title = T("选择要识别的图片", "Choose an image for prediction"), Filter = T("图片 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp", "Images (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp") };
         if (picker.ShowDialog(this) != true) return;
         try
         {
@@ -496,10 +496,10 @@ public partial class MainWindow : Window
     private async void Predict_Click(object sender, RoutedEventArgs e)
     {
         if (environment is not { } installed || modelPath is not { } model || picturePath is not { } image) return;
-        if (!File.Exists(model) || !File.Exists(image)) { ShowError("模型或图片文件已移动，请重新选择。"); return; }
+        if (!File.Exists(model) || !File.Exists(image)) { ShowError(T("模型或图片文件已移动，请重新选择。", "The model or image file has moved. Please select it again.")); return; }
         resultPath = null;
         var device = CurrentDevice;
-        PredictDetails.Text = $"正在使用 {DeviceName(device)} 识别。";
+        PredictDetails.Text = T($"正在使用 {DeviceName(device)} 识别。", $"Running prediction on {DeviceName(device)}.");
         await DoAsync(Activity.Predict, async ct =>
         {
             var prediction = await YoloRunner.PredictAsync(installed, device, model, image, _ => { }, ct);
@@ -507,20 +507,20 @@ public partial class MainWindow : Window
             PredictionImage.Source = ProjectImageFile.Decode(input);
             resultPath = prediction.Output;
             var task = Enum.Parse<YoloTask>(prediction.Task, ignoreCase: true);
-            PredictDetails.Text = $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标";
-            StatusLine.Text = "识别完成。";
+            PredictDetails.Text = T($"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标", $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · {prediction.Count} detections");
+            StatusLine.Text = T("识别完成。", "Prediction complete.");
         });
     }
 
     private void SavePrediction_Click(object sender, RoutedEventArgs e)
     {
         if (resultPath is not { } path) return;
-        var picker = new SaveFileDialog { Title = "保存识别结果", FileName = "prediction.png", Filter = "PNG 图片 (*.png)|*.png", DefaultExt = ".png" };
+        var picker = new SaveFileDialog { Title = T("保存识别结果", "Save prediction result"), FileName = "prediction.png", Filter = T("PNG 图片 (*.png)|*.png", "PNG image (*.png)|*.png"), DefaultExt = ".png" };
         if (picker.ShowDialog(this) != true) return;
         try
         {
             if (!string.Equals(path, picker.FileName, StringComparison.OrdinalIgnoreCase)) File.Copy(path, picker.FileName, overwrite: true);
-            StatusLine.Text = $"识别结果已保存到 {picker.FileName}";
+            StatusLine.Text = T($"识别结果已保存到 {picker.FileName}", $"Prediction saved to {picker.FileName}");
         }
         catch (Exception error) { ShowError(error.Message); }
     }
@@ -542,26 +542,26 @@ public partial class MainWindow : Window
         StatusLine.Text = current switch
         {
             Activity.Deploy or Activity.Verify => "",
-            Activity.Export => "正在导出数据集。",
-            Activity.Train => "正在训练模型。",
-            Activity.AutoAnnotation => "正在准备自动标注。",
-            _ => "正在运行图片识别。"
+            Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
+            Activity.Train => T("正在训练模型。", "Training the model."),
+            Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
+            _ => T("正在运行图片识别。", "Running image prediction.")
         };
         RefreshControls();
         try { await perform(cancellation.Token); }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            StatusLine.Text = "操作已取消。";
-            if (current == Activity.Train) TrainDetails.Text = "训练已停止。";
-            if (current == Activity.Predict) PredictDetails.Text = "识别已停止。";
+            StatusLine.Text = T("操作已取消。", "Operation canceled.");
+            if (current == Activity.Train) TrainDetails.Text = T("训练已停止。", "Training stopped.");
+            if (current == Activity.Predict) PredictDetails.Text = T("识别已停止。", "Prediction stopped.");
         }
         catch (Exception error)
         {
-            StatusLine.Text = "操作失败。";
+            StatusLine.Text = T("操作失败。", "Operation failed.");
             if (current is Activity.Deploy or Activity.Verify) LogDeploy(error.Message);
-            if (current == Activity.Train) { LogTrain(error.Message); TrainDetails.Text = "训练失败，请查看日志。"; }
-            if (current == Activity.Predict) PredictDetails.Text = "识别失败，请检查所选权重和图片。";
-            if (!closeAfterOperation && showError) ShowError(error.Message, current == Activity.Verify ? "环境检测" : "YoloHelper");
+            if (current == Activity.Train) { LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
+            if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
+            if (!closeAfterOperation && showError) ShowError(error.Message, current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
         }
         finally
         {
@@ -604,11 +604,11 @@ public partial class MainWindow : Window
 
         var (title, detail) = activity switch
         {
-            Activity.Deploy => ("正在部署环境", "下载进度和安装步骤见下方日志。"),
-            Activity.Verify => ("正在检测环境", "正在检查本机的 Python、PyTorch 和可用计算设备。"),
-            _ when environment is { } detected => (detected.IsManaged ? "环境已就绪" : "已有环境可用", $"{detected.Description}{(settings.ForceCpu ? " · 当前设置使用 CPU" : "")}"),
-            _ when rooted => ("未找到兼容环境", "可离线检测或选择已有环境。新装环境需要联网。"),
-            _ => ("需要工作目录", "请选择一个可写的英文目录。")
+            Activity.Deploy => (T("正在部署环境", "Installing environment"), T("下载进度和安装步骤见下方日志。", "Download and installation progress are shown in the log below.")),
+            Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在检查本机的 Python、PyTorch 和可用计算设备。", "Checking local Python, PyTorch, and available compute devices.")),
+            _ when environment is { } detected => (detected.IsManaged ? T("环境已就绪", "Environment ready") : T("已有环境可用", "Existing environment ready"), $"{detected.Description}{(settings.ForceCpu ? T(" · 当前设置使用 CPU", " · CPU mode enabled") : "")}"),
+            _ when rooted => (T("未找到兼容环境", "No compatible environment"), T("可离线检测或选择已有环境。新装环境需要联网。", "Check for an existing environment offline. Installing a new one requires internet access.")),
+            _ => (T("需要工作目录", "Workspace required"), T("请选择一个可写的英文目录。", "Choose a writable folder with an ASCII path."))
         };
         DeployStateTitle.Text = title;
         DeployDetails.Text = detail;
@@ -622,7 +622,7 @@ public partial class MainWindow : Window
         if (operation is not null)
         {
             e.Cancel = true;
-            if (closeAfterOperation || MessageBox.Show(this, "当前操作还在运行。停止操作并退出吗？", Title,
+            if (closeAfterOperation || MessageBox.Show(this, T("当前操作还在运行。停止操作并退出吗？", "An operation is still running. Stop it and exit?"), Title,
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             closeAfterOperation = true;
             operation?.Cancel();
@@ -647,7 +647,7 @@ public partial class MainWindow : Window
     private void SaveSettings()
     {
         try { settings.Save(); }
-        catch (Exception error) { ShowError($"未能保存设置。{error.Message}"); }
+        catch (Exception error) { ShowError(T($"未能保存设置。{error.Message}", $"Could not save settings. {error.Message}")); }
     }
 
     private void ShowError(string message, string title = "YoloHelper") => MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning);

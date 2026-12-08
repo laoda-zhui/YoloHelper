@@ -11,6 +11,7 @@ internal sealed class StudioSettings
     public string Root { get; set; } = "";
     public string? ExistingPython { get; set; }
     public bool ForceCpu { get; set; }
+    public UiLanguage Language { get; set; }
     public HotkeyBinding Screenshot { get; set; } = HotkeyBinding.Default;
     public HotkeyBinding FullScreenScreenshot { get; set; } = HotkeyBinding.FullScreenDefault;
 
@@ -58,12 +59,13 @@ internal sealed class StudioSettings
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || Path.GetPathRoot(path)?.Length != 3 ||
             path.Skip(3).Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('\\' or '/' or ' ' or '-' or '_' or '.')))
         {
-            error = "环境需要选择本地磁盘的英文目录。请选择不含中文或特殊字符的可写路径。";
+            error = T("环境需要选择本地磁盘的英文目录。请选择不含中文或特殊字符的可写路径。",
+                "Choose a writable folder on a local drive with an ASCII path and no special characters.");
             return false;
         }
         if (string.Equals(Path.TrimEndingDirectorySeparator(path), Path.GetPathRoot(path), StringComparison.OrdinalIgnoreCase) || path.Length <= 3)
         {
-            error = "请选择磁盘下的一个目录，例如 C:\\YoloHelper。";
+            error = T("请选择磁盘下的一个目录，例如 C:\\YoloHelper。", "Choose a folder on the drive, such as C:\\YoloHelper.");
             return false;
         }
         try
@@ -76,7 +78,7 @@ internal sealed class StudioSettings
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            error = "无法写入此目录，请选择当前账户可写的英文目录。";
+            error = T("无法写入此目录，请选择当前账户可写的英文目录。", "The current account cannot write to this folder. Choose a writable ASCII path.");
             return false;
         }
     }

@@ -11,48 +11,71 @@ public partial class MainWindow
     private bool updateDialogOpen;
     private bool windowClosed;
 
-    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(manual: true);
+    private bool manualUpdateRequested;
+    private bool settingsOpen;
+
+    private async void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SettingsDialog(settings) { Owner = this };
+        settingsOpen = true;
+        try { dialog.ShowDialog(); }
+        finally { settingsOpen = false; }
+        if (dialog.CheckUpdates) await CheckForUpdatesAsync(manual: true);
+        ScheduleUpdatePrompt();
+    }
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
-        if (updateCheck is not null || updateDialogOpen || windowClosed) return;
+        if (updateDialogOpen || windowClosed) return;
+        if (manual)
+        {
+            if (pendingUpdate is not null && operation is null)
+            {
+                ScheduleUpdatePrompt();
+                return;
+            }
+            manualUpdateRequested = true;
+            StatusLine.Text = T("正在检查 GitHub Releases。", "Checking GitHub Releases…");
+        }
+        if (updateCheck is not null) return;
         using var cancellation = new CancellationTokenSource();
         updateCheck = cancellation;
-        CheckUpdatesButton.IsEnabled = false;
-        CheckUpdatesButton.ToolTip = "正在检查更新";
-        if (manual) StatusLine.Text = "正在检查 GitHub Releases。";
+        var title = T("检查更新", "Check for updates");
 
         try
         {
             var release = await UpdateService.CheckAsync(cancellation.Token);
             if (cancellation.IsCancellationRequested) return;
             pendingUpdate = release;
-            if (release is null && manual)
+            if (release is null && manualUpdateRequested)
             {
-                MessageBox.Show(this, $"当前版本为 v{UpdateService.CurrentVersion}，已是最新版本。", "检查更新",
+                MessageBox.Show(this, T($"当前版本为 v{UpdateService.CurrentVersion}，已是最新版本。",
+                    $"YoloHelper v{UpdateService.CurrentVersion} is up to date."), title,
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
-            else if (release is not null && manual && operation is not null)
+            else if (release is not null && manualUpdateRequested && operation is not null)
             {
-                MessageBox.Show(this, $"发现新版 v{release.Version}。当前操作完成后会显示更新详情。", "检查更新",
+                MessageBox.Show(this, T($"发现新版 v{release.Version}。当前操作完成后会显示更新详情。",
+                    $"Version v{release.Version} is available. Update details will appear when the current operation finishes."), title,
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (manual && !windowClosed) ShowError($"无法检查更新。{error.Message}", "检查更新");
+            if (manualUpdateRequested && !windowClosed)
+                ShowError(T($"无法检查更新。{error.Message}", $"Could not check for updates. {error.Message}"), title);
         }
         finally
         {
             updateCheck = null;
             if (!windowClosed)
             {
-                CheckUpdatesButton.IsEnabled = true;
-                CheckUpdatesButton.ToolTip = $"检查更新 · 当前 v{UpdateService.CurrentVersion}";
-                if (manual && StatusLine.Text == "正在检查 GitHub Releases。") StatusLine.Text = "";
+                if (manualUpdateRequested && StatusLine.Text == T("正在检查 GitHub Releases。", "Checking GitHub Releases…"))
+                    StatusLine.Text = "";
                 ScheduleUpdatePrompt();
             }
+            manualUpdateRequested = false;
         }
     }
 
@@ -64,7 +87,7 @@ public partial class MainWindow
 
     private void ShowUpdatePrompt()
     {
-        if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing ||
+        if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || settingsOpen ||
             operation is not null || updateDialogOpen) return;
 
         pendingUpdate = null;

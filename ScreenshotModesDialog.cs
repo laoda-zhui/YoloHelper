@@ -14,7 +14,7 @@ internal sealed class ScreenshotModesDialog : Window
 
     private static readonly ModifierOption[] Modifiers =
     [
-        new(ModifierKeys.None, "无修饰键"),
+        new(ModifierKeys.None, T("无修饰键", "No modifier")),
         new(ModifierKeys.Control, "Ctrl"),
         new(ModifierKeys.Alt, "Alt"),
         new(ModifierKeys.Shift, "Shift"),
@@ -30,19 +30,19 @@ internal sealed class ScreenshotModesDialog : Window
 
     public ScreenshotModesDialog(HotkeyBinding region, HotkeyBinding fullScreen, Func<ScreenshotMode, HotkeyBinding, bool> register)
     {
-        Title = "截图快捷键";
+        Title = T("截图快捷键", "Screenshot shortcuts");
         Width = 490;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var content = new StackPanel { Margin = new Thickness(20) };
         Content = content;
-        AddMode(content, ScreenshotMode.FullScreen, "快速全屏截图", "立即截取鼠标所在的屏幕。", fullScreen, register);
-        AddMode(content, ScreenshotMode.Region, "指定区域截图", "在鼠标所在的屏幕上拖选截图区域。", region, register);
-        var hint = new TextBlock { Text = "字母和数字需搭配修饰键。F1–F11 可单独使用。", Margin = new Thickness(0, 0, 0, 12) };
+        AddMode(content, ScreenshotMode.FullScreen, T("快速全屏截图", "Full-screen capture"), T("立即截取鼠标所在的屏幕。", "Capture the whole screen under the pointer."), fullScreen, register);
+        AddMode(content, ScreenshotMode.Region, T("指定区域截图", "Region capture"), T("在鼠标所在的屏幕上拖选截图区域。", "Drag to capture a region on the screen under the pointer."), region, register);
+        var hint = new TextBlock { Text = T("字母和数字需搭配修饰键。F1–F11 可单独使用。", "Letters and numbers need a modifier. F1–F11 can be used on their own."), Margin = new Thickness(0, 0, 0, 12) };
         hint.SetResourceReference(StyleProperty, "Hint");
         content.Children.Add(hint);
-        var close = new Button { Content = "关闭", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
+        var close = new Button { Content = T("关闭", "Close"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
         close.Click += (_, _) => Close();
         content.Children.Add(close);
     }
@@ -60,30 +60,30 @@ internal sealed class ScreenshotModesDialog : Window
             ItemsSource = Modifiers, DisplayMemberPath = nameof(ModifierOption.Label), Width = 140,
             SelectedItem = Modifiers.FirstOrDefault(item => (uint)item.Flags == current.Modifiers) ?? Modifiers[0]
         };
-        AutomationProperties.SetName(modifier, $"{title}修饰键");
+        AutomationProperties.SetName(modifier, T($"{title}修饰键", $"{title} modifier"));
         var key = new ComboBox
         {
             ItemsSource = Keys, DisplayMemberPath = nameof(KeyOption.Label), Width = 72, Margin = new Thickness(8, 0, 8, 0),
             SelectedItem = Keys.FirstOrDefault(item => KeyInterop.VirtualKeyFromKey(item.Key) == current.VirtualKey) ?? Keys[0]
         };
-        AutomationProperties.SetName(key, $"{title}主键");
+        AutomationProperties.SetName(key, T($"{title}主键", $"{title} key"));
         var status = new TextBlock
         {
-            Text = $"已设为 {current.Display}", Margin = new Thickness(0, 5, 0, 16), TextWrapping = TextWrapping.Wrap
+            Text = T($"已设为 {current.Display}", $"Set to {current.Display}"), Margin = new Thickness(0, 5, 0, 16), TextWrapping = TextWrapping.Wrap
         };
         status.SetResourceReference(StyleProperty, "Hint");
-        var apply = new Button { Content = "应用" };
-        AutomationProperties.SetName(apply, $"应用{title}快捷键");
+        var apply = new Button { Content = T("应用", "Apply") };
+        AutomationProperties.SetName(apply, T($"应用{title}快捷键", $"Apply {title} shortcut"));
         apply.Click += (_, _) =>
         {
             var picked = HotkeyBinding.FromInput(((KeyOption)key.SelectedItem).Key, ((ModifierOption)modifier.SelectedItem).Flags);
             if (picked is null || !register(mode, picked))
             {
-                status.Text = picked is null ? "请为字母或数字选择修饰键。" : "该组合已被占用，请选择其他组合。";
+                status.Text = picked is null ? T("请为字母或数字选择修饰键。", "Choose a modifier for letters or numbers.") : T("该组合已被占用，请选择其他组合。", "This shortcut is already in use. Choose another combination.");
                 status.Foreground = Brushes.Firebrick;
                 return;
             }
-            status.Text = $"已设为 {picked.Display}";
+            status.Text = T($"已设为 {picked.Display}", $"Set to {picked.Display}");
             status.ClearValue(TextBlock.ForegroundProperty);
         };
         row.Children.Add(modifier);

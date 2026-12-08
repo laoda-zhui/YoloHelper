@@ -34,11 +34,11 @@ public sealed class ProjectStore(string root)
                 using FileStream stream = File.OpenRead(file);
                 AnnotationProject? project = JsonSerializer.Deserialize<AnnotationProject>(stream, AnnotationProject.JsonOptions);
                 if (project is null || string.IsNullOrWhiteSpace(project.Name) || !Enum.IsDefined(project.Task))
-                    throw new InvalidDataException("项目文件中的名称或任务无效。");
+                    throw new InvalidDataException(T("项目文件中的名称或任务无效。", "The project file contains an invalid name or task."));
                 if (project.Images.Any(image => image is null) || project.Categories.Any(category => category is null) ||
                     project.Images.Select(image => image.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != project.Images.Count)
                 {
-                    throw new InvalidDataException("项目文件中的图片或类别列表无效。");
+                    throw new InvalidDataException(T("项目文件中的图片或类别列表无效。", "The project file contains an invalid list of images or classes."));
                 }
 
                 project.DirectoryPath = directory;
@@ -48,7 +48,7 @@ public sealed class ProjectStore(string root)
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
             {
-                errors.Add($"{file}：{error.Message}");
+                errors.Add(T($"{file}：{error.Message}", $"{file}: {error.Message}"));
             }
         }
 
@@ -59,9 +59,9 @@ public sealed class ProjectStore(string root)
     {
         name = name.Trim();
         if (name.Length == 0 || name.Any(char.IsControl))
-            throw new InvalidOperationException("请输入有效的项目名称。");
+            throw new InvalidOperationException(T("请输入有效的项目名称。", "Enter a valid project name."));
         if (!Enum.IsDefined(task))
-            throw new InvalidOperationException("请选择有效的标注任务。");
+            throw new InvalidOperationException(T("请选择有效的标注任务。", "Choose a valid annotation task."));
 
         string[] keypoints = task == YoloTask.Pose
             ? (keypointNames ?? CocoKeypointNames).Select(point => point.Trim()).ToArray()
@@ -69,7 +69,9 @@ public sealed class ProjectStore(string root)
         if (task == YoloTask.Pose && (keypoints.Length == 0 ||
                 keypoints.Any(point => point.Length == 0 || point.Any(char.IsControl)) ||
                 keypoints.Distinct(StringComparer.OrdinalIgnoreCase).Count() != keypoints.Length))
-            throw new InvalidOperationException("关键点模板至少需要一个点名，点名须非空且互不重复。");
+            throw new InvalidOperationException(T(
+                "关键点模板至少需要一个点名，点名须非空且互不重复。",
+                "The keypoint template requires at least one point. Point names must be unique and nonempty."));
 
         var project = new AnnotationProject
         {

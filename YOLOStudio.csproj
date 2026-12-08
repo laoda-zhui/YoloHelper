@@ -11,7 +11,7 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>YoloHelper</AssemblyName>
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <RootNamespace>YoloStudio</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -22,6 +22,7 @@
     <Using Include="System.Linq" />
     <Using Include="System.Threading" />
     <Using Include="System.Threading.Tasks" />
+    <Using Include="YoloStudio.L10n" Static="true" />
     <None Update="Worker\runner.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Worker\auto_annotation.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

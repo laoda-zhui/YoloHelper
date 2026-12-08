@@ -26,7 +26,9 @@ internal static class UpdateInstaller
         if (Path.GetPathRoot(install)?.Length != 3 ||
             !string.Equals(Environment.ProcessPath, app, StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(install, "coreclr.dll")))
-            throw new InvalidOperationException("请从本机磁盘上的完整 Windows 便携包启动 YoloHelper 后再安装更新。");
+            throw new InvalidOperationException(T(
+                "请从本机磁盘上的完整 Windows 便携包启动 YoloHelper 后再安装更新。",
+                "To install updates, run YoloHelper from the complete Windows portable package extracted to a local disk."));
 
         EnsurePlainPath(install);
         EnsurePlainPath(stagedAppDirectory);
@@ -46,7 +48,9 @@ internal static class UpdateInstaller
             {
                 ct.ThrowIfCancellationRequested();
                 var name = Path.GetRelativePath(incoming, file).Replace('\\', '/');
-                if (!UpdateService.IsApplicationFile(name)) throw new InvalidDataException($"更新包文件路径无效。{name}");
+                if (!UpdateService.IsApplicationFile(name)) throw new InvalidDataException(T(
+                    $"更新包文件路径无效。{name}",
+                    $"Invalid path in the update package. {name}"));
                 entries.Add(new UpdateFile(name, HashFile(file)));
             }
             ValidateFiles(entries);
@@ -81,7 +85,7 @@ internal static class UpdateInstaller
         {
             if (arguments is not [ApplyArgument, var job] || !IsJobDirectory(job) ||
                 !string.Equals(Environment.ProcessPath, Path.Combine(job, "helper", ProductFile), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("无效的更新任务。");
+                throw new InvalidOperationException(T("无效的更新任务。", "The update task is invalid."));
 
             UpdatePlan plan = ReadPlan(job);
             var app = Path.Combine(plan.InstallDirectory, ProductFile);
@@ -90,20 +94,24 @@ internal static class UpdateInstaller
             using (OpenInstallLock(plan.InstallDirectory))
             {
                 if (!await WaitForOriginalAsync(plan, app))
-                    throw new InvalidOperationException("原程序仍在运行，已取消更新。请关闭其它 YoloHelper 窗口后重试。");
+                    throw new InvalidOperationException(T(
+                        "原程序仍在运行，已取消更新。请关闭其它 YoloHelper 窗口后重试。",
+                        "The original application is still running. Close other YoloHelper windows and try again."));
 
                 try
                 {
                     var oldVersion = ReadVersion(app);
                     var incomingVersion = ReadVersion(Path.Combine(job, "incoming", ProductFile));
                     if (oldVersion.ToString() != plan.CurrentVersion || incomingVersion <= oldVersion)
-                        throw new InvalidDataException("程序版本已变化，请重新检查更新。");
+                        throw new InvalidDataException(T("程序版本已变化，请重新检查更新。", "The application version changed. Check for updates again."));
 
                     failure = await Task.Run(() => ApplyFiles(job, plan));
                 }
                 catch (AggregateException error)
                 {
-                    failure = $"部分文件未能恢复。原文件备份位于：\n{Path.Combine(job, "backup")}\n\n{error.Message}";
+                    failure = T(
+                        $"部分文件未能恢复。原文件备份位于：\n{Path.Combine(job, "backup")}\n\n{error.Message}",
+                        $"Some files could not be restored. The original files are backed up at\n{Path.Combine(job, "backup")}\n\n{error.Message}");
                     restartOld = false;
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
@@ -113,7 +121,7 @@ internal static class UpdateInstaller
             }
 
             if (failure is not null)
-                MessageBox.Show(failure, "YoloHelper 更新失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(failure, T("YoloHelper 更新失败", "YoloHelper update failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
             if (failure is null || restartOld)
             {
                 File.WriteAllText(Path.Combine(job, "completed"), "");
@@ -123,7 +131,7 @@ internal static class UpdateInstaller
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, "YoloHelper 更新失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(error.Message, T("YoloHelper 更新失败", "YoloHelper update failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return 1;
         }
     }
@@ -140,7 +148,9 @@ internal static class UpdateInstaller
                 var destination = Path.Combine(plan.InstallDirectory, file.Name);
                 EnsurePlainPath(source);
                 EnsurePlainPath(destination);
-                if (HashFile(source) != file.Sha256) throw new InvalidDataException($"更新文件校验失败。{file.Name}");
+                if (HashFile(source) != file.Sha256) throw new InvalidDataException(T(
+                    $"更新文件校验失败。{file.Name}",
+                    $"Update file verification failed. {file.Name}"));
                 if (File.Exists(destination) && HashFile(destination) == file.Sha256) continue;
 
                 string? backup = null;
@@ -177,8 +187,10 @@ internal static class UpdateInstaller
                 }
             }
             if (rollbackErrors.Count > 0)
-                throw new AggregateException("恢复旧版本时发生错误。", rollbackErrors.Prepend(error));
-            return $"更新未完成，已保留原版本。\n\n{error.Message}";
+                throw new AggregateException(T(
+                    "恢复旧版本时发生错误。",
+                    "An error occurred while restoring the previous version."), rollbackErrors.Prepend(error));
+            return T($"更新未完成，已保留原版本。\n\n{error.Message}", $"The update could not finish. The previous version was preserved.\n\n{error.Message}");
         }
     }
 
@@ -191,7 +203,7 @@ internal static class UpdateInstaller
         if (input.Length > 1_000_000 || JsonSerializer.Deserialize<UpdatePlan>(input) is not { } plan ||
             !Path.IsPathFullyQualified(plan.InstallDirectory) || Path.GetPathRoot(plan.InstallDirectory)?.Length != 3 ||
             !Directory.Exists(plan.InstallDirectory) || plan.Files is null)
-            throw new InvalidDataException("更新任务内容无效。");
+            throw new InvalidDataException(T("更新任务内容无效。", "The update task contents are invalid."));
 
         EnsurePlainPath(plan.InstallDirectory);
         EnsurePlainPath(Path.Combine(plan.InstallDirectory, ProductFile));
@@ -206,7 +218,7 @@ internal static class UpdateInstaller
             !UpdateService.IsApplicationFile(file.Name) || !names.Add(file.Name) ||
             file.Sha256 is not { Length: 64 } || !file.Sha256.All(Uri.IsHexDigit)) ||
             !names.IsSupersetOf([ProductFile, "YoloHelper.dll", "YoloHelper.deps.json", "coreclr.dll"]))
-            throw new InvalidDataException("更新包缺少必要的程序文件，或包含无效路径。");
+            throw new InvalidDataException(T("更新包缺少必要的程序文件，或包含无效路径。", "The update package is missing required files or contains invalid paths."));
     }
 
     private static async Task<bool> WaitForOriginalAsync(UpdatePlan plan, string executable)
@@ -216,7 +228,7 @@ internal static class UpdateInstaller
             using var process = Process.GetProcessById(plan.ProcessId);
             if (process.StartTime.ToUniversalTime().Ticks != plan.ProcessStartUtc) return true;
             if (!string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("更新任务与当前程序不匹配。");
+                throw new InvalidDataException(T("更新任务与当前程序不匹配。", "The update task does not match the running application."));
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
             await process.WaitForExitAsync(timeout.Token);
@@ -234,7 +246,9 @@ internal static class UpdateInstaller
         try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new InvalidOperationException("无法锁定程序目录。请关闭其它 YoloHelper 进程，或将便携包解压到可写目录。", error);
+            throw new InvalidOperationException(T(
+                "无法锁定程序目录。请关闭其它 YoloHelper 进程，或将便携包解压到可写目录。",
+                "Could not lock the application directory. Close other YoloHelper processes or extract the portable package to a writable directory."), error);
         }
     }
 
@@ -245,7 +259,9 @@ internal static class UpdateInstaller
             try
             {
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                    throw new InvalidDataException("更新目录不能经过链接或重解析目录，请手动解压新版。");
+                    throw new InvalidDataException(T(
+                        "更新目录不能经过链接或重解析目录，请手动解压新版。",
+                        "The update directory contains a link or reparse point. Extract the new version manually."));
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }
@@ -282,7 +298,9 @@ internal static class UpdateInstaller
     {
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = workingDirectory };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动 YoloHelper 更新进程。");
+        using var process = Process.Start(start) ?? throw new InvalidOperationException(T(
+            "无法启动 YoloHelper 更新进程。",
+            "Could not start the YoloHelper update process."));
     }
 
     private static bool IsJobDirectory(string path) => Path.IsPathFullyQualified(path) &&

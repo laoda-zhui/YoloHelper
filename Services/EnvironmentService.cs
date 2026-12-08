@@ -43,13 +43,18 @@ public sealed partial class EnvironmentService
     private static readonly Wheel[] SupportedWheels = [Cuda128, Cuda126, Cuda118, CpuWheel];
 
     private const string ProbeScript = """
-        import json, sys
+        import json, os, sys
+
+        chinese = os.environ.get('YOLOHELPER_LANGUAGE', 'zh') == 'zh'
+
+        def translate(zh, en):
+            return zh if chinese else en
 
         # Keep dependency imports offline even when an older package ignores YOLO_OFFLINE.
         def offline(event, args):
             if event in ('socket.connect', 'socket.getaddrinfo', 'socket.gethostbyname',
                          'socket.gethostbyname_ex', 'socket.sendto', 'socket.sendmsg'):
-                raise OSError('Network access disabled during environment check')
+                raise OSError(translate('环境检测期间禁止访问网络。', 'Network access is disabled during the environment check.'))
 
         sys.addaudithook(offline)
         import site
@@ -60,17 +65,22 @@ public sealed partial class EnvironmentService
             from packaging.version import Version
 
             if sys.version_info[:2] < (3, 10):
-                sys.exit(f'Python {sys.version.split()[0]} 版本过低，需要 Python 3.10 或以上。')
+                python_version = sys.version.split()[0]
+                sys.exit(translate(f'Python {python_version} 版本过低，需要 Python 3.10 或以上。',
+                                   f'Python {python_version} is too old. Python 3.10 or later is required.'))
             try:
                 torch_version = version('torch')
                 version('torchvision')
                 yolo_version = version('ultralytics')
             except PackageNotFoundError as error:
-                sys.exit(f'已有环境缺少依赖：{error.args[0]}。')
+                sys.exit(translate(f'已有环境缺少依赖：{error.args[0]}。',
+                                   f'The existing environment is missing the dependency {error.args[0]}.'))
             if Version(torch_version) < Version('2.6'):
-                sys.exit(f'PyTorch {torch_version} 版本过低，需要 PyTorch 2.6 或以上。')
+                sys.exit(translate(f'PyTorch {torch_version} 版本过低，需要 PyTorch 2.6 或以上。',
+                                   f'PyTorch {torch_version} is too old. PyTorch 2.6 or later is required.'))
             if Version(yolo_version) < Version(sys.argv[2]):
-                sys.exit(f'Ultralytics {yolo_version} 缺少兼容的安全加载接口，需要 {sys.argv[2]} 或以上。')
+                sys.exit(translate(f'Ultralytics {yolo_version} 缺少兼容的安全加载接口，需要 {sys.argv[2]} 或以上。',
+                                   f'Ultralytics {yolo_version} lacks compatible safe loading support. Version {sys.argv[2]} or later is required.'))
 
         import torch, torchvision
 
@@ -81,7 +91,7 @@ public sealed partial class EnvironmentService
             boxes = torch.tensor([[0., 0., 1., 1.]], device=device)
             scores = torch.tensor([0.9], device=device)
             if torchvision.ops.nms(boxes, scores, 0.5).item() != 0:
-                raise RuntimeError(f"NMS verification failed on {device}")
+                raise RuntimeError(translate(f'NMS 在 {device} 上验证失败。', f'NMS verification failed on {device}.'))
 
         exercise("cpu")
         data = {
@@ -95,7 +105,7 @@ public sealed partial class EnvironmentService
                                  key=lambda i: torch.cuda.get_device_properties(i).total_memory,
                                  reverse=True)
             except Exception as error:
-                print(f"CUDA 设备查询失败: {error}")
+                print(translate(f'CUDA 设备查询失败：{error}', f'Could not query CUDA devices: {error}'))
                 devices = range(torch.cuda.device_count())
             for i in devices:
                 try:
@@ -104,7 +114,7 @@ public sealed partial class EnvironmentService
                     data.update(Device=str(i), Name=torch.cuda.get_device_name(i))
                     break
                 except Exception as error:
-                    print(f"CUDA {i} 验证失败: {error}")
+                    print(translate(f'CUDA {i} 验证失败：{error}', f'CUDA device {i} failed verification: {error}'))
 
         if mode != "torch":
             import ultralytics
@@ -118,7 +128,8 @@ public sealed partial class EnvironmentService
 
             if not (SAFE_LOAD and getattr(getattr(tasks, '_SafeLoad', None), 'SUPPORTED', False)
                     and hasattr(torch.serialization, 'get_unsafe_globals_in_checkpoint')):
-                sys.exit('Ultralytics 与 PyTorch 的受限权重加载检查未通过。')
+                sys.exit(translate('Ultralytics 与 PyTorch 的受限权重加载检查未通过。',
+                                   'Ultralytics and PyTorch did not pass the restricted weight-loading check.'))
         print("YOLOSTUDIO_PROBE=" + json.dumps(data))
         """;
 
@@ -130,14 +141,18 @@ public sealed partial class EnvironmentService
     public EnvironmentService(string root)
     {
         if (!Path.IsPathFullyQualified(root))
-            throw new ArgumentException("请选择本地磁盘上的完整英文目录。", nameof(root));
+            throw new ArgumentException(T(
+                "请选择本地磁盘上的完整英文目录。",
+                "Choose a full path on a local disk using only English letters and supported ASCII characters."), nameof(root));
 
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         string drive = Path.GetPathRoot(_root) ?? string.Empty;
         if (drive.Length != 3 || drive[1] != ':' || _root.Length == drive.Length ||
             _root[drive.Length..].Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('\\' or ' ' or '.' or '_' or '-')))
         {
-            throw new ArgumentException("环境目录请使用本地磁盘下的英文文件夹，例如 C:\\YoloHelper。", nameof(root));
+            throw new ArgumentException(T(
+                "环境目录请使用本地磁盘下的英文文件夹，例如 C:\\YoloHelper。",
+                "Use an English folder path on a local drive, such as C:\\YoloHelper."), nameof(root));
         }
 
         _prefix = Path.Combine(_root, "envs", "yolov8");
@@ -165,7 +180,7 @@ public sealed partial class EnvironmentService
         EnvironmentStatus? existing = await VerifyManagedAsync(log, ct);
         if (existing is not null && (existing.Device != "cpu" || candidates.Length == 1))
         {
-            log($"现有环境已验证 · {existing.Description}");
+            log(T($"现有环境已验证 · {existing.Description}", $"Existing environment verified · {existing.Description}"));
             return existing;
         }
 
@@ -185,7 +200,9 @@ public sealed partial class EnvironmentService
                 break;
             }
 
-            log($"正在安装官方 PyTorch {candidate.Torch} · {candidate.DisplayName}");
+            log(T(
+                $"正在安装官方 PyTorch {candidate.Torch} · {candidate.DisplayName}",
+                $"Installing official PyTorch {candidate.Torch} · {candidate.DisplayName}"));
             int exitCode = await InstallPipAsync(installing, candidate.PackageUrls(), log, ct);
             if (exitCode == 0)
             {
@@ -198,21 +215,27 @@ public sealed partial class EnvironmentService
             }
 
             probe = null;
-            log($"{candidate.DisplayName} 未通过安装或算子验证。");
+            log(T($"{candidate.DisplayName} 未通过安装或算子验证。", $"{candidate.DisplayName} failed installation or operator validation."));
         }
 
         if (selected is null)
-            throw new InvalidOperationException("PyTorch 安装失败。请检查上方日志中的网络、可用空间或依赖错误后重试。");
+            throw new InvalidOperationException(T(
+                "PyTorch 安装失败。请检查上方日志中的网络、可用空间或依赖错误后重试。",
+                "PyTorch installation failed. Check the log above for network, disk space, or dependency errors, then retry."));
 
-        log($"正在安装 Ultralytics {UltralyticsVersion}");
+        log(T($"正在安装 Ultralytics {UltralyticsVersion}", $"Installing Ultralytics {UltralyticsVersion}"));
         if (await InstallPipAsync(installing, [archive], log, ct) != 0)
-            throw new InvalidOperationException("Ultralytics 或其依赖安装失败。请检查日志后重试。");
+            throw new InvalidOperationException(T(
+                "Ultralytics 或其依赖安装失败。请检查日志后重试。",
+                "Ultralytics or a dependency failed to install. Check the log and try again."));
 
         EnvironmentStatus? ready = await GetReadyStatusAsync(conda, log, ct);
         if (ready is null)
-            throw new InvalidOperationException("环境安装完成，但 Python、PyTorch 或 Ultralytics 验证失败。请检查日志后重试。");
+            throw new InvalidOperationException(T(
+                "环境安装完成，但 Python、PyTorch 或 Ultralytics 验证失败。请检查日志后重试。",
+                "Installation finished, but Python, PyTorch, or Ultralytics failed verification. Check the log and try again."));
 
-        log($"部署完成 · {ready.Description}");
+        log(T($"部署完成 · {ready.Description}", $"Deployment complete · {ready.Description}"));
         return ready;
     }
 
@@ -221,13 +244,17 @@ public sealed partial class EnvironmentService
         if (!status.IsManaged)
         {
             if (await CheckAutoAnnotationAsync(status, log, ct)) return;
-            throw new InvalidOperationException("已有环境缺少兼容的自动标注组件。可使用 YOLO 权重自动标注，或部署 YoloHelper 环境后使用文字提示及框选分割。");
+            throw new InvalidOperationException(T(
+                "已有环境缺少兼容的自动标注组件。可使用 YOLO 权重自动标注，或部署 YoloHelper 环境后使用文字提示及框选分割。",
+                "The existing environment lacks compatible auto-labeling components. Use YOLO weights, or deploy the YoloHelper environment for text and box prompts."));
         }
 
         if (!string.Equals(status.Prefix, _prefix, StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
         {
-            throw new InvalidOperationException("请先部署 YoloHelper 的 yolov8 环境，再使用自动标注。");
+            throw new InvalidOperationException(T(
+                "请先部署 YoloHelper 的 yolov8 环境，再使用自动标注。",
+                "Deploy the YoloHelper yolov8 environment before using auto-labeling."));
         }
 
         FileStream preparationLock;
@@ -238,21 +265,27 @@ public sealed partial class EnvironmentService
         }
         catch (IOException error)
         {
-            throw new InvalidOperationException("暂时无法锁定环境。请等待其它环境操作完成后重试。", error);
+            throw new InvalidOperationException(T(
+                "暂时无法锁定环境。请等待其它环境操作完成后重试。",
+                "The environment is locked. Wait for other environment operations to finish and try again."), error);
         }
         using var heldLock = preparationLock;
 
         bool ready = await CheckAutoAnnotationAsync(status, log, ct);
         if (ready) return;
 
-        log("正在安装自动标注组件。首次使用需要联网。");
+        log(T("正在安装自动标注组件。首次使用需要联网。", "Installing auto-labeling components. The first use requires an internet connection."));
         if (await InstallPipAsync(status, [$"osam=={OsamVersion}", $"onnxruntime=={OnnxRuntimeVersion}", "gdown>=6.5,<7"], log, ct) != 0)
         {
-            throw new InvalidOperationException("未能安装自动标注组件。请检查网络连接后重试。");
+            throw new InvalidOperationException(T(
+                "未能安装自动标注组件。请检查网络连接后重试。",
+                "Could not install the auto-labeling components. Check your internet connection and try again."));
         }
         if (!await CheckAutoAnnotationAsync(status, log, ct))
         {
-            throw new InvalidOperationException("自动标注组件安装后未能通过验证。请检查日志后重试。");
+            throw new InvalidOperationException(T(
+                "自动标注组件安装后未能通过验证。请检查日志后重试。",
+                "The auto-labeling components failed verification after installation. Check the log and try again."));
         }
     }
 
@@ -302,6 +335,7 @@ public sealed partial class EnvironmentService
         start.Environment["PYTHONUTF8"] = "1";
         start.Environment["PYTHONUNBUFFERED"] = "1";
         start.Environment["PYTHONNOUSERSITE"] = "1";
+        start.Environment["YOLOHELPER_LANGUAGE"] = IsChinese ? "zh" : "en";
         start.Environment["YOLO_CONFIG_DIR"] = Path.Combine(verificationDirectory ?? status.Root, "ultralytics-settings");
         start.Environment["YOLO_AUTOINSTALL"] = "false";
         start.Environment["ULTRALYTICS_SAFE_LOAD"] = "1";
@@ -328,7 +362,7 @@ public sealed partial class EnvironmentService
 
         string compute = probe.Device == "cpu" ? "CPU" : $"{probe.Name} · CUDA {probe.Cuda}";
         if (probe.Device == "cpu" && probe.Cuda.Length > 0)
-            log("CUDA 当前不可用，已切换到 CPU。");
+            log(T("CUDA 当前不可用，已切换到 CPU。", "CUDA is unavailable. Switched to CPU."));
         return status with { Device = probe.Device, Description = $"{compute} · PyTorch {probe.Torch}" };
     }
 
@@ -367,12 +401,12 @@ public sealed partial class EnvironmentService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            log("Python 环境验证超时。");
+            log(T("Python 环境验证超时。", "Python environment verification timed out."));
             return null;
         }
         catch (System.ComponentModel.Win32Exception error)
         {
-            log($"无法启动 yolov8 环境中的 Python · {error.Message}");
+            log(T($"无法启动 yolov8 环境中的 Python · {error.Message}", $"Could not start Python in the yolov8 environment · {error.Message}"));
             return null;
         }
         finally
@@ -386,7 +420,7 @@ public sealed partial class EnvironmentService
     {
         if (Environment.GetEnvironmentVariable("CUDA_VISIBLE_DEVICES") is "-1" or "")
         {
-            log("当前会话使用 CPU。");
+            log(T("当前会话使用 CPU。", "This session uses the CPU."));
             return [CpuWheel];
         }
 
@@ -423,16 +457,18 @@ public sealed partial class EnvironmentService
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                log("NVIDIA 驱动查询超时，将使用 CPU。");
+                log(T("NVIDIA 驱动查询超时，将使用 CPU。", "The NVIDIA driver query timed out. Using CPU."));
             }
             catch (System.ComponentModel.Win32Exception error)
             {
-                log($"无法查询 NVIDIA 驱动 · {error.Message}");
+                log(T($"无法查询 NVIDIA 驱动 · {error.Message}", $"Could not query the NVIDIA driver · {error.Message}"));
             }
         }
 
         foreach (Gpu gpu in devices)
-            log($"检测到 {gpu.Name} · 驱动 {gpu.Driver.Major}.{gpu.Driver.Minor:D2}");
+            log(T(
+                $"检测到 {gpu.Name} · 驱动 {gpu.Driver.Major}.{gpu.Driver.Minor:D2}",
+                $"Detected {gpu.Name} · driver {gpu.Driver.Major}.{gpu.Driver.Minor:D2}"));
 
         IEnumerable<Wheel> cuda = devices.Any(gpu => gpu.ComputeMajor is >= 10)
             ? new[] { Cuda128, Cuda126, Cuda118 }
@@ -442,7 +478,7 @@ public sealed partial class EnvironmentService
             (wheel == Cuda128 || gpu.ComputeMajor is null or < 10))).Append(CpuWheel).ToArray();
 
         if (choices.Length == 1)
-            log("当前显卡或驱动未匹配到 CUDA 版本，使用 CPU。");
+            log(T("当前显卡或驱动未匹配到 CUDA 版本，使用 CPU。", "No supported CUDA version matches this GPU or driver. Using CPU."));
         return choices;
     }
 
@@ -452,7 +488,7 @@ public sealed partial class EnvironmentService
         {
             if (await CondaRespondsAsync(existing, log, ct))
             {
-                log($"使用现有 Miniconda · {BaseFromExecutable(existing)}");
+                log(T($"使用现有 Miniconda · {BaseFromExecutable(existing)}", $"Using existing Miniconda · {BaseFromExecutable(existing)}"));
                 return existing;
             }
         }
@@ -469,7 +505,7 @@ public sealed partial class EnvironmentService
             await DownloadWithFallbackAsync($"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
                 $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct);
 
-        log("正在为当前用户安装 Miniconda");
+        log(T("正在为当前用户安装 Miniconda", "Installing Miniconda for the current user"));
         var start = CreateProcess(installer, []);
         start.WorkingDirectory = _root;
         SetTemporaryDirectory(start, _root);
@@ -482,7 +518,9 @@ public sealed partial class EnvironmentService
         start.Arguments = $"/InstallationType=JustMe /AddToPath=0 /RegisterPython=0 /NoRegistry=1 /NoShortcuts=1 /S /D={_managedConda}";
         string executable = ExecutableFromBase(_managedConda);
         if (await RunAsync(start, log, ct) != 0 || !File.Exists(executable) || !await CondaRespondsAsync(executable, log, ct))
-            throw new InvalidOperationException($"Miniconda 安装失败。请检查目录写入权限后重试。{_managedConda}");
+            throw new InvalidOperationException(T(
+                $"Miniconda 安装失败。请检查目录写入权限后重试。{_managedConda}",
+                $"Miniconda installation failed. Check directory write permissions and try again. {_managedConda}"));
 
         return executable;
     }
@@ -504,12 +542,12 @@ public sealed partial class EnvironmentService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            log($"Conda 版本查询超时 · {executable}");
+            log(T($"Conda 版本查询超时 · {executable}", $"Conda version query timed out · {executable}"));
             return false;
         }
         catch (System.ComponentModel.Win32Exception error)
         {
-            log($"无法启动 Conda · {error.Message}");
+            log(T($"无法启动 Conda · {error.Message}", $"Could not start Conda · {error.Message}"));
             return false;
         }
     }
@@ -530,22 +568,26 @@ public sealed partial class EnvironmentService
         }
         catch (System.ComponentModel.Win32Exception error)
         {
-            log($"正在修复 yolov8 环境中的 Python · {error.Message}");
+            log(T($"正在修复 yolov8 环境中的 Python · {error.Message}", $"Repairing Python in the yolov8 environment · {error.Message}"));
         }
 
-        log("正在准备 yolov8 虚拟环境 · Python 3.11");
+        log(T("正在准备 yolov8 虚拟环境 · Python 3.11", "Preparing the yolov8 environment · Python 3.11"));
         string condaMetadata = Path.Combine(BaseFromExecutable(conda), "conda-meta");
         bool hasLibmamba = Directory.Exists(condaMetadata) &&
             Directory.EnumerateFiles(condaMetadata, "conda-libmamba-solver-*.json").Any();
 
-        log($"正在使用清华 conda-forge 镜像 · {TsinghuaCondaChannel}");
+        log(T($"正在使用清华 conda-forge 镜像 · {TsinghuaCondaChannel}", $"Using the Tsinghua conda-forge mirror · {TsinghuaCondaChannel}"));
         if (await CreateOrRepairPythonAsync(conda, TsinghuaCondaChannel, hasLibmamba, log, ct) == 0)
             return;
 
         ct.ThrowIfCancellationRequested();
-        log($"清华 conda-forge 镜像安装失败，正在使用官方源重试 · {CondaChannel}");
+        log(T(
+            $"清华 conda-forge 镜像安装失败，正在使用官方源重试 · {CondaChannel}",
+            $"The Tsinghua conda-forge mirror failed. Retrying with the official channel · {CondaChannel}"));
         if (await CreateOrRepairPythonAsync(conda, CondaChannel, hasLibmamba, log, ct) != 0)
-            throw new InvalidOperationException("创建 yolov8 虚拟环境失败。清华镜像和 conda-forge 官方源均未完成安装，请查看部署日志中的具体错误。");
+            throw new InvalidOperationException(T(
+                "创建 yolov8 虚拟环境失败。清华镜像和 conda-forge 官方源均未完成安装，请查看部署日志中的具体错误。",
+                "Could not create the yolov8 environment. Installation failed with both the Tsinghua mirror and the official conda-forge channel. See the deployment log for details."));
     }
 
     private Task<int> CreateOrRepairPythonAsync(string conda, string channel, bool hasLibmamba, Action<string> log, CancellationToken ct)
@@ -686,7 +728,9 @@ public sealed partial class EnvironmentService
         if (File.Exists(OwnerMarker(directory)))
             return;
         if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
-            throw new InvalidOperationException($"目录内已有其他环境。请选择另一个安装目录。{directory}");
+            throw new InvalidOperationException(T(
+                $"目录内已有其他环境。请选择另一个安装目录。{directory}",
+                $"This directory already contains another environment. Choose a different installation directory. {directory}"));
 
         Directory.CreateDirectory(Path.GetDirectoryName(directory)!);
         using var marker = File.Open(OwnerMarker(directory), FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -711,18 +755,18 @@ public sealed partial class EnvironmentService
             {
                 if (await HashMatchesAsync(candidate, ArchiveHash, ct))
                 {
-                    log($"使用已校验的 Ultralytics 源码包 · {candidate}");
+                    log(T($"使用已校验的 Ultralytics 源码包 · {candidate}", $"Using the verified Ultralytics source archive · {candidate}"));
                     return candidate;
                 }
-                log($"Ultralytics 源码包校验失败 · {candidate}");
+                log(T($"Ultralytics 源码包校验失败 · {candidate}", $"Ultralytics source archive verification failed · {candidate}"));
             }
             catch (IOException error)
             {
-                log($"无法读取源码包 · {error.Message}");
+                log(T($"无法读取源码包 · {error.Message}", $"Could not read the source archive · {error.Message}"));
             }
             catch (UnauthorizedAccessException error)
             {
-                log($"无法读取源码包 · {error.Message}");
+                log(T($"无法读取源码包 · {error.Message}", $"Could not read the source archive · {error.Message}"));
             }
         }
 
@@ -736,7 +780,7 @@ public sealed partial class EnvironmentService
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                log($"源码包已保存在 {cache} · {error.Message}");
+                log(T($"源码包已保存在 {cache} · {error.Message}", $"Source archive saved to {cache} · {error.Message}"));
             }
         }
         return cache;
@@ -752,7 +796,7 @@ public sealed partial class EnvironmentService
         catch (Exception error) when (!ct.IsCancellationRequested &&
             error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
         {
-            log($"下载失败，正在尝试备用地址 · {error.Message}");
+            log(T($"下载失败，正在尝试备用地址 · {error.Message}", $"Download failed. Trying the alternate URL · {error.Message}"));
             await DownloadAsync(fallback, destination, expectedHash, log, ct);
         }
     }
@@ -762,7 +806,9 @@ public sealed partial class EnvironmentService
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(15));
         string partial = destination + $".{Guid.NewGuid():N}.partial";
-        log($"正在下载 · {Path.GetFileName(destination)} · {new Uri(url).Host}");
+        log(T(
+            $"正在下载 · {Path.GetFileName(destination)} · {new Uri(url).Host}",
+            $"Downloading · {Path.GetFileName(destination)} · {new Uri(url).Host}"));
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -776,10 +822,12 @@ public sealed partial class EnvironmentService
             }
 
             if (!await HashMatchesAsync(partial, expectedHash, timeout.Token))
-                throw new InvalidDataException($"下载文件的 SHA-256 校验失败 · {Path.GetFileName(destination)}");
+                throw new InvalidDataException(T(
+                    $"下载文件的 SHA-256 校验失败 · {Path.GetFileName(destination)}",
+                    $"Download failed the SHA-256 check · {Path.GetFileName(destination)}"));
 
             File.Move(partial, destination, true);
-            log($"下载完成，SHA-256 校验通过 · {Path.GetFileName(destination)}");
+            log(T($"下载完成，SHA-256 校验通过 · {Path.GetFileName(destination)}", $"Download complete. SHA-256 verified · {Path.GetFileName(destination)}"));
         }
         finally
         {
@@ -799,11 +847,13 @@ public sealed partial class EnvironmentService
 
     private async Task<int> InstallPipAsync(EnvironmentStatus status, string[] packages, Action<string> log, CancellationToken ct)
     {
-        log("正在使用清华大学 PyPI 镜像安装 Python 依赖。");
+        log(T("正在使用清华大学 PyPI 镜像安装 Python 依赖。", "Installing Python dependencies using the Tsinghua University PyPI mirror."));
         int exitCode = await RunPipAsync(status, TsinghuaPyPi, packages, log, ct);
         if (exitCode == 0) return exitCode;
 
-        log($"清华 PyPI 镜像安装失败，正在使用 PyPI 官方源重试 · {PyPi}");
+        log(T(
+            $"清华 PyPI 镜像安装失败，正在使用 PyPI 官方源重试 · {PyPi}",
+            $"Installation from the Tsinghua PyPI mirror failed. Retrying with the official PyPI index · {PyPi}"));
         return await RunPipAsync(status, PyPi, packages, log, ct);
     }
 
@@ -838,7 +888,9 @@ public sealed partial class EnvironmentService
     private static async Task<int> RunAsync(ProcessStartInfo startInfo, Action<string> log, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"无法启动 {startInfo.FileName}");
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException(T(
+            $"无法启动 {startInfo.FileName}",
+            $"Could not start {startInfo.FileName}"));
         using CancellationTokenRegistration cancel = ct.Register(() =>
         {
             try

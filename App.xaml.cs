@@ -10,6 +10,7 @@ public partial class App : Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        L10n.Initialize(StudioSettings.Load().Language);
         base.OnStartup(e);
         if (e.Args.FirstOrDefault() == UpdateInstaller.ApplyArgument)
         {

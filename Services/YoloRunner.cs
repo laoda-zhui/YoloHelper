@@ -13,10 +13,10 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
 
     public static string TaskName(YoloTask task) => task switch
     {
-        YoloTask.Detect => "矩形框检测",
-        YoloTask.Segment => "实例分割",
-        YoloTask.Pose => "关键点",
-        YoloTask.Obb => "旋转框",
+        YoloTask.Detect => T("矩形框检测", "Bounding box detection"),
+        YoloTask.Segment => T("实例分割", "Instance segmentation"),
+        YoloTask.Pose => T("关键点", "Keypoints"),
+        YoloTask.Obb => T("旋转框", "Oriented boxes"),
         _ => throw new ArgumentOutOfRangeException(nameof(task))
     };
 }
@@ -64,7 +64,9 @@ internal static class YoloRunner
         var job = Path.Combine(environment.Root, "runs", NewId());
         Directory.CreateDirectory(job);
         var dataset = await Task.Run(() => DatasetExporter.Export(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
-        log($"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。");
+        log(T(
+            $"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。",
+            $"Training images: {dataset.TrainCount}, validation images: {dataset.ValidationCount}, pending labels: {dataset.PendingCount}."));
         var output = Path.Combine(job, "trained");
         var arguments = new List<string>
         {
@@ -79,7 +81,7 @@ internal static class YoloRunner
         var result = await RunAsync(environment, arguments, log, progress, Path.Combine(job, "train.log"), ct).ConfigureAwait(false);
         var weight = Path.Combine(output, "weights", "best.pt");
         if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("训练结果里没有可用的 best.pt。");
+            throw new InvalidOperationException(T("训练结果里没有可用的 best.pt。", "The training results contain no usable best.pt file."));
         var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job);
         var record = Path.Combine(job, "history.json");
         File.WriteAllText(record + ".tmp", JsonSerializer.Serialize(run));
@@ -108,7 +110,7 @@ internal static class YoloRunner
             var output = Path.Combine(outputDirectory, Path.GetFileName(job) + ".png");
             var result = await RunAsync(environment, ["predict", "--model", modelCopy, "--image", imageCopy, "--device", device,
                 "--output", output], log, null, null, ct).ConfigureAwait(false);
-            if (!File.Exists(output)) throw new InvalidOperationException("识别结束后未找到结果图。");
+            if (!File.Exists(output)) throw new InvalidOperationException(T("识别结束后未找到结果图。", "Prediction finished without producing a result image."));
             return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32());
         }
         finally
@@ -151,15 +153,19 @@ internal static class YoloRunner
                 arguments.AddRange(new[] { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom }.Select(value => value.ToString(CultureInfo.InvariantCulture)));
                 arguments.AddRange(["--label", region.Label]);
             }
-            else throw new ArgumentException("请输入提示词或选择模型。");
+            else throw new ArgumentException(T("请输入提示词或选择模型。", "Enter a text prompt or select a model."));
 
             await RunAsync(environment, arguments, log, null, null, ct).ConfigureAwait(false);
-            if (!File.Exists(output)) throw new InvalidOperationException("自动标注结束后未找到候选结果。");
+            if (!File.Exists(output)) throw new InvalidOperationException(T(
+                "自动标注结束后未找到候选结果。",
+                "Auto-labeling finished without producing candidate annotations."));
             await using var file = File.OpenRead(output);
             var annotations = await JsonSerializer.DeserializeAsync<AutoAnnotationResult>(file,
                 new JsonSerializerOptions(JsonSerializerDefaults.Web), ct).ConfigureAwait(false);
             return annotations is { Width: > 0, Height: > 0, Shapes: not null }
-                ? annotations with { IsRegion = region is not null } : throw new InvalidOperationException("自动标注结果格式无效。");
+                ? annotations with { IsRegion = region is not null } : throw new InvalidOperationException(T(
+                    "自动标注结果格式无效。",
+                    "The auto-labeling result has an invalid format."));
         }
         finally
         {
@@ -184,7 +190,7 @@ internal static class YoloRunner
         start.StandardOutputEncoding = Encoding.UTF8;
         start.StandardErrorEncoding = Encoding.UTF8;
         start.Environment["PYTHONUTF8"] = "1";
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("未能启动 YOLO 运行进程。");
+        using var process = Process.Start(start) ?? throw new InvalidOperationException(T("未能启动 YOLO 运行进程。", "Could not start the YOLO worker."));
         using var cancellation = ct.Register(() =>
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
@@ -229,7 +235,9 @@ internal static class YoloRunner
         if (process.ExitCode != 0 || result is null)
         {
             var detail = string.Join(Environment.NewLine, errors);
-            throw new InvalidOperationException(detail.Length == 0 ? $"YOLO 进程退出，错误代码 {process.ExitCode}。" : detail);
+            throw new InvalidOperationException(detail.Length == 0 ? T(
+                $"YOLO 进程退出，错误代码 {process.ExitCode}。",
+                $"The YOLO worker exited with error code {process.ExitCode}.") : detail);
         }
         return result.Value;
     }

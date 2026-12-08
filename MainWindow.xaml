@@ -1,4 +1,4 @@
-<Window x:Class="YoloStudio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<Window x:Class="YoloStudio.MainWindow" xmlns:l="clr-namespace:YoloStudio" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="YoloHelper" Icon="/YoloHelper;component/Assets/YoloHelper.ico"
         Width="1270" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Canvas}" UseLayoutRounding="True">
@@ -17,7 +17,7 @@
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#EAF0F9" />
                 </Trigger>
-                <Trigger Property="AutomationProperties.ItemStatus" Value="当前页面">
+                <Trigger Property="AutomationProperties.ItemStatus" Value="{l:Text Zh='当前页面', En='Current page'}">
                     <Setter Property="Background" Value="#DFE6FF" />
                     <Setter Property="BorderBrush" Value="#CDD8FC" />
                     <Setter Property="Foreground" Value="#2E48BA" />
@@ -55,26 +55,26 @@
                     <Border CornerRadius="9" Background="#253552" Width="38" Height="35" Margin="0,0,0,17" ToolTip="YoloHelper">
                         <TextBlock Text="YOLO" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <Button x:Name="DeployNav" Style="{StaticResource WorkbenchNav}" ToolTip="环境部署" AutomationProperties.Name="环境部署" Tag="deploy" Click="Navigate_Click">
-                        <StackPanel><TextBlock Text="&#xE713;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="部署" /></StackPanel>
+                    <Button x:Name="DeployNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='环境部署', En='Environment setup'}" AutomationProperties.Name="{l:Text Zh='环境部署', En='Environment setup'}" Tag="deploy" Click="Navigate_Click">
+                        <StackPanel><TextBlock Text="&#xE8B7;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='部署', En='Setup'}" /></StackPanel>
                     </Button>
-                    <Button x:Name="LabelNav" Style="{StaticResource WorkbenchNav}" ToolTip="数据标注" AutomationProperties.Name="数据标注" Tag="label" Click="Navigate_Click">
-                        <StackPanel><TextBlock Text="&#xE8EC;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="标注" /></StackPanel>
+                    <Button x:Name="LabelNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='数据标注', En='Annotation'}" AutomationProperties.Name="{l:Text Zh='数据标注', En='Annotation'}" Tag="label" Click="Navigate_Click">
+                        <StackPanel><TextBlock Text="&#xE8EC;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='标注', En='Annotate'}" /></StackPanel>
                     </Button>
-                    <Button x:Name="TrainNav" Style="{StaticResource WorkbenchNav}" ToolTip="训练模型" AutomationProperties.Name="训练模型" Tag="train" Click="Navigate_Click">
-                        <StackPanel><TextBlock Text="&#xE9D9;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="训练" /></StackPanel>
+                    <Button x:Name="TrainNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='训练模型', En='Model training'}" AutomationProperties.Name="{l:Text Zh='训练模型', En='Model training'}" Tag="train" Click="Navigate_Click">
+                        <StackPanel><TextBlock Text="&#xE9D9;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='训练', En='Train'}" /></StackPanel>
                     </Button>
-                    <Button x:Name="PredictNav" Style="{StaticResource WorkbenchNav}" ToolTip="图片识别" AutomationProperties.Name="图片识别" Tag="predict" Click="Navigate_Click">
-                        <StackPanel><TextBlock Text="&#xE721;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="识别" /></StackPanel>
+                    <Button x:Name="PredictNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='图片识别', En='Image prediction'}" AutomationProperties.Name="{l:Text Zh='图片识别', En='Image prediction'}" Tag="predict" Click="Navigate_Click">
+                        <StackPanel><TextBlock Text="&#xE721;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='识别', En='Predict'}" /></StackPanel>
                     </Button>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
-                    <Button x:Name="CheckUpdatesButton" Style="{StaticResource WorkbenchNav}" ToolTip="检查更新"
-                            AutomationProperties.Name="检查更新" Click="CheckUpdates_Click">
-                        <StackPanel><TextBlock Text="&#xE72C;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="检查更新" /></StackPanel>
+                    <Button x:Name="SettingsButton" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='设置', En='Settings'}"
+                            AutomationProperties.Name="{l:Text Zh='设置', En='Settings'}" Click="Settings_Click">
+                        <StackPanel><TextBlock Text="&#xE713;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='设置', En='Settings'}" /></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource WorkbenchNav}" ToolTip="操作说明" AutomationProperties.Name="操作说明" Click="Guide_Click">
-                        <StackPanel><TextBlock Text="&#xE897;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="说明" /></StackPanel>
+                    <Button Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='操作说明', En='User guide'}" AutomationProperties.Name="{l:Text Zh='操作说明', En='User guide'}" Click="Guide_Click">
+                        <StackPanel><TextBlock Text="&#xE897;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='说明', En='Guide'}" /></StackPanel>
                     </Button>
                 </StackPanel>
                 <Border />
@@ -83,7 +83,7 @@
         <Grid x:Name="PageFrame" Grid.Column="1" Margin="16,12,16,10">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <DockPanel x:Name="PageHeading" LastChildFill="False" Margin="0,0,0,14">
-                <TextBlock x:Name="PageTitle" Text="环境部署" DockPanel.Dock="Left" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock x:Name="PageTitle" Text="{l:Text Zh='环境部署', En='Environment setup'}" DockPanel.Dock="Left" FontSize="22" FontWeight="SemiBold" />
                 <TextBlock x:Name="HeaderProject" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Visibility="Collapsed" />
             </DockPanel>
 
@@ -95,31 +95,31 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <Ellipse x:Name="DeployStateDot" Width="8" Height="8" Fill="#B27415" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBlock Text="环境状态" Foreground="{StaticResource Muted}" />
+                                <TextBlock Text="{l:Text Zh='环境状态', En='Environment status'}" Foreground="{StaticResource Muted}" />
                             </StackPanel>
-                            <TextBlock x:Name="DeployStateTitle" Text="尚未部署" FontSize="26" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock x:Name="DeployStateTitle" Text="{l:Text Zh='尚未部署', En='Setup required'}" FontSize="26" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
                             <TextBlock x:Name="DeployDetails" Style="{StaticResource Hint}" Margin="0,5,0,16" />
                             <WrapPanel>
-                                <Button x:Name="DeployButton" Content="一键部署环境" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
-                                <Button x:Name="VerifyButton" Content="环境检测" Click="Verify_Click" Margin="0,0,8,2" />
-                                <Button x:Name="UseExistingButton" Content="查找已有环境" Click="UseExisting_Click" Margin="0,0,8,2" />
-                                <Button x:Name="CancelDeploy" Content="取消" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
+                                <Button x:Name="DeployButton" Content="{l:Text Zh='一键部署环境', En='Install environment'}" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
+                                <Button x:Name="VerifyButton" Content="{l:Text Zh='环境检测', En='Check environment'}" Click="Verify_Click" Margin="0,0,8,2" />
+                                <Button x:Name="UseExistingButton" Content="{l:Text Zh='查找已有环境', En='Find existing environment'}" Click="UseExisting_Click" Margin="0,0,8,2" />
+                                <Button x:Name="CancelDeploy" Content="{l:Text Zh='取消', En='Cancel'}" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
                             </WrapPanel>
                             <ProgressBar x:Name="DeployProgress" Height="4" IsIndeterminate="True" Foreground="{StaticResource Accent}" Visibility="Collapsed" Margin="0,10,0,0" />
                         </StackPanel>
                     </Border>
                     <Border Grid.Column="2" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="工作目录" Style="{StaticResource PanelTitle}" />
+                            <TextBlock Text="{l:Text Zh='工作目录', En='Workspace'}" Style="{StaticResource PanelTitle}" />
                             <DockPanel Margin="0,12,0,8">
-                                <Button x:Name="ChooseDirectory" Content="选择目录" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ChooseDirectory_Click" />
-                                <TextBox x:Name="RootPath" IsReadOnly="True" AutomationProperties.Name="工作目录" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <Button x:Name="ChooseDirectory" Content="{l:Text Zh='选择目录', En='Choose folder'}" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ChooseDirectory_Click" />
+                                <TextBox x:Name="RootPath" IsReadOnly="True" AutomationProperties.Name="{l:Text Zh='工作目录', En='Workspace'}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                             </DockPanel>
-                            <TextBlock Style="{StaticResource Hint}" Text="环境、项目与训练记录存放在此目录。" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:Text Zh='环境、项目与训练记录存放在此目录。', En='Environments, projects, and training history are stored here.'}" />
                             <Border Height="1" Background="{StaticResource Rule}" Margin="0,14,0,12" />
-                            <CheckBox x:Name="CpuCheck" Content="训练和识别使用 CPU" Checked="CpuCheck_Changed" Unchecked="CpuCheck_Changed" VerticalContentAlignment="Center" />
+                            <CheckBox x:Name="CpuCheck" Content="{l:Text Zh='训练和识别使用 CPU', En='Use CPU for training and prediction'}" Checked="CpuCheck_Changed" Unchecked="CpuCheck_Changed" VerticalContentAlignment="Center" />
                             <DockPanel x:Name="ExistingEnvironmentRow" Margin="0,10,0,0" Visibility="Collapsed">
-                                <Button x:Name="ClearExistingButton" Content="恢复自动检测" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ClearExisting_Click" />
+                                <Button x:Name="ClearExistingButton" Content="{l:Text Zh='恢复自动检测', En='Use automatic detection'}" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ClearExisting_Click" />
                                 <TextBlock x:Name="ExistingEnvironmentPath" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                             </DockPanel>
@@ -129,9 +129,9 @@
                 <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock Text="部署日志" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
-                        <TextBox x:Name="DeployLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="部署日志" />
-                        <TextBlock Grid.Row="1" Text="部署或检测后，运行记录会显示在这里。" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="{l:Text Zh='部署日志', En='Setup log'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
+                        <TextBox x:Name="DeployLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='部署日志', En='Setup log'}" />
+                        <TextBlock Grid.Row="1" Text="{l:Text Zh='部署或检测后，运行记录会显示在这里。', En='Installation and check results appear here.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -150,23 +150,23 @@
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="3*" MinWidth="88" MaxWidth="235" />
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="数据标注" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,13,0" />
+                    <TextBlock Text="{l:Text Zh='数据标注', En='Annotation'}" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,13,0" />
                     <ComboBox Grid.Column="1" x:Name="LabelProjects" DisplayMemberPath="Name" SelectionChanged="LabelProjects_Changed"
-                              AutomationProperties.Name="标注项目" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
-                    <Button Grid.Column="2" x:Name="NewProjectButton" Content="新建项目" Margin="6,0,5,0" Click="NewProject_Click" />
+                              AutomationProperties.Name="{l:Text Zh='标注项目', En='Annotation project'}" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
+                    <Button Grid.Column="2" x:Name="NewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Margin="6,0,5,0" Click="NewProject_Click" />
                     <StackPanel Grid.Column="4" Orientation="Horizontal">
-                        <Button x:Name="ScreenshotButton" Content="截图 ▾" Margin="6,0,0,0" Click="Screenshot_Click" AutomationProperties.Name="截图模式">
+                        <Button x:Name="ScreenshotButton" Content="{l:Text Zh='截图 ▾', En='Capture ▾'}" Margin="6,0,0,0" Click="Screenshot_Click" AutomationProperties.Name="{l:Text Zh='截图模式', En='Screenshot mode'}">
                             <Button.ContextMenu>
                                 <ContextMenu Placement="Bottom">
-                                    <MenuItem Header="快速全屏截图" Tag="FullScreen" Click="ScreenshotMode_Click" />
-                                    <MenuItem Header="指定区域截图" Tag="Region" Click="ScreenshotMode_Click" />
+                                    <MenuItem Header="{l:Text Zh='快速全屏截图', En='Full-screen capture'}" Tag="FullScreen" Click="ScreenshotMode_Click" />
+                                    <MenuItem Header="{l:Text Zh='指定区域截图', En='Region capture'}" Tag="Region" Click="ScreenshotMode_Click" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button x:Name="HotkeyButton" Content="截图热键" Margin="5,0,0,0" Click="Hotkey_Click" />
-                        <Button x:Name="ExportButton" Content="导出 YOLO" Margin="12,0,0,0" Click="Export_Click" ToolTip="导出 YOLO 数据集" />
-                        <Button x:Name="StopAutoAnnotation" Content="停止" Margin="6,0,0,0" Click="Cancel_Click" Visibility="Collapsed" />
-                        <Button x:Name="AutoAnnotationButton" Content="自动标注" Margin="6,0,0,0" Click="AutoAnnotation_Click" Style="{StaticResource PrimaryButton}" />
+                        <Button x:Name="HotkeyButton" Content="{l:Text Zh='截图热键', En='Hotkeys'}" Margin="5,0,0,0" Click="Hotkey_Click" />
+                        <Button x:Name="ExportButton" Content="{l:Text Zh='导出 YOLO', En='Export YOLO'}" Margin="12,0,0,0" Click="Export_Click" ToolTip="{l:Text Zh='导出 YOLO 数据集', En='Export YOLO dataset'}" />
+                        <Button x:Name="StopAutoAnnotation" Content="{l:Text Zh='停止', En='Stop'}" Margin="6,0,0,0" Click="Cancel_Click" Visibility="Collapsed" />
+                        <Button x:Name="AutoAnnotationButton" Content="{l:Text Zh='自动标注', En='Auto-label'}" Margin="6,0,0,0" Click="AutoAnnotation_Click" Style="{StaticResource PrimaryButton}" />
                     </StackPanel>
                 </Grid>
                 <Border Grid.Row="1">
@@ -174,9 +174,9 @@
                         <ContentControl x:Name="AnnotationHost" />
                         <Border x:Name="NoProject" Style="{StaticResource Card}">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock Text="开始标注" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                <TextBlock Text="创建项目后，即可导入图片和截图。" Style="{StaticResource Hint}" Margin="0,8,0,16" />
-                                <Button x:Name="EmptyNewProjectButton" Content="新建项目" Click="NewProject_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" MinWidth="105" />
+                                <TextBlock Text="{l:Text Zh='开始标注', En='Start annotating'}" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock Text="{l:Text Zh='创建项目后，即可导入图片和截图。', En='Create a project to import images and screenshots.'}" Style="{StaticResource Hint}" Margin="0,8,0,16" />
+                                <Button x:Name="EmptyNewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Click="NewProject_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" MinWidth="105" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -187,33 +187,33 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="训练配置" Style="{StaticResource PanelTitle}" Margin="0,0,0,12" />
+                        <TextBlock Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,12" />
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,14,0">
-                                <TextBlock Text="项目" Margin="0,0,0,5" FontWeight="SemiBold" />
-                                <ComboBox x:Name="TrainProjects" DisplayMemberPath="Name" SelectionChanged="TrainProjects_Changed" AutomationProperties.Name="训练项目" />
+                                <TextBlock Text="{l:Text Zh='项目', En='Project'}" Margin="0,0,0,5" FontWeight="SemiBold" />
+                                <ComboBox x:Name="TrainProjects" DisplayMemberPath="Name" SelectionChanged="TrainProjects_Changed" AutomationProperties.Name="{l:Text Zh='训练项目', En='Training project'}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="模型大小" Margin="0,0,0,5" FontWeight="SemiBold" />
-                                <ComboBox x:Name="ModelSize" SelectionChanged="ModelSize_Changed" AutomationProperties.Name="模型大小" />
+                                <TextBlock Text="{l:Text Zh='模型大小', En='Model size'}" Margin="0,0,0,5" FontWeight="SemiBold" />
+                                <ComboBox x:Name="ModelSize" SelectionChanged="ModelSize_Changed" AutomationProperties.Name="{l:Text Zh='模型大小', En='Model size'}" />
                             </StackPanel>
                         </Grid>
                         <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" Margin="0,8,0,9" />
-                        <Expander Header="训练参数" Margin="0,0,0,10">
+                        <Expander Header="{l:Text Zh='训练参数', En='Training parameters'}" Margin="0,0,0,10">
                             <WrapPanel Margin="0,7,0,0">
-                                <Label Content="训练轮数" Target="{Binding ElementName=Epochs}" VerticalAlignment="Center" />
+                                <Label Content="{l:Text Zh='训练轮数', En='Epochs'}" Target="{Binding ElementName=Epochs}" VerticalAlignment="Center" />
                                 <TextBox x:Name="Epochs" Text="10" MinWidth="70" Margin="0,0,12,0" />
-                                <Label Content="图片尺寸" Target="{Binding ElementName=ImageSize}" VerticalAlignment="Center" />
+                                <Label Content="{l:Text Zh='图片尺寸', En='Image size'}" Target="{Binding ElementName=ImageSize}" VerticalAlignment="Center" />
                                 <TextBox x:Name="ImageSize" Text="640" MinWidth="70" Margin="0,0,12,0" />
-                                <Label Content="批量大小" Target="{Binding ElementName=Batch}" VerticalAlignment="Center" />
+                                <Label Content="{l:Text Zh='批量大小', En='Batch size'}" Target="{Binding ElementName=Batch}" VerticalAlignment="Center" />
                                 <TextBox x:Name="Batch" Text="4" MinWidth="70" />
                             </WrapPanel>
                         </Expander>
                         <WrapPanel>
-                            <Button x:Name="TrainButton" Content="开始训练" Style="{StaticResource PrimaryButton}" Click="Train_Click" Margin="0,0,8,0" />
-                            <Button x:Name="StopTrain" Content="停止" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
-                            <Button x:Name="OpenLastRun" Content="打开最近训练结果" Click="OpenLastRun_Click" />
+                            <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}" Click="Train_Click" Margin="0,0,8,0" />
+                            <Button x:Name="StopTrain" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
+                            <Button x:Name="OpenLastRun" Content="{l:Text Zh='打开最近训练结果', En='Open latest results'}" Click="OpenLastRun_Click" />
                         </WrapPanel>
                         <ProgressBar x:Name="TrainProgress" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
                         <TextBlock x:Name="TrainDetails" Style="{StaticResource Hint}" />
@@ -222,9 +222,9 @@
                 <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock Text="训练日志" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
-                        <TextBox x:Name="TrainLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="训练日志" />
-                        <TextBlock Grid.Row="1" Text="开始训练后，可在此查看进度和运行记录。" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="{l:Text Zh='训练日志', En='Training log'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
+                        <TextBox x:Name="TrainLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='训练日志', En='Training log'}" />
+                        <TextBlock Grid.Row="1" Text="{l:Text Zh='开始训练后，可在此查看进度和运行记录。', En='Training progress and output appear here.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -240,17 +240,17 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="选择模型" Style="{StaticResource PanelTitle}" Margin="0,0,0,12" />
+                        <TextBlock Text="{l:Text Zh='选择模型', En='Choose a model'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,12" />
                         <DockPanel Margin="0,0,0,6">
-                            <Button x:Name="ModelFileButton" Content="选择本地 .pt" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ModelFile_Click" />
-                            <ComboBox x:Name="History" DisplayMemberPath="DisplayName" SelectionChanged="History_Changed" AutomationProperties.Name="历史模型" />
+                            <Button x:Name="ModelFileButton" Content="{l:Text Zh='选择本地 .pt', En='Browse for .pt'}" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ModelFile_Click" />
+                            <ComboBox x:Name="History" DisplayMemberPath="DisplayName" SelectionChanged="History_Changed" AutomationProperties.Name="{l:Text Zh='历史模型', En='Model history'}" />
                         </DockPanel>
-                        <TextBlock x:Name="ModelPathHint" Style="{StaticResource Hint}" Text="从训练历史选择一个模型，或指定本地 .pt 文件。" />
+                        <TextBlock x:Name="ModelPathHint" Style="{StaticResource Hint}" Text="{l:Text Zh='从训练历史选择一个模型，或指定本地 .pt 文件。', En='Choose a model from training history or browse for a local .pt file.'}" />
                         <WrapPanel Margin="0,9,0,0">
-                            <Button x:Name="PictureButton" Content="选择图片" Click="Picture_Click" Margin="0,0,8,0" />
-                            <Button x:Name="PredictButton" Content="开始识别" Style="{StaticResource PrimaryButton}" Click="Predict_Click" Margin="0,0,8,0" />
-                            <Button x:Name="StopPredict" Content="停止" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
-                            <Button x:Name="SavePrediction" Content="保存结果图" Click="SavePrediction_Click" IsEnabled="False" />
+                            <Button x:Name="PictureButton" Content="{l:Text Zh='选择图片', En='Choose image'}" Click="Picture_Click" Margin="0,0,8,0" />
+                            <Button x:Name="PredictButton" Content="{l:Text Zh='开始识别', En='Run prediction'}" Style="{StaticResource PrimaryButton}" Click="Predict_Click" Margin="0,0,8,0" />
+                            <Button x:Name="StopPredict" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
+                            <Button x:Name="SavePrediction" Content="{l:Text Zh='保存结果图', En='Save result image'}" Click="SavePrediction_Click" IsEnabled="False" />
                         </WrapPanel>
                         <TextBlock x:Name="PredictDetails" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                     </StackPanel>
@@ -260,7 +260,7 @@
                         <Image x:Name="PredictionImage" Stretch="Uniform" />
                         <StackPanel x:Name="NoPrediction" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" />
-                            <TextBlock Text="选择图片开始识别" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,9,0,0" />
+                            <TextBlock Text="{l:Text Zh='选择图片开始识别', En='Choose an image to run prediction'}" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,9,0,0" />
                         </StackPanel>
                     </Grid>
                 </Border>

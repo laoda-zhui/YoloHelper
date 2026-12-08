@@ -94,7 +94,7 @@ public partial class AnnotationView
 
         if (ClassList.SelectedItem is not LabelCategory category)
         {
-            Hint.Text = "先在右侧添加并选中一个类别。";
+            Hint.Text = T("先在右侧添加并选中一个类别。", "Add and select a class in the right panel first.");
             return;
         }
 
@@ -403,7 +403,8 @@ public partial class AnnotationView
         var annotation = new ImageAnnotation { ClassId = polygonCategory.Id, Points = polygon.ToList() };
         if (!IsValidShape(annotation))
         {
-            Hint.Text = "多边形至少需要三个有效顶点，边不能交叉。Backspace 撤销上一个点，Esc 放弃。";
+            Hint.Text = T("多边形至少需要三个有效顶点，边不能交叉。Backspace 撤销上一个点，Esc 放弃。",
+                "A polygon needs at least three vertices and no crossing edges. Backspace removes the last point. Esc cancels.");
             return;
         }
 
@@ -429,7 +430,7 @@ public partial class AnnotationView
 
         if (visibility > 0 && !Bounds(current.Points).Contains(position))
         {
-            Hint.Text = "请将关键点放在实例框内，或跳过当前点。";
+            Hint.Text = T("请将关键点放在实例框内，或跳过当前点。", "Place the keypoint inside the box or skip it.");
             return;
         }
 
@@ -453,7 +454,7 @@ public partial class AnnotationView
         if (current.Keypoints.All(point => point.Visibility == 0))
         {
             nextPosePoint = 0;
-            Hint.Text = "至少标出一个可见或遮挡的关键点。";
+            Hint.Text = T("至少标出一个可见或遮挡的关键点。", "Place at least one visible or occluded keypoint.");
             UpdatePoseControls();
             return;
         }
@@ -473,7 +474,8 @@ public partial class AnnotationView
         {
             placingPosePoint = true;
             Surface.Focus();
-            Hint.Text = "单击实例框内的位置，Shift+单击标记遮挡，Esc 取消。";
+            Hint.Text = T("单击实例框内的位置，Shift+单击标记遮挡，Esc 取消。",
+                "Click inside the box to place the point. Shift+click to mark it occluded. Esc cancels.");
         }
     }
 
@@ -495,14 +497,15 @@ public partial class AnnotationView
 
         if (visibility > 0 && !Bounds(annotation.Points).Contains(position))
         {
-            Hint.Text = "请在实例框内定位关键点。";
+            Hint.Text = T("请在实例框内定位关键点。", "Place the keypoint inside the box.");
             return;
         }
 
         var previous = annotation.Keypoints[index];
         if (visibility == 0 && previous.Visibility > 0 && annotation.Keypoints.Count(point => point.Visibility > 0) == 1)
         {
-            Hint.Text = "每个实例必须保留至少一个可见或遮挡的关键点。";
+            Hint.Text = T("每个实例必须保留至少一个可见或遮挡的关键点。",
+                "Each object must have at least one visible or occluded keypoint.");
             return;
         }
 
@@ -521,9 +524,11 @@ public partial class AnnotationView
         PoseEditControls.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         PoseInstruction.Text = drafting && project is not null
             ? nextPosePoint < project.KeypointNames.Count
-                ? $"第 {nextPosePoint + 1} / {project.KeypointNames.Count} 点 · {project.KeypointNames[nextPosePoint]}"
-                : "检查关键点，然后完成实例。"
-            : editing ? "拖动已标出的点，或选择一个点来重新定位。" : "在画布上拖出实例框后逐点标注。";
+                ? T($"第 {nextPosePoint + 1} / {project.KeypointNames.Count} 点 · {project.KeypointNames[nextPosePoint]}",
+                    $"Point {nextPosePoint + 1} / {project.KeypointNames.Count} · {project.KeypointNames[nextPosePoint]}")
+                : T("检查关键点，然后完成实例。", "Review the keypoints, then finish the object.")
+            : editing ? T("拖动已标出的点，或选择一个点来重新定位。", "Drag an existing point or select a point to place it again.")
+                : T("在画布上拖出实例框后逐点标注。", "Draw a box around the object, then place each keypoint.");
         RefreshHistoryButtons();
     }
 

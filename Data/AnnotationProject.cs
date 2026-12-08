@@ -67,7 +67,7 @@ public sealed class AnnotationProject
         if (image.Id.Length != 64 || image.Id.Any(character => !Uri.IsHexDigit(character)) ||
             !string.Equals(image.FileName, image.Id + ".png", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("项目包含无效的图片文件名。");
+            throw new InvalidDataException(T("项目包含无效的图片文件名。", "The project contains an invalid image filename."));
         }
 
         return Path.Combine(DirectoryPath, "images", image.FileName);
@@ -89,17 +89,17 @@ public sealed class AnnotationProject
     {
         name = name.Trim();
         if (name.Length == 0 || name.Any(char.IsControl))
-            throw new InvalidOperationException("请输入有效的类别名称。");
+            throw new InvalidOperationException(T("请输入有效的类别名称。", "Enter a valid class name."));
         if (Categories.Any(category => category.Id != categoryId &&
                 string.Equals(name, category.Name, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException($"类别“{name}”已存在。");
+            throw new InvalidOperationException(T($"类别“{name}”已存在。", $"Class “{name}” already exists."));
         return name;
     }
 
     public void Save()
     {
         if (string.IsNullOrEmpty(DirectoryPath))
-            throw new InvalidOperationException("项目的保存目录未设置。");
+            throw new InvalidOperationException(T("项目的保存目录未设置。", "The project save directory is missing."));
 
         string destination = Path.Combine(DirectoryPath, MetadataFile);
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -160,7 +160,7 @@ public sealed class AnnotationProject
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
                 NotSupportedException or FormatException or ArgumentException or InvalidOperationException)
             {
-                errors.Add($"{Path.GetFileName(path)}：{error.Message}");
+                errors.Add(T($"{Path.GetFileName(path)}：{error.Message}", $"{Path.GetFileName(path)}: {error.Message}"));
             }
         }
 

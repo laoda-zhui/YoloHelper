@@ -13,7 +13,9 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from ultralytics import YOLO, settings
 from ultralytics.nn import tasks
 
-import auto_annotation
+from auto_annotation import add_arguments as add_annotation_arguments
+from auto_annotation import run as annotate
+from auto_annotation import translate
 
 
 TASK_SUFFIX = {'detect': '', 'segment': '-seg', 'pose': '-pose', 'obb': '-obb'}
@@ -32,7 +34,7 @@ def cached_weight(task, size, cache):
     if weight.is_file():
         return weight
 
-    emit('state', message=f'正在下载官方权重 {filename}')
+    emit('state', message=translate(f'正在下载官方权重 {filename}', f'Downloading official weights {filename}'))
     download = cache / f'{filename}.{os.getpid()}.part'
     url = f'https://github.com/ultralytics/assets/releases/download/v8.4.0/{filename}'
     try:
@@ -40,7 +42,7 @@ def cached_weight(task, size, cache):
         with urlopen(request, timeout=60) as response, download.open('wb') as output:
             shutil.copyfileobj(response, output)
         if download.stat().st_size < 100_000:
-            raise ValueError(f'下载的 {filename} 权重文件不完整')
+            raise ValueError(translate(f'下载的 {filename} 权重文件不完整', f'The downloaded weights file {filename} is incomplete.'))
         os.replace(download, weight)
     finally:
         download.unlink(missing_ok=True)
@@ -57,7 +59,7 @@ def train(args):
                 name=args.output.name, exist_ok=True, **options)
     best = args.output / 'weights' / 'best.pt'
     if not best.is_file():
-        raise RuntimeError('训练结束后未找到 best.pt')
+        raise RuntimeError(translate('训练结束后未找到 best.pt', 'Training finished without producing best.pt.'))
     emit('complete', output=str(best))
 
 
@@ -120,10 +122,11 @@ def render(result, image, model):
 
 def predict(args):
     if args.model.suffix.lower() != '.pt' or not args.model.is_file():
-        raise ValueError('请选择存在的 Ultralytics .pt 文件')
+        raise ValueError(translate('请选择存在的 Ultralytics .pt 文件', 'Select an existing Ultralytics .pt file.'))
     model = YOLO(str(args.model))
     if model.task not in TASK_SUFFIX:
-        raise ValueError('模型类型不受支持。请选择检测、分割、关键点或旋转框权重。')
+        raise ValueError(translate('模型类型不受支持。请选择检测、分割、关键点或旋转框权重。',
+                                   'Choose a supported model for detection, segmentation, keypoints, or oriented boxes.'))
 
     with Image.open(args.image) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
@@ -135,7 +138,8 @@ def predict(args):
 
 def main():
     if not hasattr(torch.serialization, 'get_unsafe_globals_in_checkpoint') or not tasks._SafeLoad.SUPPORTED:
-        raise RuntimeError('受限权重加载需要 PyTorch 2.6 或以上版本。请重新部署环境。')
+        raise RuntimeError(translate('受限权重加载需要 PyTorch 2.6 或以上版本。请重新部署环境。',
+                                     'Restricted weight loading requires PyTorch 2.6 or later. Deploy the environment again.'))
     settings.update({'sync': False})
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest='command', required=True)
@@ -151,7 +155,7 @@ def main():
     inference = commands.add_parser('predict')
     inference.add_argument('--model', type=Path, required=True)
     inference.add_argument('--image', type=Path, required=True)
-    auto_annotation.add_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
+    add_annotation_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
     for command in (training, inference):
         command.add_argument('--device', required=True)
         command.add_argument('--output', type=Path, required=True)
@@ -161,7 +165,7 @@ def main():
     elif args.command == 'predict':
         predict(args)
     else:
-        auto_annotation.run(args, emit)
+        annotate(args, emit)
 
 
 if __name__ == '__main__':

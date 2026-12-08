@@ -16,16 +16,18 @@ public static class DatasetExporter
         ct.ThrowIfCancellationRequested();
         destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         string parent = Path.GetDirectoryName(destination)
-            ?? throw new InvalidOperationException("请为数据集选择一个独立目录。");
+            ?? throw new InvalidOperationException(T("请为数据集选择一个独立目录。", "Choose a separate directory for the dataset."));
         if (File.Exists(destination) || Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())
-            throw new InvalidOperationException("数据集输出目录必须为空，请选择另一个目录。");
+            throw new InvalidOperationException(T("数据集输出目录必须为空，请选择另一个目录。", "The dataset output directory must be empty. Choose another directory."));
 
         var usedClasses = project.Images.SelectMany(image => image.Annotations).Select(label => label.ClassId).ToHashSet();
         LabelCategory[] categories = project.Categories.Where(category => usedClasses.Contains(category.Id))
             .OrderBy(category => category.Id).ToArray();
         if (categories.Select(category => category.Id).Distinct().Count() != categories.Length ||
             categories.Any(category => string.IsNullOrWhiteSpace(category.Name)))
-            throw new InvalidOperationException("项目类别有重复编号或空名称，请检查类别设置。");
+            throw new InvalidOperationException(T(
+                "项目类别有重复编号或空名称，请检查类别设置。",
+                "Project classes have duplicate IDs or blank names. Check the class settings."));
 
         var classIndices = categories.Select((category, index) => (category.Id, index))
             .ToDictionary(category => category.Id, category => category.index);
@@ -42,16 +44,22 @@ public static class DatasetExporter
 
             string sourcePath = project.GetImagePath(image);
             if (!File.Exists(sourcePath))
-                throw new InvalidOperationException($"图片“{image.OriginalName}”的项目副本已丢失，请重新添加。");
+                throw new InvalidOperationException(T(
+                    $"图片“{image.OriginalName}”的项目副本已丢失，请重新添加。",
+                    $"The project copy of “{image.OriginalName}” is missing. Add the image again."));
             if (image.Width <= 0 || image.Height <= 0 || image.IsNegative && image.Annotations.Count > 0)
-                throw new InvalidOperationException($"图片“{image.OriginalName}”的尺寸或负样本状态无效。");
+                throw new InvalidOperationException(T(
+                    $"图片“{image.OriginalName}”的尺寸或负样本状态无效。",
+                    $"Image “{image.OriginalName}” has invalid dimensions or an invalid negative-sample setting."));
 
             var labelRows = new List<string>();
             var classes = new HashSet<int>();
             foreach (ImageAnnotation annotation in image.Annotations)
             {
                 if (!classIndices.TryGetValue(annotation.ClassId, out int classIndex))
-                    throw new InvalidOperationException($"图片“{image.OriginalName}”引用了已删除的类别，请重新选择类别。");
+                    throw new InvalidOperationException(T(
+                        $"图片“{image.OriginalName}”引用了已删除的类别，请重新选择类别。",
+                        $"Image “{image.OriginalName}” refers to a deleted class. Choose another class."));
                 labelRows.Add(FormatLabel(project, image, annotation, classIndex));
                 classes.Add(classIndex);
             }
@@ -96,14 +104,18 @@ public static class DatasetExporter
     private static HashSet<string> SelectValidation(List<Sample> samples, int pendingCount)
     {
         if (samples.Count(sample => sample.Classes.Length > 0) < 2)
-            throw new InvalidOperationException($"至少需要两张已标注目标的图片，训练集和验证集各用一张。当前有 {pendingCount} 张待标注图片。");
+            throw new InvalidOperationException(T(
+                $"至少需要两张已标注目标的图片，训练集和验证集各用一张。当前有 {pendingCount} 张待标注图片。",
+                $"At least two images with labeled objects are required, one for training and one for validation. {pendingCount} images still need labels."));
 
         var remaining = samples.SelectMany(sample => sample.Classes).GroupBy(index => index)
             .ToDictionary(group => group.Key, group => group.Count());
         bool CanMove(Sample sample) => sample.Classes.All(index => remaining[index] > 1);
         Sample? firstPositive = samples.FirstOrDefault(sample => sample.Classes.Length > 0 && CanMove(sample));
         if (firstPositive is null)
-            throw new InvalidOperationException("验证集需要一张带标注的图片，且其中每个类别都要在其它训练图片中出现。请补充含相同类别的标注图片。");
+            throw new InvalidOperationException(T(
+                "验证集需要一张带标注的图片，且其中每个类别都要在其它训练图片中出现。请补充含相同类别的标注图片。",
+                "The validation set needs an annotated image whose classes all appear in other training images. Annotate more images with the same classes."));
 
         int desiredCount = Math.Max(1, (int)Math.Round(samples.Count * 0.2, MidpointRounding.AwayFromZero));
         var validation = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -128,10 +140,10 @@ public static class DatasetExporter
 
     private static string FormatLabel(AnnotationProject project, ProjectImage image, ImageAnnotation annotation, int classIndex)
     {
-        InvalidOperationException Invalid(string problem) => new($"图片“{image.OriginalName}”：{problem}");
+        InvalidOperationException Invalid(string problem) => new(T($"图片“{image.OriginalName}”：{problem}", $"Image “{image.OriginalName}”: {problem}"));
         List<LabelPoint> points = annotation.Points;
         if (points.Any(point => !InImage(point.X, point.Y, image)))
-            throw Invalid("标注超出图片范围，请调整后再导出。");
+            throw Invalid(T("标注超出图片范围，请调整后再导出。", "An annotation extends beyond the image. Adjust it before exporting."));
 
         var row = new List<string> { classIndex.ToString(CultureInfo.InvariantCulture) };
         void AddPair(double x, double y)
@@ -143,16 +155,16 @@ public static class DatasetExporter
         if (project.Task is YoloTask.Detect or YoloTask.Pose)
         {
             if (points.Count != 2 || Math.Abs(points[1].X - points[0].X) < 1 || Math.Abs(points[1].Y - points[0].Y) < 1)
-                throw Invalid("矩形框太小或缺少对角点。");
+                throw Invalid(T("矩形框太小或缺少对角点。", "The box is too small or is missing an opposite corner."));
             AddPair((points[0].X + points[1].X) / 2, (points[0].Y + points[1].Y) / 2);
             AddPair(Math.Abs(points[1].X - points[0].X), Math.Abs(points[1].Y - points[0].Y));
         }
         else
         {
             if (points.Count < 3 || points.Distinct().Count() != points.Count || !IsSimplePolygon(points))
-                throw Invalid("多边形或旋转框须有有效面积，且边不能交叉。");
+                throw Invalid(T("多边形或旋转框须有有效面积，且边不能交叉。", "Polygons and oriented boxes must enclose an area without crossing edges."));
             if (project.Task == YoloTask.Obb && !IsRotatedRectangle(points))
-                throw Invalid("旋转框须由四个按顺序排列的矩形角点构成。");
+                throw Invalid(T("旋转框须由四个按顺序排列的矩形角点构成。", "An oriented box must have four rectangle corners in order."));
             foreach (LabelPoint point in points)
                 AddPair(point.X, point.Y);
         }
@@ -161,11 +173,13 @@ public static class DatasetExporter
         {
             if (project.KeypointNames.Count == 0 || annotation.Keypoints.Count != project.KeypointNames.Count ||
                 annotation.Keypoints.All(point => point.Visibility == 0))
-                throw Invalid("关键点须与当前模板相符，每个实例至少标出一个可见或遮挡点。");
+                throw Invalid(T(
+                    "关键点须与当前模板相符，每个实例至少标出一个可见或遮挡点。",
+                    "Keypoints must match the current template. Mark at least one visible or occluded point per instance."));
             foreach (PosePoint point in annotation.Keypoints)
             {
                 if (point.Visibility is < 0 or > 2 || point.Visibility > 0 && !InImage(point.X, point.Y, image))
-                    throw Invalid("关键点位置或可见性无效。");
+                    throw Invalid(T("关键点位置或可见性无效。", "A keypoint has an invalid position or visibility value."));
                 AddPair(point.Visibility == 0 ? 0 : point.X, point.Visibility == 0 ? 0 : point.Y);
                 row.Add(point.Visibility.ToString(CultureInfo.InvariantCulture));
             }

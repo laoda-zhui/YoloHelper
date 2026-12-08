@@ -37,20 +37,23 @@ public partial class AnnotationView
         return true;
     }
 
-    private bool ConfirmDiscardAutoCandidates() => autoCandidates.Count == 0 || Confirm("自动标注候选还未应用。要丢弃这些候选吗？");
+    private bool ConfirmDiscardAutoCandidates() => autoCandidates.Count == 0 ||
+        Confirm(T("自动标注候选还未应用。要丢弃这些候选吗？", "Discard the unapplied auto-label suggestions?"));
 
     internal void BeginAutoRegion(string name)
     {
         SetMode(false);
         autoRegionClass = name;
-        Hint.Text = $"拖出一个矩形框住“{name}”，松开后自动生成轮廓。按 Esc 取消。";
+        Hint.Text = T($"拖出一个矩形框住“{name}”，松开后自动生成轮廓。按 Esc 取消。",
+            $"Drag a box around “{name}” and release to generate its outline. Press Esc to cancel.");
         Surface.Focus();
     }
 
     internal AutoAnnotationReview PreviewAutoAnnotations(AutoAnnotationResult result)
     {
         if (image is null || project is null || result.Width != image.Width || result.Height != image.Height)
-            throw new InvalidOperationException("自动标注结果的尺寸与当前图片不一致。");
+            throw new InvalidOperationException(T("自动标注结果的尺寸与当前图片不一致。",
+                "The auto-label result dimensions do not match the current image."));
 
         ClearAutoAnnotations();
         var skipped = 0;
@@ -69,9 +72,12 @@ public partial class AnnotationView
         AutoCandidatesList.ItemsSource = autoCandidates.ToArray();
         AutoReviewPanel.Visibility = autoCandidates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCandidateCount();
-        Hint.Text = autoCandidates.Count > 0 ? "橙色虚线为自动标注候选。取消勾选错误项，再应用并保存。" :
-            skipped > 0 ? "没有可应用的新候选。结果与已有标注重叠，或类别、轮廓、关键点模板不符合当前项目。" :
-            "没有找到目标。可降低置信度、换一个英文提示词或选择其他权重。";
+        Hint.Text = autoCandidates.Count > 0 ? T("橙色虚线为自动标注候选。取消勾选错误项，再应用并保存。",
+            "Orange dashed outlines mark auto-label suggestions. Clear any incorrect results, then apply your selection.") :
+            skipped > 0 ? T("没有可应用的新候选。结果与已有标注重叠，或类别、轮廓、关键点模板不符合当前项目。",
+                "No new suggestions to apply. Results overlapped existing annotations or had incompatible classes, outlines, or keypoints.") :
+            T("没有找到目标。可降低置信度、换一个英文提示词或选择其他权重。",
+                "No objects found. Try a lower confidence threshold, a different English prompt, or other model weights.");
         Surface.InvalidateVisual();
         return new AutoAnnotationReview(autoCandidates.Count, skipped);
     }
@@ -139,14 +145,15 @@ public partial class AnnotationView
     {
         var accepted = autoCandidates.Count(item => item.Accepted);
         ApplyAutoCandidates.IsEnabled = accepted > 0;
-        AutoReviewCount.Text = $"自动标注候选 · 已选 {accepted} / {autoCandidates.Count}";
+        AutoReviewCount.Text = T($"自动标注候选 · 已选 {accepted} / {autoCandidates.Count}",
+            $"Auto-label suggestions · {accepted} of {autoCandidates.Count} selected");
     }
 
     private void OnApplyAutoCandidates(object sender, RoutedEventArgs e) => ApplyAutoAnnotations();
     private void OnDiscardAutoCandidates(object sender, RoutedEventArgs e)
     {
         ClearAutoAnnotations();
-        Hint.Text = "已丢弃自动标注候选。";
+        Hint.Text = T("已丢弃自动标注候选。", "Auto-label suggestions discarded.");
     }
 
     private void ApplyAutoAnnotations()
@@ -157,7 +164,7 @@ public partial class AnnotationView
         if (accepted.Length == 0)
         {
             ClearAutoAnnotations();
-            Hint.Text = "没有要保存的新候选。";
+            Hint.Text = T("没有要保存的新候选。", "No new suggestions to save.");
             return;
         }
 
@@ -189,7 +196,8 @@ public partial class AnnotationView
             return;
         }
         ClearAutoAnnotations();
-        Hint.Text = $"已应用并保存 {shapes.Length} 个候选，按 Ctrl+Z 可撤销本次操作。";
+        Hint.Text = T($"已应用并保存 {shapes.Length} 个候选，按 Ctrl+Z 可撤销本次操作。",
+            $"Applied and saved {shapes.Length} suggestion(s). Press Ctrl+Z to undo.");
     }
 
     private void ClearAutoAnnotations()

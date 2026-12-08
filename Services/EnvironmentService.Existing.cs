@@ -13,7 +13,9 @@ public sealed partial class EnvironmentService
                 File.Exists(OwnerMarker(_prefix)))
             {
                 return await VerifyManagedAsync(log, ct)
-                    ?? throw new InvalidOperationException("YoloHelper 管理的环境未通过检测，可使用一键部署修复。");
+                    ?? throw new InvalidOperationException(T(
+                        "YoloHelper 管理的环境未通过检测，可使用一键部署修复。",
+                        "The managed YoloHelper environment failed verification. Select Install environment to repair it."));
             }
 
             return await VerifyExistingPythonAsync(python, log, ct, reportFailure: true);
@@ -60,7 +62,7 @@ public sealed partial class EnvironmentService
             IsManaged = false,
             PythonExecutable = python,
         };
-        log($"正在离线检测已有环境 · {python}");
+        log(T($"正在离线检测已有环境 · {python}", $"Checking the existing environment offline · {python}"));
         string? lastDiagnostic = null;
         ProbeResult? probe = await ProbeAsync(status, checkUltralytics: true, message =>
         {
@@ -69,20 +71,26 @@ public sealed partial class EnvironmentService
         }, ct);
         if (probe is null)
         {
-            string summary = "需要 Python 3.10+、PyTorch 2.6+、兼容的 torchvision 和 Ultralytics 8.4.230+。";
+            string summary = T(
+                "需要 Python 3.10+、PyTorch 2.6+、兼容的 torchvision 和 Ultralytics 8.4.230+。",
+                "Requires Python 3.10+, PyTorch 2.6+, a compatible torchvision version, and Ultralytics 8.4.230+.");
             if (reportFailure)
-                throw new InvalidOperationException($"所选 Python 环境未通过检测。{summary}\n{lastDiagnostic}".TrimEnd());
-            log($"已有环境未通过检测。{summary}");
+                throw new InvalidOperationException(T(
+                    $"所选 Python 环境未通过检测。{summary}\n{lastDiagnostic}",
+                    $"The selected Python environment failed verification. {summary}\n{lastDiagnostic}").TrimEnd());
+            log(T($"已有环境未通过检测。{summary}", $"The existing environment failed verification. {summary}"));
             return null;
         }
 
         string compute = probe.Device == "cpu" ? "CPU" : $"{probe.Name} · CUDA {probe.Cuda}";
         if (probe.Device == "cpu" && probe.Cuda.Length > 0)
-            log("已有环境的 CUDA 当前不可用，将使用 CPU。");
+            log(T("已有环境的 CUDA 当前不可用，将使用 CPU。", "CUDA is unavailable in the existing environment. Using CPU."));
         return status with
         {
             Device = probe.Device,
-            Description = $"已有环境 · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · Ultralytics {probe.Ultralytics}",
+            Description = T(
+                $"已有环境 · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · Ultralytics {probe.Ultralytics}",
+                $"Existing environment · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · Ultralytics {probe.Ultralytics}"),
         };
     }
 
@@ -119,7 +127,7 @@ public sealed partial class EnvironmentService
     private static string ResolvePython(string path)
     {
         if (!IsLocalPath(path))
-            throw new InvalidOperationException("请选择本地磁盘上已有环境的 python.exe。");
+            throw new InvalidOperationException(T("请选择本地磁盘上已有环境的 python.exe。", "Choose python.exe from an existing environment on a local drive."));
 
         path = Path.GetFullPath(path);
         if (Directory.Exists(path))
@@ -128,7 +136,9 @@ public sealed partial class EnvironmentService
             path = File.Exists(condaPython) ? condaPython : Path.Combine(path, "Scripts", "python.exe");
         }
         if (!Path.GetFileName(path).Equals("python.exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
-            throw new InvalidOperationException("未找到 python.exe。请选择已有 Python 或 Miniconda 环境中的 python.exe。");
+            throw new InvalidOperationException(T(
+                "未找到 python.exe。请选择已有 Python 或 Miniconda 环境中的 python.exe。",
+                "Could not find python.exe. Select it from an existing Python or Miniconda environment."));
         return path;
     }
 }

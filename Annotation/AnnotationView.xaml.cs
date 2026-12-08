@@ -10,7 +10,10 @@ namespace YoloStudio.Annotation;
 
 public partial class AnnotationView : System.Windows.Controls.UserControl
 {
-    private sealed record ObjectRow(ImageAnnotation Annotation, string Name, bool Shown);
+    private sealed record ObjectRow(ImageAnnotation Annotation, string Name, bool Shown)
+    {
+        public string VisibilityLabel => T($"显示标注 {Name}", $"Show annotation {Name}");
+    }
 
     private AnnotationProject? project;
     private ProjectImage? image;
@@ -42,11 +45,11 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         Workspace.IsEnabled = value is not null;
         DrawTool.Content = value?.Task switch
         {
-            YoloTask.Detect => "画矩形框",
-            YoloTask.Segment => "画多边形",
-            YoloTask.Pose => "标注关键点",
-            YoloTask.Obb => "画旋转框",
-            _ => "标注",
+            YoloTask.Detect => T("画矩形框", "Draw box"),
+            YoloTask.Segment => T("画多边形", "Draw polygon"),
+            YoloTask.Pose => T("标注关键点", "Label keypoints"),
+            YoloTask.Obb => T("画旋转框", "Draw rotated box"),
+            _ => T("标注", "Draw"),
         };
         PoseTools.Visibility = value?.Task == YoloTask.Pose ? Visibility.Visible : Visibility.Collapsed;
         PosePointSelection.ItemsSource = value?.KeypointNames;
@@ -72,17 +75,19 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
                 ProjectChanged?.Invoke(this, EventArgs.Empty);
             }
 
-            Hint.Text = $"已添加 {result.Added.Count} 张图片，跳过 {result.SkippedCount} 张";
+            Hint.Text = T($"已添加 {result.Added.Count} 张图片，跳过 {result.SkippedCount} 张。",
+                $"Added {result.Added.Count} image(s). Skipped {result.SkippedCount}.");
             if (result.Errors.Count > 0)
             {
-                Hint.Text += $"。无法导入 {result.Errors.Count} 张，{string.Join("，", result.Errors.Take(2))}";
+                Hint.Text += T($"无法导入 {result.Errors.Count} 张，{string.Join("，", result.Errors.Take(2))}",
+                    $" Could not import {result.Errors.Count} image(s). {string.Join(" · ", result.Errors.Take(2))}");
             }
 
             return result.Added.Count;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            Hint.Text = $"导入失败。{exception.Message}";
+            Hint.Text = T($"导入失败。{exception.Message}", $"Import failed. {exception.Message}");
             return 0;
         }
     }
@@ -91,8 +96,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "添加标注图片",
-            Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp",
+            Title = T("添加标注图片", "Choose images to annotate"),
+            Filter = T("图片文件|*.png;*.jpg;*.jpeg;*.bmp", "Image files|*.png;*.jpg;*.jpeg;*.bmp"),
             Multiselect = true,
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
@@ -103,7 +108,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
     private void OnAddFolder(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "选择图片文件夹" };
+        var dialog = new OpenFolderDialog { Title = T("选择图片文件夹", "Choose an image folder") };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true)
         {
             return;
@@ -119,7 +124,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Hint.Text = $"无法读取文件夹。{exception.Message}";
+            Hint.Text = T($"无法读取文件夹。{exception.Message}", $"Could not read the folder. {exception.Message}");
         }
     }
 
@@ -158,22 +163,22 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
                 or NotSupportedException or FormatException)
             {
-                Hint.Text = $"无法打开图片。{exception.Message}";
+                Hint.Text = T($"无法打开图片。{exception.Message}", $"Could not open the image. {exception.Message}");
             }
         }
 
         CanvasEmptyPanel.Visibility = bitmap is null ? Visibility.Visible : Visibility.Collapsed;
         CanvasCommands.IsEnabled = image is not null;
         CanvasPrompt.Text = project is null
-            ? "请先创建或打开标注项目"
-            : image is null ? "导入图片开始标注" : "图片无法预览";
+            ? T("请先创建或打开标注项目", "Create or open an annotation project")
+            : image is null ? T("导入图片开始标注", "Import images to start") : T("图片无法预览", "Image preview unavailable");
         if (bitmap is not null)
         {
             Hint.Text = TaskHint();
         }
         else if (image is null)
         {
-            Hint.Text = project is null ? "" : "支持 JPG、PNG 和 BMP 图片。";
+            Hint.Text = project is null ? "" : T("支持 JPG、PNG 和 BMP 图片。", "Supports JPG, PNG, and BMP images.");
         }
 
         UpdateZoom();
@@ -194,9 +199,9 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
     private bool ConfirmDiscardDraft() =>
         (polygon.Count == 0 && poseDraft is null)
-        || Confirm("当前形状尚未完成。要放弃这次标注吗？");
+        || Confirm(T("当前形状尚未完成。要放弃这次标注吗？", "Discard the unfinished annotation?"));
 
-    private bool Confirm(string message) => MessageBox.Show(Window.GetWindow(this), message, "标注工作台",
+    private bool Confirm(string message) => MessageBox.Show(Window.GetWindow(this), message, T("标注工作台", "Annotation workspace"),
         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private void ShowImage(ProjectImage? value, bool preserveImageSelection = false)
@@ -254,7 +259,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             .FirstOrDefault(item => item.Annotations.Count == 0 && !item.IsNegative);
         if (target is null)
         {
-            Hint.Text = "全部图片已标注或已确认为负样本。";
+            Hint.Text = T("全部图片已标注或已确认为负样本。", "All images are annotated or marked as negative samples.");
             return;
         }
 
@@ -301,7 +306,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     {
         if (project is null || ClassList.SelectedItem is not LabelCategory category)
         {
-            Hint.Text = "先选中要改名的类别。";
+            Hint.Text = T("先选中要改名的类别。", "Select the class you want to rename.");
             return;
         }
 
@@ -333,7 +338,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         if (project.Images.Any(item => item.Annotations.Any(annotation => annotation.ClassId == category.Id))
             || poseDraft?.ClassId == category.Id || polygonCategory?.Id == category.Id)
         {
-            Hint.Text = "该类别仍被标注使用。请先修改或删除相关标注。";
+            Hint.Text = T("该类别仍被标注使用。请先修改或删除相关标注。",
+                "This class is still in use. Change or delete its annotations first.");
             return;
         }
 
@@ -380,7 +386,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     {
         if (selected is not { } annotation || ClassList.SelectedItem is not LabelCategory category)
         {
-            Hint.Text = "选中一个标注和要使用的类别。";
+            Hint.Text = T("选中一个标注和要使用的类别。", "Select an annotation and the class to assign.");
             return;
         }
 
@@ -419,7 +425,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
     private void OnClearObjects(object sender, RoutedEventArgs e)
     {
-        if (image is null || image.Annotations.Count == 0 || !Confirm("清空当前图片的全部标注？"))
+        if (image is null || image.Annotations.Count == 0
+            || !Confirm(T("清空当前图片的全部标注？", "Remove all annotations from this image?")))
         {
             return;
         }
@@ -443,7 +450,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             return;
         }
 
-        if (clear && !Confirm("标记为负样本会清除当前图片的全部标注。继续吗？"))
+        if (clear && !Confirm(T("标记为负样本会清除当前图片的全部标注。继续吗？",
+            "Marking this image as a negative sample will remove all its annotations. Continue?")))
         {
             Negative.IsChecked = image.IsNegative;
             return;
@@ -501,12 +509,13 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         {
             undo();
             RefreshLists();
-            Hint.Text = $"保存失败，请检查磁盘空间和写入权限。{exception.Message}";
+            Hint.Text = T($"保存失败，请检查磁盘空间和写入权限。{exception.Message}",
+                $"Save failed. Check disk space and write permissions. {exception.Message}");
             return false;
         }
 
         RefreshLists();
-        Hint.Text = $"已保存。{TaskHint()}";
+        Hint.Text = T("已保存。", "Saved. ") + TaskHint();
         ProjectChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -549,7 +558,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         Surface.InvalidateVisual();
     }
 
-    private string CategoryName(int id) => project?.Categories.FirstOrDefault(item => item.Id == id)?.Name ?? $"类别 {id}";
+    private string CategoryName(int id) => project?.Categories.FirstOrDefault(item => item.Id == id)?.Name ?? T($"类别 {id}", $"Class {id}");
 
     private string TaskHint()
     {
@@ -560,17 +569,23 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
         var instruction = adjusting
             ? project.Task == YoloTask.Obb
-                ? "拖动框移动，拖动角点调整大小，拖动圆形把手旋转。"
-                : "拖动标注或把手调整形状，Delete 删除选中标注。"
+                ? T("拖动框移动，拖动角点调整大小，拖动圆形把手旋转。",
+                    "Drag the box to move it, a corner to resize it, or the round handle to rotate it.")
+                : T("拖动标注或把手调整形状，Delete 删除选中标注。",
+                    "Drag an annotation to move it or a handle to reshape it. Press Delete to remove it.")
             : project.Task switch
             {
-                YoloTask.Detect => "选中类别后拖动画框。",
-                YoloTask.Segment => "逐点单击，点击起点、右键或 Enter 完成，Backspace 撤销上一个点。",
-                YoloTask.Pose => "先拖出实例框，再逐点标注。Shift+单击标记遮挡，右键跳过。",
-                YoloTask.Obb => "拖出矩形，拖动圆形把手旋转，然后直接画下一个框。",
+                YoloTask.Detect => T("选中类别后拖动画框。", "Select a class, then drag to draw a box."),
+                YoloTask.Segment => T("逐点单击，点击起点、右键或 Enter 完成，Backspace 撤销上一个点。",
+                    "Click each vertex. Click the first point, right-click, or press Enter to finish. Backspace removes the last point."),
+                YoloTask.Pose => T("先拖出实例框，再逐点标注。Shift+单击标记遮挡，右键跳过。",
+                    "Drag a box around the object, then place each keypoint. Shift+click to mark it occluded. Right-click to skip."),
+                YoloTask.Obb => T("拖出矩形，拖动圆形把手旋转，然后直接画下一个框。",
+                    "Drag to draw a box. Drag the round handle to rotate it, then draw the next box."),
                 _ => string.Empty,
             };
-        return $"{instruction} A / D 切图，W / V 切换工具，滚轮缩放，空格拖动平移。";
+        return instruction + T(" A / D 切图，W / V 切换工具，滚轮缩放，空格拖动平移。",
+            " A/D to switch images. W/V to switch tools. Scroll to zoom. Hold Space and drag to pan.");
     }
 
     private void OnDrawMode(object sender, RoutedEventArgs e) => SetMode(false);

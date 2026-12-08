@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import cv2
@@ -11,6 +12,11 @@ from ultralytics.utils import ops
 DETECTOR = 'yoloworld:latest'
 SEGMENTER = 'efficientsam:10m'
 MAX_SHAPES = 100
+CHINESE = os.environ.get('YOLOHELPER_LANGUAGE', 'zh') == 'zh'
+
+
+def translate(zh, en):
+    return zh if CHINESE else en
 
 
 def add_arguments(command, tasks):
@@ -36,13 +42,15 @@ def prompt_classes(value):
         name = name.strip()
         text = text.strip() if separator else name
         if not text or not name or len(text) > 80 or len(name) > 80:
-            raise ValueError('每组类别和提示词需要 1–80 个字符，例如 杯子=cup。')
+            raise ValueError(translate('每组类别和提示词需要 1–80 个字符，例如 杯子=cup。',
+                                       'Use 1–80 characters for each class and prompt, for example mug=cup.'))
         key = text.casefold()
         if key in classes:
-            raise ValueError(f'提示词重复：{text}')
+            raise ValueError(translate(f'提示词重复：{text}', f'Duplicate prompt: {text}'))
         classes[key] = (text, name)
     if not 1 <= len(classes) <= 30:
-        raise ValueError('请输入 1–30 个用逗号分隔的类别，例如 杯子=cup,手机=cell phone。')
+        raise ValueError(translate('请输入 1–30 个用逗号分隔的类别，例如 杯子=cup,手机=cell phone。',
+                                   'Enter 1–30 comma-separated classes, for example mug=cup,phone=cell phone.'))
     return classes
 
 
@@ -120,10 +128,11 @@ def pose_points(raw, bounds):
 
 def from_yolo(args, image):
     if args.model.suffix.lower() != '.pt' or not args.model.is_file():
-        raise ValueError('请选择存在的 Ultralytics .pt 权重。')
+        raise ValueError(translate('请选择存在的 Ultralytics .pt 权重。', 'Select an existing Ultralytics .pt weights file.'))
     model = YOLO(str(args.model))
     if model.task != args.task:
-        raise ValueError(f'权重任务为 {model.task}，当前项目任务为 {args.task}。请选择同类任务的权重。')
+        raise ValueError(translate(f'权重任务为 {model.task}，当前项目任务为 {args.task}。请选择同类任务的权重。',
+                                   f'These weights are for {model.task}. Choose weights for the project task, {args.task}.'))
     result = model.predict(source=image, device=args.device, conf=args.confidence, max_det=MAX_SHAPES, verbose=False)[0].cpu()
     shapes = []
     if args.task == 'obb':
@@ -160,8 +169,12 @@ def from_yolo(args, image):
 def load_model(client, model, emit):
     info = client.show(model)
     if info.size is None:
-        total = '' if info.download_size is None else f'（约 {round(info.download_size / 1_000_000)} MB）'
-        emit('state', message=f'正在下载自动标注模型 {model}{total}，仅首次使用需要联网。')
+        total = ''
+        if info.download_size is not None:
+            megabytes = round(info.download_size / 1_000_000)
+            total = translate(f'（约 {megabytes} MB）', f' (about {megabytes} MB)')
+        emit('state', message=translate(f'正在下载自动标注模型 {model}{total}，仅首次使用需要联网。',
+                                        f'Downloading auto-labeling model {model}{total}. Only the first use requires internet access.'))
         prior = None
 
         def report(progress):
@@ -173,10 +186,12 @@ def load_model(client, model, emit):
             stage = (progress['status'], percent)
             if stage != prior:
                 prior = stage
-                emit('state', message=f'正在下载 {model} · {stage[0].removeprefix("pulling ")} · {percent}%')
+                status = stage[0].removeprefix('pulling ')
+                emit('state', message=translate(f'正在下载 {model} · {status} · {percent}%',
+                                                f'Downloading {model} · {status} · {percent}%'))
 
         client.pull(model, progress=report)
-    emit('state', message=f'正在加载自动标注模型 {model}（CPU）')
+    emit('state', message=translate(f'正在加载自动标注模型 {model}（CPU）', f'Loading auto-labeling model {model} (CPU)'))
     client.load(model, keep_alive=-1)
     return info
 
@@ -217,27 +232,30 @@ def segment_box(client, frame, box, original_size):
 
 def from_osam(args, image, emit):
     if args.task not in ('detect', 'segment'):
-        raise ValueError('文字自动标注适用于矩形框检测和实例分割。关键点和旋转框请选择本地模型。')
+        raise ValueError(translate('文字自动标注适用于矩形框检测和实例分割。关键点和旋转框请选择本地模型。',
+                                   'Text prompts support bounding box detection and instance segmentation. Use a local model for keypoints or oriented boxes.'))
     if args.box is not None and (args.task != 'segment' or not args.label or not args.label.strip()):
-        raise ValueError('框选辅助需要实例分割项目和类别名称。')
+        raise ValueError(translate('框选辅助需要实例分割项目和类别名称。',
+                                   'Box prompts require an instance segmentation project and a class name.'))
     try:
         import osam
     except ModuleNotFoundError as exc:
-        raise RuntimeError('自动标注依赖尚未安装。请重新准备自动标注环境。') from exc
+        raise RuntimeError(translate('自动标注依赖尚未安装。请重新准备自动标注环境。',
+                                     'Auto-labeling dependencies are missing. Set up the auto-labeling environment again.')) from exc
 
     # In-process CPU inference keeps source images on this PC and works without CUDA.
     with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
         if args.box is not None:
             box = rectangle(args.box, image.size)
             if box is None:
-                raise ValueError('框选范围太小，请重新框选目标。')
+                raise ValueError(translate('框选范围太小，请重新框选目标。', 'The selected area is too small. Draw a new box around the object.'))
             frame = model_image(image, load_model(client, SEGMENTER, emit))
             contour = segment_box(client, frame, box, image.size)
             return [] if contour is None else [shape(args.label.strip(), 1, contour)]
 
         classes = prompt_classes(args.prompt)
         frame = model_image(image, load_model(client, DETECTOR, emit))
-        emit('state', message='正在根据提示词寻找目标。')
+        emit('state', message=translate('正在根据提示词寻找目标。', 'Finding objects that match the text prompts.'))
         predictions = client.segment(DETECTOR, frame, texts=[text for text, _ in classes.values()],
                                      include_masks=False, score_threshold=args.confidence,
                                      max_annotations=MAX_SHAPES, keep_alive=-1)
@@ -251,7 +269,8 @@ def from_osam(args, image, emit):
             return [shape(name, score, points) for name, score, points in candidates]
 
         frame = model_image(image, load_model(client, SEGMENTER, emit))
-        emit('state', message=f'正在生成 {len(candidates)} 个目标的分割轮廓。')
+        emit('state', message=translate(f'正在生成 {len(candidates)} 个目标的分割轮廓。',
+                                        f'Generating segmentation outlines for {len(candidates)} objects.'))
         shapes = []
         for name, score, points in candidates:
             contour = segment_box(client, frame, points, image.size)
@@ -262,7 +281,7 @@ def from_osam(args, image, emit):
 
 def run(args, emit):
     if not 0 <= args.confidence <= 1:
-        raise ValueError('置信度必须在 0 到 1 之间。')
+        raise ValueError(translate('置信度必须在 0 到 1 之间。', 'Confidence must be between 0 and 1.'))
     with Image.open(args.image) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
     shapes = from_yolo(args, image) if args.model is not None else from_osam(args, image, emit)

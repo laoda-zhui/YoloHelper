@@ -13,11 +13,11 @@ public static class ProjectImageFile
     {
         BitmapDecoder decoder = BitmapDecoder.Create(source, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         if (decoder is not JpegBitmapDecoder and not PngBitmapDecoder and not BmpBitmapDecoder)
-            throw new InvalidDataException("请选择 JPG、PNG 或 BMP 图片。");
+            throw new InvalidDataException(T("请选择 JPG、PNG 或 BMP 图片。", "Choose a JPG, PNG, or BMP image."));
 
         BitmapFrame frame = decoder.Frames[0];
         if ((long)frame.PixelWidth * frame.PixelHeight > 60_000_000)
-            throw new InvalidDataException("图片超过 6000 万像素，请缩小后再添加。");
+            throw new InvalidDataException(T("图片超过 6000 万像素，请缩小后再添加。", "This image exceeds 60 million pixels. Resize it before adding it."));
 
         ushort orientation = 1;
         if (frame.Metadata is BitmapMetadata metadata)
@@ -64,7 +64,7 @@ public static class ProjectImageFile
 
     public static void WritePng(BitmapSource bitmap, string destination)
     {
-        string directory = Path.GetDirectoryName(destination) ?? throw new ArgumentException("图片目录无效。");
+        string directory = Path.GetDirectoryName(destination) ?? throw new ArgumentException(T("图片目录无效。", "The image directory is invalid."));
         Directory.CreateDirectory(directory);
         string temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
         try

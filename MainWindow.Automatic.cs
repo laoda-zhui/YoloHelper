@@ -14,7 +14,7 @@ public partial class MainWindow
         if (environment is null)
         {
             Navigate("deploy");
-            StatusLine.Text = "自动标注需要先完成环境部署。";
+            StatusLine.Text = T("自动标注需要先完成环境部署。", "Set up the environment before using auto-labeling.");
             return;
         }
         if (project is not { } current || annotation.CurrentImage is null) return;
@@ -26,7 +26,7 @@ public partial class MainWindow
         if (dialog.RegionLabel is { } label)
         {
             annotation.BeginAutoRegion(label);
-            StatusLine.Text = "请在画布上拖出一个框，圈住要分割的目标。";
+            StatusLine.Text = T("请在画布上拖出一个框，圈住要分割的目标。", "Drag a box around the object to segment.");
             return;
         }
         if (dialog.Prompt is not null) lastAutoPrompt = dialog.Prompt;
@@ -47,9 +47,16 @@ public partial class MainWindow
                 }), ct, region);
             ct.ThrowIfCancellationRequested();
             var review = annotation.PreviewAutoAnnotations(result);
-            StatusLine.Text = review.Proposed > 0
-                ? $"已生成 {review.Proposed} 个候选{(review.Skipped > 0 ? $"，略过 {review.Skipped} 个" : "")}。确认后点击「应用所选」。"
-                : review.Skipped > 0 ? $"没有可应用的新候选，略过了 {review.Skipped} 个结果。" : "没有识别到目标。";
+            if (review.Proposed > 0)
+            {
+                StatusLine.Text = T($"已生成 {review.Proposed} 个候选{(review.Skipped > 0 ? $"，略过 {review.Skipped} 个" : "")}。确认后点击「应用所选」。",
+                    $"Generated {review.Proposed} suggestion(s).{(review.Skipped > 0 ? $" Skipped {review.Skipped}." : "")} Review them, then click Apply selected.");
+            }
+            else
+            {
+                StatusLine.Text = review.Skipped > 0 ? T($"没有可应用的新候选，略过了 {review.Skipped} 个结果。",
+                    $"No new suggestions to apply. Skipped {review.Skipped} result(s).") : T("没有识别到目标。", "No objects found.");
+            }
         });
     }
 }

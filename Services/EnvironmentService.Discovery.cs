@@ -13,7 +13,7 @@ public sealed partial class EnvironmentService
 
     private async Task<IReadOnlyList<ExistingEnvironmentCandidate>> DiscoverExistingCoreAsync(Action<string> log, CancellationToken ct)
     {
-        log("正在读取 Conda 环境列表。无需联网。");
+        log(T("正在读取 Conda 环境列表。无需联网。", "Reading the Conda environment list. An internet connection is unnecessary."));
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var executables = FindExistingCondaExecutables(userProfile).ToArray();
         var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -29,7 +29,7 @@ public sealed partial class EnvironmentService
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            log("无法读取 Conda 已注册的环境列表。将继续检查已知位置。");
+            log(T("无法读取 Conda 已注册的环境列表。将继续检查已知位置。", "Could not read the list of registered Conda environments. Checking known locations."));
         }
 
         var condaBases = executables.Select(BaseFromExecutable).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -94,7 +94,7 @@ public sealed partial class EnvironmentService
             candidates.Add(new ExistingEnvironmentCandidate(python, $"{name} · {prefix}"));
         }
 
-        log($"找到 {candidates.Count} 个包含 YOLO 依赖的环境。");
+        log(T($"找到 {candidates.Count} 个包含 YOLO 依赖的环境。", $"Found {candidates.Count} environments with YOLO dependencies."));
         return candidates;
 
         void AddPrefix(string? path)
@@ -183,7 +183,7 @@ public sealed partial class EnvironmentService
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         catch (Exception error) when (error is Win32Exception or IOException or JsonException) { }
 
-        log($"无法读取 {executable} 的环境列表，已检查其已知位置。");
+        log(T($"无法读取 {executable} 的环境列表，已检查其已知位置。", $"Could not read the environment list from {executable}. Its known locations were checked."));
         return [];
     }
 }

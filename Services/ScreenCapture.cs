@@ -47,7 +47,9 @@ internal sealed class ScreenshotHotkey : IDisposable
     public ScreenshotHotkey(Window owner, Action<ScreenshotMode> onPressed)
     {
         window = HwndSource.FromHwnd(new WindowInteropHelper(owner).Handle)
-            ?? throw new InvalidOperationException("截图快捷键需要已初始化的应用窗口。");
+            ?? throw new InvalidOperationException(T(
+                "截图快捷键需要已初始化的应用窗口。",
+                "Initialize the application window before registering a screenshot shortcut."));
         this.onPressed = onPressed;
         window.AddHook(WindowMessage);
     }
@@ -113,7 +115,7 @@ internal sealed class RegionCapture : Window
     {
         this.snapshot = snapshot;
         this.bounds = bounds;
-        Title = "框选截图区域 · Esc 取消";
+        Title = T("框选截图区域 · Esc 取消", "Select a screenshot area · Esc to cancel");
         ShowInTaskbar = false;
         Topmost = true;
         WindowStyle = WindowStyle.None;
@@ -130,7 +132,9 @@ internal sealed class RegionCapture : Window
             Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(13, 8, 13, 8),
             Background = new SolidColorBrush(Color.FromArgb(235, 24, 32, 49)), CornerRadius = new CornerRadius(5),
             IsHitTestVisible = false,
-            Child = new TextBlock { Text = "拖选截图区域，松开鼠标加入项目 · Esc 取消", Foreground = Brushes.White }
+            Child = new TextBlock { Text = T(
+                "拖选截图区域，松开鼠标加入项目 · Esc 取消",
+                "Drag to select an area, then release to add it to the project · Esc to cancel"), Foreground = Brushes.White }
         });
         SourceInitialized += (_, _) => PositionWindow();
         Loaded += (_, _) => { PositionWindow(); Activate(); Focus(); };

@@ -49,7 +49,7 @@ internal static class UpdateService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException("连接 GitHub 检查更新超时，请稍后重试。");
+            throw new InvalidOperationException(T("连接 GitHub 检查更新超时，请稍后重试。", "Checking GitHub for updates timed out. Please try again later."));
         }
     }
 
@@ -65,7 +65,9 @@ internal static class UpdateService
                 using var manifest = await ReadMetadataAsync(manifestResponse.Content, manifestTimeout.Token).ConfigureAwait(false);
                 var root = manifest.RootElement;
                 var version = ReadVersion(root, "version");
-                return version > currentVersion ? ReadRelease(root, version, "notes", "sha256") : null;
+                return version > currentVersion
+                    ? ReadRelease(root, version, "notes", "sha256", IsChinese ? null : ReadString(root, "notes_en"))
+                    : null;
             }
         }
         catch (HttpRequestException) { }
@@ -73,23 +75,27 @@ internal static class UpdateService
 
         using var apiResponse = await GetAsync(http, ReleaseApi, ct).ConfigureAwait(false);
         if (!apiResponse.IsSuccessStatusCode)
-            throw new InvalidOperationException($"无法读取 GitHub 发布信息（HTTP {(int)apiResponse.StatusCode}）。请稍后重试。");
+            throw new InvalidOperationException(T(
+                $"无法读取 GitHub 发布信息（HTTP {(int)apiResponse.StatusCode}）。请稍后重试。",
+                $"Could not read the GitHub release (HTTP {(int)apiResponse.StatusCode}). Please try again later."));
 
         using var api = await ReadMetadataAsync(apiResponse.Content, ct).ConfigureAwait(false);
         var release = api.RootElement;
         if (release.ValueKind != JsonValueKind.Object ||
             !release.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.False ||
             !release.TryGetProperty("prerelease", out var prerelease) || prerelease.ValueKind != JsonValueKind.False)
-            throw new InvalidDataException("GitHub 没有提供可安装的正式发布版本。");
+            throw new InvalidDataException(T("GitHub 没有提供可安装的正式发布版本。", "GitHub did not provide an installable stable release."));
 
         var latest = ReadVersion(release, "tag_name");
         if (latest <= currentVersion) return null;
         if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("正式发布中找不到 Windows x64 更新包。");
+            throw new InvalidDataException(T("正式发布中找不到 Windows x64 更新包。", "The stable release is missing a Windows x64 update package."));
 
         var asset = assets.EnumerateArray().FirstOrDefault(item => ReadString(item, "name") == AssetName(latest));
         if (ReadString(asset, "browser_download_url") != AssetUrl(latest).AbsoluteUri || ReadString(asset, "state") != "uploaded")
-            throw new InvalidDataException("正式发布中找不到已上传的 Windows x64 更新包。");
+            throw new InvalidDataException(T(
+                "正式发布中找不到已上传的 Windows x64 更新包。",
+                "The Windows x64 update package could not be found in the stable release assets."));
 
         return ReadRelease(asset, latest, "body", "digest", ReadString(release, "body"));
     }
@@ -134,7 +140,7 @@ internal static class UpdateService
             response.EnsureSuccessStatusCode();
             if (update.DownloadSize is <= 0 or > MaxDownload ||
                 response.Content.Headers.ContentLength is { } declared && declared != update.DownloadSize)
-                throw new InvalidDataException("下载内容的大小与发布信息不一致。");
+                throw new InvalidDataException(T("下载内容的大小与发布信息不一致。", "The download size does not match the release metadata."));
 
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             await using var source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
@@ -146,7 +152,9 @@ internal static class UpdateService
             for (int count; (count = await source.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0;)
             {
                 total += count;
-                if (total > update.DownloadSize) throw new InvalidDataException("下载内容超过发布信息中的大小。");
+                if (total > update.DownloadSize) throw new InvalidDataException(T(
+                    "下载内容超过发布信息中的大小。",
+                    "The download exceeds the size listed in the release metadata."));
                 hash.AppendData(buffer, 0, count);
                 await file.WriteAsync(buffer.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
                 int percent = (int)(total * 100 / update.DownloadSize);
@@ -156,11 +164,13 @@ internal static class UpdateService
             }
 
             if (total != update.DownloadSize || !Convert.ToHexString(hash.GetHashAndReset()).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("更新包的 SHA-256 或大小校验失败。请重新下载。");
+                throw new InvalidDataException(T(
+                    "更新包的 SHA-256 或大小校验失败。请重新下载。",
+                    "The update package failed the SHA-256 or size check. Download it again."));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException("下载 GitHub 更新包超时，请稍后重试。");
+            throw new InvalidOperationException(T("下载 GitHub 更新包超时，请稍后重试。", "Downloading the update from GitHub timed out. Please try again later."));
         }
     }
 
@@ -168,7 +178,9 @@ internal static class UpdateService
     {
         await using var package = File.OpenRead(bundle);
         using var archive = new ZipArchive(package, ZipArchiveMode.Read);
-        if (archive.Entries.Count is 0 or > 2048) throw new InvalidDataException("更新包文件数量异常。");
+        if (archive.Entries.Count is 0 or > 2048) throw new InvalidDataException(T(
+            "更新包文件数量异常。",
+            "The update package contains an invalid number of files."));
 
         var staged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
@@ -179,18 +191,20 @@ internal static class UpdateService
             ct.ThrowIfCancellationRequested();
             if (entry.FullName == ApplicationFolder || IsUpstreamArchive(entry.FullName)) continue;
             if (!entry.FullName.StartsWith(ApplicationFolder, StringComparison.Ordinal))
-                throw new InvalidDataException("更新包包含超出应用目录的文件。");
+                throw new InvalidDataException(T("更新包包含超出应用目录的文件。", "The update package contains files outside the application directory."));
 
             var relative = entry.FullName[ApplicationFolder.Length..];
             if (relative.EndsWith('/') && entry.Length == 0 && IsApplicationSubfolder(relative.TrimEnd('/'))) continue;
             if (!IsApplicationFile(relative) || (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
                 ((entry.ExternalAttributes >> 16) & 0xf000) == 0xa000 || !staged.Add(relative) ||
                 entry.Length < 0 || entry.Length > MaxExpanded - expanded)
-                throw new InvalidDataException("更新包包含无效路径、重复文件或异常大小。");
+                throw new InvalidDataException(T(
+                    "更新包包含无效路径、重复文件或异常大小。",
+                    "The update package contains invalid paths, duplicate files, or invalid file sizes."));
 
             var destination = Path.GetFullPath(Path.Combine(root, relative));
             if (!destination.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("更新包文件路径超出应用目录。");
+                throw new InvalidDataException(T("更新包文件路径超出应用目录。", "An update file path points outside the application directory."));
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             await using var input = entry.Open();
@@ -199,21 +213,25 @@ internal static class UpdateService
             for (int count; (count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)
             {
                 written += count;
-                if (written > entry.Length) throw new InvalidDataException("更新包文件的实际大小与记录不一致。");
+                if (written > entry.Length) throw new InvalidDataException(T(
+                    "更新包文件的实际大小与记录不一致。",
+                    "An update file size does not match the archive metadata."));
                 await output.WriteAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
             }
-            if (written != entry.Length) throw new InvalidDataException("更新包文件内容不完整。");
+            if (written != entry.Length) throw new InvalidDataException(T("更新包文件内容不完整。", "An update file is incomplete."));
             expanded += written;
         }
 
         if (RequiredFiles.Any(file => !staged.Contains(file) || new FileInfo(Path.Combine(root, file)).Length == 0))
-            throw new InvalidDataException("更新包缺少应用程序或所需组件。");
+            throw new InvalidDataException(T("更新包缺少应用程序或所需组件。", "The update package is missing the application or required components."));
         foreach (var file in new[] { "YoloHelper.exe", "YoloHelper.dll" })
         {
             var info = FileVersionInfo.GetVersionInfo(Path.Combine(root, file));
             var actual = new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
             if (actual != ReleaseVersion(version) || info.ProductName != "YoloHelper")
-                throw new InvalidDataException("更新包内的应用程序版本与发布信息不一致。");
+                throw new InvalidDataException(T(
+                    "更新包内的应用程序版本与发布信息不一致。",
+                    "The application version inside the update package does not match the release metadata."));
         }
         return staged.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
@@ -252,10 +270,12 @@ internal static class UpdateService
         if (hash is not { Length: 64 } || !hash.All(char.IsAsciiHexDigit) ||
             !asset.TryGetProperty("size", out var size) || size.ValueKind != JsonValueKind.Number ||
             !size.TryGetInt64(out long length) || length is <= 0 or > MaxDownload)
-            throw new InvalidDataException("GitHub 发布缺少有效的更新包大小或 SHA-256 校验值。");
+            throw new InvalidDataException(T(
+                "GitHub 发布缺少有效的更新包大小或 SHA-256 校验值。",
+                "The GitHub release is missing a valid package size or SHA-256 checksum."));
 
-        notes = notes is { Length: > 0 } ? notes : ReadString(asset, notesKey);
-        if (string.IsNullOrWhiteSpace(notes)) notes = "此版本没有附带更新日志。";
+        if (string.IsNullOrWhiteSpace(notes)) notes = ReadString(asset, notesKey);
+        if (string.IsNullOrWhiteSpace(notes)) notes = T("此版本没有附带更新日志。", "This version has no release notes.");
         if (notes.Length > MaxNotes) notes = notes[..MaxNotes];
         return new UpdateRelease(version, notes, new Uri($"{Repository}/tag/v{version}"), length, hash);
     }
@@ -264,7 +284,7 @@ internal static class UpdateService
         element.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
 
     private static Version ReadVersion(JsonElement element, string key) => ParseVersion(ReadString(element, key))
-        ?? throw new InvalidDataException("GitHub 发布中的版本号格式无效。");
+        ?? throw new InvalidDataException(T("GitHub 发布中的版本号格式无效。", "The GitHub release version is invalid."));
 
     private static Version? ParseVersion(string? value)
     {
@@ -290,7 +310,7 @@ internal static class UpdateService
         {
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || address.UserInfo.Length != 0 ||
                 address.Host is not ("github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
-                throw new InvalidDataException("GitHub 返回了不受支持的更新地址。");
+                throw new InvalidDataException(T("GitHub 返回了不受支持的更新地址。", "GitHub returned an unsupported update URL."));
 
             var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             if (response.StatusCode is not (HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther or
@@ -301,7 +321,7 @@ internal static class UpdateService
             if (next is null) break;
             address = new Uri(address, next);
         }
-        throw new InvalidDataException("GitHub 更新地址重定向失败。");
+        throw new InvalidDataException(T("GitHub 更新地址重定向失败。", "The GitHub update URL could not be redirected."));
     }
 
     private static async Task<JsonDocument> ReadMetadataAsync(HttpContent content, CancellationToken ct)
@@ -311,11 +331,13 @@ internal static class UpdateService
         var buffer = new byte[8192];
         for (int count; (count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)
         {
-            if (data.Length + count > MaxMetadata) throw new InvalidDataException("GitHub 发布信息超过大小限制。");
+            if (data.Length + count > MaxMetadata) throw new InvalidDataException(T(
+                "GitHub 发布信息超过大小限制。",
+                "The GitHub release metadata exceeds the size limit."));
             data.Write(buffer, 0, count);
         }
         data.Position = 0;
         try { return await JsonDocument.ParseAsync(data, cancellationToken: ct).ConfigureAwait(false); }
-        catch (JsonException error) { throw new InvalidDataException("GitHub 发布信息格式不正确。", error); }
+        catch (JsonException error) { throw new InvalidDataException(T("GitHub 发布信息格式不正确。", "The GitHub release metadata is malformed."), error); }
     }
 }

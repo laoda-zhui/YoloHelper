@@ -62,7 +62,7 @@ public partial class AnnotationView
         source.RemoveAt(source.Count - 1);
         target.Add(edit);
         RefreshHistoryButtons();
-        Hint.Text = redo ? "已重做并保存。" : "已撤销并保存。";
+        Hint.Text = redo ? T("已重做并保存。", "Edit redone and saved.") : T("已撤销并保存。", "Edit undone and saved.");
     }
 
     private bool TryHandleAnnotationHistory(Key key, ModifierKeys modifiers)

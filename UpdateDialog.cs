@@ -11,8 +11,8 @@ internal sealed class UpdateDialog : Window
 {
     private readonly UpdateRelease release;
     private readonly Func<bool> hasUnfinishedAnnotation;
-    private readonly Button install = new() { Content = "下载并重启更新" };
-    private readonly Button cancel = new() { Content = "稍后", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Button install = new() { Content = T("下载并重启更新", "Download and restart") };
+    private readonly Button cancel = new() { Content = T("稍后", "Later"), IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar progressBar = new() { Height = 6, Maximum = 100, Visibility = Visibility.Collapsed };
     private CancellationTokenSource? download;
@@ -22,7 +22,7 @@ internal sealed class UpdateDialog : Window
     {
         this.release = release;
         this.hasUnfinishedAnnotation = hasUnfinishedAnnotation;
-        Title = "YoloHelper 更新";
+        Title = T("YoloHelper 更新", "YoloHelper update");
         Icon = Application.Current.MainWindow?.Icon;
         Width = 600;
         Height = 495;
@@ -35,8 +35,8 @@ internal sealed class UpdateDialog : Window
         var layout = new DockPanel { Margin = new Thickness(20) };
         Content = layout;
         var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        heading.Children.Add(new TextBlock { Text = $"发现新版 v{release.Version}", FontSize = 25, FontWeight = FontWeights.SemiBold });
-        var details = new TextBlock { Text = $"当前 v{UpdateService.CurrentVersion}  ·  下载大小 {release.DownloadSize / 1048576d:0.0} MB", Margin = new Thickness(0, 5, 0, 0) };
+        heading.Children.Add(new TextBlock { Text = T($"发现新版 v{release.Version}", $"Version v{release.Version} available"), FontSize = 25, FontWeight = FontWeights.SemiBold });
+        var details = new TextBlock { Text = T($"当前 v{UpdateService.CurrentVersion}  ·  下载大小 {release.DownloadSize / 1048576d:0.0} MB", $"Installed v{UpdateService.CurrentVersion}  ·  Download {release.DownloadSize / 1048576d:0.0} MB"), Margin = new Thickness(0, 5, 0, 0) };
         details.SetResourceReference(StyleProperty, "Hint");
         heading.Children.Add(details);
         DockPanel.SetDock(heading, Dock.Top);
@@ -48,10 +48,10 @@ internal sealed class UpdateDialog : Window
         status.SetResourceReference(StyleProperty, "Hint");
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         status.Margin = new Thickness(0, 5, 0, 8);
-        status.Text = "更新完成后会自动重启。项目和部署环境会保留。";
+        status.Text = T("更新完成后会自动重启。项目和部署环境会保留。", "YoloHelper will restart after the update. Projects and installed environments are kept.");
         footer.Children.Add(status);
         var buttons = new DockPanel { LastChildFill = false };
-        var open = new Button { Content = "查看发布页" };
+        var open = new Button { Content = T("查看发布页", "View release") };
         open.Click += (_, _) =>
         {
             try { using var browser = Process.Start(new ProcessStartInfo(release.ReleasePage.AbsoluteUri) { UseShellExecute = true }); }
@@ -69,17 +69,17 @@ internal sealed class UpdateDialog : Window
         layout.Children.Add(footer);
 
         var notes = new DockPanel();
-        var label = new TextBlock { Text = "更新日志", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        var label = new TextBlock { Text = T("更新日志", "Release notes"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(label, Dock.Top);
         notes.Children.Add(label);
         var text = new TextBox
         {
-            Text = string.IsNullOrWhiteSpace(release.Notes) ? "此版本未附更新日志。" : release.Notes.Trim(),
+            Text = string.IsNullOrWhiteSpace(release.Notes) ? T("此版本未附更新日志。", "This release has no notes.") : release.Notes.Trim(),
             IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top,
             BorderThickness = new Thickness(0), Padding = new Thickness(0)
         };
-        AutomationProperties.SetName(text, "更新日志");
+        AutomationProperties.SetName(text, T("更新日志", "Release notes"));
         notes.Children.Add(text);
         var card = new Border { Child = notes, Padding = new Thickness(14) };
         card.SetResourceReference(StyleProperty, "Card");
@@ -94,18 +94,18 @@ internal sealed class UpdateDialog : Window
     {
         if (download is not null) return;
         if (hasUnfinishedAnnotation() &&
-            MessageBox.Show(this, "还有未完成的标注或未应用的候选。要放弃草稿并继续更新吗？", Title,
+            MessageBox.Show(this, T("还有未完成的标注或未应用的候选。要放弃草稿并继续更新吗？", "There are unfinished annotations or unapplied suggestions. Discard them and continue with the update?"), Title,
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
         using var cancellation = new CancellationTokenSource();
         download = cancellation;
         install.IsEnabled = false;
-        cancel.Content = "取消下载";
+        cancel.Content = T("取消下载", "Cancel download");
         cancel.IsCancel = false;
         progressBar.Value = 0;
         progressBar.Visibility = Visibility.Visible;
-        status.Text = "正在下载新版…";
+        status.Text = T("正在下载新版…", "Downloading the update…");
         StagedUpdate? staged = null;
         var handoffComplete = false;
         var downloadingPackage = true;
@@ -116,22 +116,22 @@ internal sealed class UpdateDialog : Window
             {
                 if (!downloadingPackage || !ReferenceEquals(download, cancellation)) return;
                 progressBar.Value = value;
-                status.Text = value < 100 ? $"正在下载新版… {value}%" : "正在校验文件并准备更新…";
+                status.Text = value < 100 ? T($"正在下载新版… {value}%", $"Downloading the update… {value}%") : T("正在校验文件并准备更新…", "Verifying files and preparing the update…");
             });
             staged = await UpdateService.DownloadAndStageAsync(release, progress, cancellation.Token);
             downloadingPackage = false;
             cancellation.Token.ThrowIfCancellationRequested();
-            status.Text = "校验完成。正在准备重启…";
+            status.Text = T("校验完成。正在准备重启…", "Verification complete. Preparing to restart…");
             await UpdateInstaller.StartAsync(staged.Directory, cancellation.Token);
             handoffComplete = true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            status.Text = "已取消更新。";
+            status.Text = T("已取消更新。", "Update canceled.");
         }
         catch (Exception error)
         {
-            status.Text = $"更新未完成。{error.Message} 可重试或从发布页下载。";
+            status.Text = T($"更新未完成。{error.Message} 可重试或从发布页下载。", $"Could not finish the update. {error.Message} Try again or download it from the release page.");
         }
         finally
         {
@@ -145,7 +145,7 @@ internal sealed class UpdateDialog : Window
         {
             progressBar.Visibility = Visibility.Collapsed;
             install.IsEnabled = true;
-            cancel.Content = "稍后";
+            cancel.Content = T("稍后", "Later");
             cancel.IsCancel = true;
         }
     }

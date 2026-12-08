@@ -17,7 +17,8 @@ public partial class AnnotationView
 
         public void RefreshStatus()
         {
-            var status = Image.IsNegative ? "负样本" : Image.Annotations.Count > 0 ? "已标注" : "待标注";
+            var status = Image.IsNegative ? T("负样本", "Negative") :
+                Image.Annotations.Count > 0 ? T("已标注", "Labeled") : T("待标注", "Unlabeled");
             if (Status == status) return;
             Status = status;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
@@ -60,8 +61,8 @@ public partial class AnnotationView
         int total = project?.Images.Count ?? 0;
         int current = project is not null && image is not null ? project.Images.IndexOf(image) + 1 : 0;
         int selectedCount = ImageList.SelectedItems.Count;
-        ImageCount.Text = selectedCount > 1 ? $"图片 {total} · 已选 {selectedCount}" :
-            current > 0 ? $"图片（{current} / {total}）" : $"图片（{total}）";
+        ImageCount.Text = selectedCount > 1 ? T($"图片 {total} · 已选 {selectedCount}", $"Images {total} · {selectedCount} selected") :
+            current > 0 ? T($"图片（{current} / {total}）", $"Images ({current} / {total})") : T($"图片（{total}）", $"Images ({total})");
         RemoveImagesButton.IsEnabled = selectedCount > 0;
         UndoRemoveImagesButton.IsEnabled = project is not null && imageRemovalHistory.GetValueOrDefault(project)?.Count > 0;
     }
@@ -101,7 +102,8 @@ public partial class AnnotationView
         if (image is null || targets.Contains(image))
             LoadImage(currentProject.Images.Count == 0 ? null : currentProject.Images[Math.Min(removed[0].Index, currentProject.Images.Count - 1)]);
         UpdateImageActions();
-        Hint.Text = $"已从项目移除 {removed.Length} 张图片。点「撤回移除」可恢复。";
+        Hint.Text = T($"已从项目移除 {removed.Length} 张图片。点「撤回移除」可恢复。",
+            $"Removed {removed.Length} image(s) from the project. Use Undo removal to restore them.");
     }
 
     private Func<string, ProjectImage?>? RemovedImageForImport()
@@ -128,13 +130,13 @@ public partial class AnnotationView
                 history.Pop();
                 if (image is null) LoadImage(entries[0].Image);
                 UpdateImageActions();
-                Hint.Text = $"已恢复 {entries.Length} 张图片及其标注。";
+                Hint.Text = T($"已恢复 {entries.Length} 张图片及其标注。", $"Restored {entries.Length} image(s) and their annotations.");
                 return;
             }
             history.Pop();
         }
         UpdateImageActions();
-        Hint.Text = "图片已在项目中。";
+        Hint.Text = T("图片已在项目中。", "The images are already in the project.");
     }
 
     private bool RestoreImages(AnnotationProject currentProject, ImageRemoval batch, RemovedImage[] entries)
