@@ -73,8 +73,10 @@ internal sealed class GuideWindow : Window
             T("图片按「待标注」和「已标注」分组，负样本也归入「已标注」。Ctrl+单击可增减单张，Shift+单击可选中连续范围。用「移除所选」移出图片，用「撤回移除」恢复。",
                 "The image list separates unlabeled and labeled images. Negative samples appear under Labeled. Ctrl+click toggles individual images and Shift+click selects a range. Use Remove selected to remove images and Undo removal to restore them."),
             T("在「自动标注」输入提示词（如 公交车=bus），或选用同任务的历史模型或本地权重。分割项目也可框选目标生成轮廓。预览候选后点击「应用所选」，再手动修正。", "Open Auto-label and enter prompts (such as bus), or select a saved model or local weights for the same task. In a segmentation project, draw a box around an object to generate its outline. Preview suggestions, select Apply selected, and refine the annotations by hand."),
-            T("A / D 切换图片，N 跳到待标注图片，每次切图都会恢复「适应」缩放。W / V 切换标注和调整。用滚轮缩放，按住空格拖动画布。Ctrl+Z 撤销，Ctrl+Y 重做。",
-                "Use A / D to switch images or N to jump to an unlabeled image. Each new image starts fitted to the canvas. Use W / V to switch tools, scroll to zoom, and hold Space to pan. Ctrl+Z undoes an edit. Ctrl+Y redoes it."));
+            T("矩形框项目中，拖动画布空白处可画框，点击已有框或右侧条目可显示调整手柄。拖框移动，拖手柄改变大小。要从已有框内画新框，按住 Shift 拖动。",
+                "For bounding boxes, drag from empty space to draw. Click a box or its list entry to show the handles. Drag the box to move it or a handle to resize it. Hold Shift to draw inside another box."),
+            T("A / D 切换图片，N 跳到待标注图片。其它标注任务使用 W / V 切换工具。滚轮缩放，空格拖动画布。Ctrl+Z 撤销，Ctrl+Y 重做。",
+                "Use A / D to switch images or N to jump to an unlabeled image. W / V switch tools for other annotation tasks. Scroll to zoom and hold Space to pan. Ctrl+Z undoes an edit. Ctrl+Y redoes it."));
 
         AddSection(sections, T("截图添加图片", "Add screenshots"),
             T("先打开标注项目，并让 YoloHelper 保持运行。按 Ctrl+Alt+F 截取鼠标所在显示器的整屏，或按 Ctrl+Alt+S 拖选区域。图片会自动加入当前项目。", "Open an annotation project and keep YoloHelper running. Press Ctrl+Alt+F to capture the whole screen under the pointer, or Ctrl+Alt+S to drag a region. The screenshot is added to the current project."),

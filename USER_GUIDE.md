@@ -1,4 +1,4 @@
-# YoloHelper v1.10.1 使用说明
+# YoloHelper v1.10.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.10.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.10.1/YoloHelper-1.10.1-win-x64.zip)
+1. 下载 `YoloHelper-1.10.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.10.2/YoloHelper-1.10.2-win-x64.zip)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -62,6 +62,10 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 图片列表支持 `Ctrl`+单击增减单张，`Shift`+单击选中连续范围，`Ctrl+A` 选中全部。点击「移除所选」直接将图片移出项目。图片列表有焦点时也可按 `Delete`。本次运行中可多次点击「撤回移除」，逐批恢复图片及标注。源图片文件会保留在原处。
 
+### 矩形框标注
+
+选中类别后，从图片空白处拖动可画新框。点击现有框，或在右侧「当前图片的标注」中点击对应项，即可选中框并显示控制点。拖动框内可移动，拖动控制点可调整大小。要从已有框内开始画新框，按住 `Shift` 拖动。
+
 ### 自动标注
 
 打开图片后点击「自动标注」，根据项目任务选择方式。
@@ -84,7 +88,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 | `Ctrl+Alt+S` | 拖选截图区域，按 `Esc` 取消 |
 | `A` / `D` | 切换上一张或下一张图片 |
 | `N` | 跳到下一张待标注图片 |
-| `W` / `V` | 切换绘制和调整模式 |
+| `W` / `V` | 在实例分割、关键点和旋转框项目中切换绘制和调整工具 |
 | `Ctrl+Z` / `Ctrl+Y` | 撤销或重做当前图片的标注操作 |
 
 滚轮可在光标处缩放，按住空格拖动可平移画布。
@@ -108,4 +112,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 如需根据识别结果操作目标窗口，在「检测后动作」中选择左键点击、右键点击或指定按键，并填写与模型标签一致的类别名称。点击位置是检测到的目标中心。可选择「出现时执行一次」，或选择「持续出现时重复」并将间隔设为 200–10000 毫秒。
 4. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.10.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.10.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.10.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.10.2)

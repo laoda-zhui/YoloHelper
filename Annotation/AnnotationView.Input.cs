@@ -12,7 +12,7 @@ public partial class AnnotationView
 {
     private enum DragKind { Draw, Move, Vertex, Keypoint, Rotate }
 
-    private sealed record Drag(DragKind Kind, Point Origin, ImageAnnotation Shape, int Index);
+    private sealed record Drag(DragKind Kind, Point Origin, Point PointerOrigin, ImageAnnotation Shape, int Index);
 
     private readonly List<LabelPoint> polygon = [];
     private LabelCategory? polygonCategory;
@@ -77,9 +77,9 @@ public partial class AnnotationView
             return;
         }
 
-        if (adjusting)
+        bool drawOverBox = UnifiedBoxEditing && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if ((adjusting || UnifiedBoxEditing && !drawOverBox) && (TryStartEdit() || adjusting))
         {
-            StartEdit();
             return;
         }
 
@@ -123,11 +123,11 @@ public partial class AnnotationView
         });
     }
 
-    private void StartEdit()
+    private bool TryStartEdit()
     {
         if (image is null || project is null)
         {
-            return;
+            return false;
         }
 
         var tolerance = 8 / zoom;
@@ -136,7 +136,7 @@ public partial class AnnotationView
             if (project.Task == YoloTask.Obb && (RotationHandle(active) - cursor).Length <= tolerance)
             {
                 StartDrag(DragKind.Rotate, active);
-                return;
+                return true;
             }
 
             for (var index = 0; index < active.Keypoints.Count; index++)
@@ -146,7 +146,7 @@ public partial class AnnotationView
                 {
                     PosePointSelection.SelectedIndex = index;
                     StartDrag(DragKind.Keypoint, active, index);
-                    return;
+                    return true;
                 }
             }
 
@@ -165,7 +165,7 @@ public partial class AnnotationView
             if (hitIndex >= 0)
             {
                 StartDrag(DragKind.Vertex, active, hitIndex);
-                return;
+                return true;
             }
         }
 
@@ -175,12 +175,14 @@ public partial class AnnotationView
         {
             var rotate = project.Task == YoloTask.Obb && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
             StartDrag(rotate ? DragKind.Rotate : DragKind.Move, selected);
+            return true;
         }
+        return false;
     }
 
     private void StartDrag(DragKind kind, ImageAnnotation annotation, int index = -1)
     {
-        drag = new Drag(kind, cursor, annotation, index);
+        drag = new Drag(kind, cursor, Mouse.GetPosition(this), annotation, index);
         dragPreview = kind == DragKind.Draw ? null : annotation;
         Surface.CaptureMouse();
     }
@@ -233,6 +235,11 @@ public partial class AnnotationView
                 candidate.Points[gesture.Index] = ToLabel(at);
                 break;
             case DragKind.Vertex:
+                if (UnifiedBoxEditing)
+                {
+                    var destination = ToPoint(Handles(source)[gesture.Index]) + (at - gesture.Origin);
+                    at = new Point(Math.Clamp(destination.X, 0, image.Width), Math.Clamp(destination.Y, 0, image.Height));
+                }
                 candidate.Points = ResizeRectangle(bounds, gesture.Index, at);
                 break;
             case DragKind.Keypoint:
@@ -266,7 +273,8 @@ public partial class AnnotationView
             return;
         }
 
-        UpdateDragPreview(gesture, GetImagePosition(e));
+        var end = GetImagePosition(e);
+        UpdateDragPreview(gesture, end);
         var preview = dragPreview;
         drag = null;
         dragPreview = null;
@@ -284,6 +292,13 @@ public partial class AnnotationView
             return;
         }
         if (preview is null || ReferenceEquals(preview, gesture.Shape) || !IsValidShape(preview))
+        {
+            Surface.InvalidateVisual();
+            return;
+        }
+        var pointerDelta = e.GetPosition(this) - gesture.PointerOrigin;
+        if (UnifiedBoxEditing && Math.Abs(pointerDelta.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(pointerDelta.Y) < SystemParameters.MinimumVerticalDragDistance)
         {
             Surface.InvalidateVisual();
             return;
@@ -574,10 +589,10 @@ public partial class AnnotationView
             case Key.N:
                 FindUnlabeled();
                 break;
-            case Key.W:
+            case Key.W when !UnifiedBoxEditing:
                 SetMode(false);
                 break;
-            case Key.V:
+            case Key.V when !UnifiedBoxEditing:
                 SwitchToAdjust();
                 break;
             case Key.F:
@@ -586,7 +601,7 @@ public partial class AnnotationView
             case Key.Delete when ImageList.IsKeyboardFocusWithin:
                 RemoveSelectedImages();
                 break;
-            case Key.Delete when adjusting && selected is not null:
+            case Key.Delete when (adjusting || UnifiedBoxEditing) && selected is not null:
                 DeleteObject();
                 break;
             case Key.Enter when polygon.Count > 0:
@@ -650,7 +665,7 @@ public partial class AnnotationView
         {
             if (drag?.Shape != annotation && !hiddenAnnotations.Contains(annotation))
             {
-                DrawAnnotation(context, annotation, ReferenceEquals(selected, annotation) && adjusting, false);
+                DrawAnnotation(context, annotation, ReferenceEquals(selected, annotation) && (adjusting || UnifiedBoxEditing), false);
             }
         }
 

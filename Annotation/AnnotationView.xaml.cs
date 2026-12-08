@@ -21,6 +21,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private ImageAnnotation? selected;
     private bool updatingLists;
     private bool adjusting;
+    private bool UnifiedBoxEditing => project?.Task == YoloTask.Detect;
     private bool fitImage = true;
     private double zoom = 1;
 
@@ -43,9 +44,9 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         annotationHistory.Clear();
         hiddenAnnotations.Clear();
         Workspace.IsEnabled = value is not null;
+        DrawTool.Visibility = AdjustTool.Visibility = UnifiedBoxEditing ? Visibility.Collapsed : Visibility.Visible;
         DrawTool.Content = value?.Task switch
         {
-            YoloTask.Detect => T("画矩形框", "Draw box"),
             YoloTask.Segment => T("画多边形", "Draw polygon"),
             YoloTask.Pose => T("标注关键点", "Label keypoints"),
             YoloTask.Obb => T("画旋转框", "Draw rotated box"),
@@ -375,7 +376,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
                 RefreshLists();
             }
             selected = row.Annotation;
-            SetMode(true);
+            if (!UnifiedBoxEditing) SetMode(true);
         }
 
         RefreshSelection();
@@ -566,6 +567,10 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             return string.Empty;
         }
 
+        if (UnifiedBoxEditing)
+            return T("空白处拖动画框。点击框或右侧条目选中，拖动框或手柄调整。Shift+拖动可从已有框内新建。A / D 切图。",
+                "Drag empty space to draw. Select a box or its list entry, then drag the box or its handles to edit. Shift+drag draws inside an existing box. A/D switches images.");
+
         var instruction = adjusting
             ? project.Task == YoloTask.Obb
                 ? T("拖动框移动，拖动角点调整大小，拖动圆形把手旋转。",
@@ -574,7 +579,6 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
                     "Drag an annotation to move it or a handle to reshape it. Press Delete to remove it.")
             : project.Task switch
             {
-                YoloTask.Detect => T("选中类别后拖动画框。", "Select a class, then drag to draw a box."),
                 YoloTask.Segment => T("逐点单击，点击起点、右键或 Enter 完成，Backspace 撤销上一个点。",
                     "Click each vertex. Click the first point, right-click, or press Enter to finish. Backspace removes the last point."),
                 YoloTask.Pose => T("先拖出实例框，再逐点标注。Shift+单击标记遮挡，右键跳过。",

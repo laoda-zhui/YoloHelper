@@ -39,6 +39,8 @@ NASA provided the astronaut photo used in these screenshots. [Photo source](http
 3. Select **Auto-label** to generate suggestions from YOLO weights for the project task. Detection and instance segmentation also accept text prompts. Instance segmentation can create an outline from a box drawn around the target. Review suggestions and choose **Apply selected**.
 4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
 
+Bounding box detection uses one tool for drawing and editing. Select a class and drag from an unmarked area of the image to draw a box. Click an existing box or its entry in the annotation list to show its handles. Drag inside the box to move it, or drag a handle to resize it. Hold `Shift` to start a new box inside an existing one. In instance segmentation, keypoint, and oriented box projects, press `W` / `V` to switch between drawing and editing.
+
 <details>
 <summary>Show the Auto-label dialog</summary>
 
@@ -104,7 +106,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.10.1 -ZipPath .\YoloHelper-1.10.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.10.2 -ZipPath .\YoloHelper-1.10.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

@@ -39,6 +39,8 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 3. 点击「自动标注」，用同任务的 YOLO 权重生成候选。矩形框与实例分割也支持文字提示词，实例分割支持框选目标生成轮廓。检查候选后点「应用所选」。[自动标注方式](USER_GUIDE.md#自动标注)
 4. 点「导出 YOLO」导出图片、标签和 `data.yaml`，也可以直接在「训练模型」中选用项目。
 
+矩形框检测使用同一个工具绘制和编辑。选中类别后，从图片空白处拖动即可画框。单击现有框或右侧标注列表中的对应项可显示控制点，拖框内部可移动，拖控制点可调整大小。按住 `Shift` 可从已有框内开始画新框。实例分割、关键点和旋转框项目仍用 `W` / `V` 切换绘制和调整工具。
+
 <details>
 <summary>查看自动标注窗口</summary>
 
@@ -102,7 +104,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.10.1 -ZipPath .\YoloHelper-1.10.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.10.2 -ZipPath .\YoloHelper-1.10.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。
