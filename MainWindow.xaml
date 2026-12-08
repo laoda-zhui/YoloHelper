@@ -393,18 +393,17 @@
             </Grid>
 
             <Grid x:Name="LabelPage" Grid.Row="1" Visibility="Collapsed">
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="3*" MinWidth="88" MaxWidth="235" />
-                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{l:Text Zh='数据标注', En='Annotation'}" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,13,0" />
-                    <ComboBox Grid.Column="1" x:Name="LabelProjects" DisplayMemberPath="Name" SelectionChanged="LabelProjects_Changed"
-                              AutomationProperties.Name="{l:Text Zh='标注项目', En='Annotation project'}" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
-                    <Button Grid.Column="2" x:Name="NewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Margin="6,0,5,0" Click="NewProject_Click" />
-                    <StackPanel Grid.Column="4" Orientation="Horizontal">
-                        <Button x:Name="ScreenshotButton" Content="{l:Text Zh='截图 ▾', En='Capture ▾'}" Margin="6,0,0,0" Click="Screenshot_Click" AutomationProperties.Name="{l:Text Zh='截图模式', En='Screenshot mode'}">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <WrapPanel Margin="0,0,0,6" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,6">
+                        <TextBlock Text="{l:Text Zh='数据标注', En='Annotation'}" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,13,0" />
+                        <ComboBox x:Name="LabelProjects" DisplayMemberPath="Name" SelectionChanged="LabelProjects_Changed"
+                                  Width="166" AutomationProperties.Name="{l:Text Zh='标注项目', En='Annotation project'}"
+                                  ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
+                        <Button x:Name="NewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Margin="6,0,0,0" Click="NewProject_Click" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Button x:Name="ScreenshotButton" Content="{l:Text Zh='截图 ▾', En='Capture ▾'}" Click="Screenshot_Click" AutomationProperties.Name="{l:Text Zh='截图模式', En='Screenshot mode'}">
                             <Button.ContextMenu>
                                 <ContextMenu Placement="Bottom">
                                     <MenuItem Header="{l:Text Zh='快速全屏截图', En='Full-screen capture'}" Tag="FullScreen" Click="ScreenshotMode_Click" />
@@ -413,12 +412,27 @@
                             </Button.ContextMenu>
                         </Button>
                         <Button x:Name="HotkeyButton" Content="{l:Text Zh='截图热键', En='Hotkeys'}" Margin="5,0,0,0" Click="Hotkey_Click" />
-                        <Button x:Name="ExportButton" Content="{l:Text Zh='导出 YOLO', En='Export YOLO'}" Margin="12,0,0,0" Click="Export_Click" ToolTip="{l:Text Zh='导出 YOLO 数据集', En='Export YOLO dataset'}" />
+                        <Button x:Name="ImportDatasetButton" Content="{l:Text Zh='导入数据集', En='Import dataset'}" Margin="12,0,0,0" Click="ImportDataset_Click"
+                                IsEnabled="False" ToolTip="{l:Text Zh='将已有 YOLO 数据集导入当前项目', En='Import an existing YOLO dataset into the selected project'}" />
+                        <Button x:Name="ExportButton" Content="{l:Text Zh='导出 YOLO', En='Export YOLO'}" Margin="6,0,0,0" Click="Export_Click" ToolTip="{l:Text Zh='导出 YOLO 数据集', En='Export YOLO dataset'}" />
                         <Button x:Name="StopAutoAnnotation" Content="{l:Text Zh='停止', En='Stop'}" Margin="6,0,0,0" Click="Cancel_Click" Visibility="Collapsed" />
                         <Button x:Name="AutoAnnotationButton" Content="{l:Text Zh='自动标注', En='Auto-label'}" Margin="6,0,0,0" Click="AutoAnnotation_Click" Style="{StaticResource PrimaryButton}" />
                     </StackPanel>
-                </Grid>
-                <Border Grid.Row="1">
+                </WrapPanel>
+                <Border x:Name="ImportDatasetProgressPanel" Grid.Row="1" Visibility="Collapsed" Margin="0,0,0,8"
+                        Style="{StaticResource Card}" Padding="11,8">
+                    <DockPanel>
+                        <Button x:Name="ImportDatasetCancelButton" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                                Content="{l:Text Zh='取消导入', En='Cancel import'}" Click="Cancel_Click" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="ImportDatasetProgressText" Style="{StaticResource Hint}" FontWeight="SemiBold"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <ProgressBar x:Name="ImportDatasetProgress" Minimum="0" Maximum="100" Height="5" Margin="0,5,0,0"
+                                         Foreground="{StaticResource Accent}" AutomationProperties.Name="{l:Text Zh='数据集导入进度', En='Dataset import progress'}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="2">
                     <Grid>
                         <ContentControl x:Name="AnnotationHost" />
                         <Border x:Name="NoProject" Style="{StaticResource Card}">

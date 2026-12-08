@@ -9,6 +9,8 @@ public sealed record DatasetExport(string YamlPath, int TrainCount, int Validati
 
 public static class DatasetExporter
 {
+    internal const double NormalizedCoordinateTolerance = 1e-8;
+
     private sealed record Sample(ProjectImage Image, string SourcePath, int[] Classes, string[] LabelRows);
 
     public static DatasetExport Export(AnnotationProject project, string destination, CancellationToken ct = default)
@@ -164,9 +166,10 @@ public static class DatasetExporter
         }
         else
         {
-            if (points.Count < 3 || points.Distinct().Count() != points.Count || !IsSimplePolygon(points))
+            double rounding = Math.Max(image.Width, image.Height) * NormalizedCoordinateTolerance / 2;
+            if (points.Count < 3 || points.Distinct().Count() != points.Count || !IsSimplePolygon(points, rounding))
                 throw Invalid(T("多边形或旋转框须有有效面积，且边不能交叉。", "Polygons and oriented boxes must enclose an area without crossing edges."));
-            if (project.Task == YoloTask.Obb && !IsRotatedRectangle(points))
+            if (project.Task == YoloTask.Obb && !IsRotatedRectangle(points, rounding))
                 throw Invalid(T("旋转框须由四个按顺序排列的矩形角点构成。", "An oriented box must have four rectangle corners in order."));
             foreach (LabelPoint point in points)
                 AddPair(point.X, point.Y);
@@ -196,14 +199,16 @@ public static class DatasetExporter
 
     private static string FormatNumber(double value) => Math.Clamp(value, 0, 1).ToString("0.########", CultureInfo.InvariantCulture);
 
-    private static bool IsSimplePolygon(List<LabelPoint> points)
+    internal static bool IsSimplePolygon(List<LabelPoint> points, double pointRounding)
     {
         double twiceArea = 0;
+        double perimeter = 0;
         for (int i = 0; i < points.Count; i++)
         {
             LabelPoint a = points[i];
             LabelPoint b = points[(i + 1) % points.Count];
             twiceArea += a.X * b.Y - a.Y * b.X;
+            perimeter += Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
             for (int j = i + 2; j < points.Count && (i != 0 || j < points.Count - 1); j++)
             {
                 LabelPoint c = points[j];
@@ -213,7 +218,9 @@ public static class DatasetExporter
             }
         }
 
-        return Math.Abs(twiceArea) >= 2;
+        // Normalized coordinate rounding can slightly reduce the area of a one-pixel shape.
+        double areaRounding = 2 * pointRounding * (perimeter + points.Count * pointRounding);
+        return twiceArea != 0 && Math.Abs(twiceArea) + areaRounding >= 2;
     }
 
     private static bool EdgesIntersect(LabelPoint a, LabelPoint b, LabelPoint c, LabelPoint d)
@@ -232,7 +239,7 @@ public static class DatasetExporter
             Touches(c, d, a, cda) || Touches(c, d, b, cdb);
     }
 
-    private static bool IsRotatedRectangle(List<LabelPoint> points)
+    internal static bool IsRotatedRectangle(List<LabelPoint> points, double pointRounding)
     {
         if (points.Count != 4)
             return false;
@@ -241,9 +248,14 @@ public static class DatasetExporter
         double abY = b.Y - a.Y;
         double bcX = c.X - b.X;
         double bcY = c.Y - b.Y;
-        double scale = Math.Sqrt((abX * abX + abY * abY) * (bcX * bcX + bcY * bcY));
-        return scale >= 1 && Math.Abs(abX * bcX + abY * bcY) <= 0.001 * scale &&
-            Math.Abs(a.X + c.X - b.X - d.X) < 0.01 && Math.Abs(a.Y + c.Y - b.Y - d.Y) < 0.01;
+        double abLength = Math.Sqrt(abX * abX + abY * abY);
+        double bcLength = Math.Sqrt(bcX * bcX + bcY * bcY);
+        double scale = abLength * bcLength;
+        double edgeRounding = 2 * Math.Sqrt(2) * pointRounding;
+        double scaleRounding = edgeRounding * (abLength + bcLength + edgeRounding);
+        double cornerTolerance = 0.01 + 4 * pointRounding;
+        return scale + scaleRounding >= 1 && Math.Abs(abX * bcX + abY * bcY) <= 0.001 * scale + scaleRounding &&
+            Math.Abs(a.X + c.X - b.X - d.X) < cornerTolerance && Math.Abs(a.Y + c.Y - b.Y - d.Y) < cornerTolerance;
     }
 
     private static string BuildYaml(AnnotationProject project, LabelCategory[] categories)

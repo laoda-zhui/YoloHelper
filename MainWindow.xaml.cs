@@ -14,7 +14,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, DeleteProject }
+    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, DeleteProject, ImportDataset }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -369,7 +369,7 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict or Activity.DeleteProject) || !IsEnabled) return;
+        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict or Activity.DeleteProject or Activity.ImportDataset) || !IsEnabled) return;
         if (project is null)
         {
             Navigate("label");
@@ -623,6 +623,7 @@ public partial class MainWindow : Window
         {
             Activity.Deploy or Activity.Verify => "",
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
+            Activity.ImportDataset => T("正在导入数据集。", "Importing the dataset."),
             Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
             Activity.Train => T("正在训练模型。", "Training the model."),
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
@@ -705,8 +706,9 @@ public partial class MainWindow : Window
         CpuCheck.IsEnabled = idle;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
-        ExportButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
-        AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject);
+        ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
+        AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
+        ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
         TrainButton.IsEnabled = idle && installed && hasProject;

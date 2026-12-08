@@ -41,6 +41,8 @@ NASA provided the astronaut photo used in these screenshots. [Photo source](http
 3. Select **Auto-label** to generate suggestions from YOLO weights for the project task. Detection and instance segmentation also accept text prompts. Instance segmentation can create an outline from a box drawn around the target. Review suggestions and choose **Apply selected**.
 4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
 
+Use **Import dataset** to merge the images and labels of a previous YoloHelper export into the current project. Review both paths before confirming. On success, the entire dataset folder moves into the project's `datasets` directory. [Dataset import instructions in Chinese](USER_GUIDE.md#导入已标注的数据集)
+
 Bounding box detection uses one tool for drawing and editing. Select a class and drag from an unmarked area of the image to draw a box. Click an existing box or its entry in the annotation list to show its handles. Drag inside the box to move it, or drag a handle to resize it. Hold `Shift` to start a new box inside an existing one. In instance segmentation, keypoint, and oriented box projects, press `W` / `V` to switch between drawing and editing.
 
 <details>
@@ -108,11 +110,12 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.11.0 -ZipPath .\YoloHelper-1.11.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.12.0 -ZipPath .\YoloHelper-1.12.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
-First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Run the following command in PowerShell 7.4 or later to mirror the same tag and attachments to Gitee. Supply a Gitee access token locally through the script's masked prompt or the `GITEE_TOKEN` environment variable. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
+First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Then run the Gitee sync command in PowerShell 7.4 or later. On Windows, run `-StoreCredential` once and enter the token at the local masked prompt. Future syncs read it from Windows Credential Manager for the same user. You can also supply `GITEE_TOKEN`. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.11.0 -ReleaseDirectory C:\YoloHelperRelease\v1.11.0
+.\scripts\Sync-GiteeRelease.ps1 -StoreCredential
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.12.0 -ReleaseDirectory C:\YoloHelperRelease\v1.12.0
 ```

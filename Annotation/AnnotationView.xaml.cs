@@ -59,6 +59,14 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         LoadImage(project?.Images.FirstOrDefault(), resetViewport: true);
     }
 
+    internal void RefreshAfterDatasetImport(ProjectImage? preferred, IReadOnlyList<ProjectImage> updated)
+    {
+        foreach (ProjectImage changed in updated) annotationHistory.Remove(changed);
+        if (preferred is null) RefreshLists();
+        else LoadImage(preferred, resetViewport: true);
+        ProjectChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public int ImportFiles(IEnumerable<string> files)
     {
         if (project is null || !ConfirmDiscardDraft() || !ConfirmDiscardAutoCandidates())

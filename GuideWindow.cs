@@ -72,6 +72,8 @@ internal sealed class GuideWindow : Window
         AddSection(sections, T("标注图片", "Annotate images"),
             T("点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。", "Select New project and enter a name to start with bounding boxes. Choose instance segmentation, keypoints, or rotated boxes in Advanced settings when creating the project. The task determines the export and training format. Add categories within the project."),
             T("打开图片或文件夹，在右侧添加目标类别，再在画布上标注。修改会自动保存。无目标的图片可标为负样本，完成后可导出 YOLO 数据集。", "Open images or a folder, add categories on the right, and annotate on the canvas. Edits are saved automatically. Mark images with no targets as negatives. Export a YOLO dataset when finished."),
+            T("点击「导入数据集」，选择之前由 YoloHelper 导出且任务匹配的目录。确认后会显示导入进度。成功后，数据集整目录会移入当前项目，原位置的文件夹会消失。",
+                "Select Import dataset and choose a previous YoloHelper export for the same task. The app shows import progress after confirmation. On success, the entire folder moves into the current project."),
             T("图片按「待标注」和「已标注」分组，负样本也归入「已标注」。Ctrl+单击可增减单张，Shift+单击可选中连续范围。用「移除所选」移出图片，用「撤回移除」恢复。",
                 "The image list separates unlabeled and labeled images. Negative samples appear under Labeled. Ctrl+click toggles individual images and Shift+click selects a range. Use Remove selected to remove images and Undo removal to restore them."),
             T("在「自动标注」输入提示词（如 公交车=bus），或选用同任务的历史模型或本地权重。分割项目也可框选目标生成轮廓。预览候选后点击「应用所选」，再手动修正。", "Open Auto-label and enter prompts (such as bus), or select a saved model or local weights for the same task. In a segmentation project, draw a box around an object to generate its outline. Preview suggestions, select Apply selected, and refine the annotations by hand."),

@@ -119,6 +119,28 @@ public sealed class AnnotationProject
         }
     }
 
+    internal AnnotationProject SnapshotForDatasetImport() => new()
+    {
+        Name = Name, Task = Task, KeypointNames = KeypointNames, NextCategoryId = NextCategoryId,
+        DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
+    };
+
+    internal IReadOnlyList<ProjectImage> ApplyDatasetImport(AnnotationProject snapshot)
+    {
+        var updated = new List<ProjectImage>();
+        for (int index = 0; index < Images.Count; index++)
+        {
+            if (ReferenceEquals(Images[index], snapshot.Images[index])) continue;
+            Images[index].Annotations = snapshot.Images[index].Annotations;
+            Images[index].IsNegative = snapshot.Images[index].IsNegative;
+            updated.Add(Images[index]);
+        }
+        Images.AddRange(snapshot.Images.Skip(Images.Count));
+        Categories.AddRange(snapshot.Categories.Skip(Categories.Count));
+        NextCategoryId = snapshot.NextCategoryId;
+        return updated;
+    }
+
     public ImportResult ImportFiles(IEnumerable<string> paths, Func<string, ProjectImage?>? findRemoved = null)
     {
         var added = new List<ProjectImage>();

@@ -2,23 +2,32 @@
 .SYNOPSIS
 Synchronize a published YoloHelper release to the official Gitee mirror.
 .EXAMPLE
-./scripts/Sync-GiteeRelease.ps1 -Version v1.11.0 -ReleaseDirectory C:\YoloHelperRelease
+./scripts/Sync-GiteeRelease.ps1 -Version v1.12.0 -ReleaseDirectory C:\YoloHelperRelease
 .EXAMPLE
-./scripts/Sync-GiteeRelease.ps1 -Version v1.11.0 -ReleaseDirectory C:\YoloHelperRelease -VerifyOnly
+./scripts/Sync-GiteeRelease.ps1 -Version v1.12.0 -ReleaseDirectory C:\YoloHelperRelease -VerifyOnly
+.EXAMPLE
+./scripts/Sync-GiteeRelease.ps1 -StoreCredential
 .NOTES
 The release directory must contain the exact ZIP, YoloHelper-update.json, and USER_GUIDE.md published on GitHub.
-Use a Gitee token for laodazhui with repository write access. Set GITEE_TOKEN or enter it at the secure prompt.
+Use a Gitee token for laodazhui with repository write access. Sync checks GITEE_TOKEN, then this Windows user's stored credential, then prompts.
 VerifyOnly checks local artifacts and public GitHub without authenticating or changing the mirror.
 #>
 #Requires -Version 7.4
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Sync')]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version,
-    [Parameter(Mandatory)][string]$ReleaseDirectory,
-    [switch]$VerifyOnly
+    [Parameter(Mandatory, ParameterSetName = 'Sync')][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version,
+    [Parameter(Mandatory, ParameterSetName = 'Sync')][string]$ReleaseDirectory,
+    [Parameter(ParameterSetName = 'Sync')][switch]$VerifyOnly,
+    [Parameter(Mandatory, ParameterSetName = 'Setup')][switch]$StoreCredential
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSCmdlet.ParameterSetName -eq 'Setup') {
+    . (Join-Path $PSScriptRoot 'GiteeCredential.ps1')
+    Save-YoloHelperGiteeCredential
+    return
+}
+
 $ProgressPreference = 'SilentlyContinue'
 $github = 'https://github.com/laoda-zhui/YoloHelper'
 $gitee = 'https://gitee.com/laodazhui/yolo-helper'
@@ -240,6 +249,10 @@ try {
     if ($VerifyOnly) { return }
 
     $script:token = $env:GITEE_TOKEN
+    if ([string]::IsNullOrWhiteSpace($script:token) -and $IsWindows) {
+        . (Join-Path $PSScriptRoot 'GiteeCredential.ps1')
+        $script:token = Read-YoloHelperGiteeCredential
+    }
     if ([string]::IsNullOrWhiteSpace($script:token)) {
         $secret = Read-Host -Prompt 'Gitee personal access token' -AsSecureString
         try { $script:token = [Net.NetworkCredential]::new('', $secret).Password }
