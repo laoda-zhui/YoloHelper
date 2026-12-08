@@ -58,10 +58,10 @@ internal sealed class GuideWindow : Window
                 "For a new installation, choose a writable ASCII workspace (default C:\\YoloHelper), then select Install environment. Miniconda, conda-forge, and standard pip packages use Tsinghua mirrors first. The app verifies PyTorch downloads and installs them with pip in yolov8. It tries CPU if CUDA is unavailable. Watch installation stages, download progress, and the setup log."));
 
         AddSection(sections, T("语言和更新", "Language and updates"),
-            T("点击左下角「设置」打开右侧菜单。在「语言」中选择跟随 Windows、简体中文或 English，选择后自动保存，下次启动时生效。点击「GitHub 项目主页」可打开项目仓库。",
-                "Select Settings at the lower left to open the menu on its right. Under Language, choose Follow Windows, 简体中文, or English. Your choice is saved immediately and takes effect the next time you start YoloHelper. Select GitHub project page to open the repository."),
-            T("设置菜单显示当前版本。启动时会从 GitHub 检查新版本，也可点「设置 → 检查更新」手动检查。发现新版时会显示更新日志，选择「下载并重启更新」后才安装。更新需要对程序文件夹有写入权限。",
-                "The Settings menu shows the installed version. YoloHelper checks GitHub at startup. Select Settings → Check for updates to check manually. If a new release is available, review the notes and select Download and restart to install it. You need write access to the application folder."));
+            T("点击左下角齿轮，再点菜单里的「设置」。在「常规」中选择应用语言，选择后自动保存，重启生效。在「关于」可以查看版本并打开 GitHub 项目主页。",
+                "Select the gear at the lower left, then Settings. Choose the app language under General. It is saved immediately and applied on restart. Open About to see the version and visit the GitHub project page."),
+            T("启动时会从 GitHub 检查新版本。也可以点齿轮菜单中的「检查更新」，或进入设置页的「更新」。发现新版时可查看更新日志，再选择是否下载并重启。安装更新需要对程序文件夹有写入权限。",
+                "YoloHelper checks GitHub at startup. To check manually, choose Check for updates in the gear menu or open Updates on the settings page. Review the release notes before choosing whether to download and restart. Installing an update requires write access to the application folder."));
 
         AddSection(sections, T("标注图片", "Annotate images"),
             T("点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。", "Select New project and enter a name to start with bounding boxes. Choose instance segmentation, keypoints, or rotated boxes in Advanced settings when creating the project. The task determines the export and training format. Add categories within the project."),

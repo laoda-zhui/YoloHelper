@@ -13,6 +13,7 @@ public sealed record EnvironmentStatus(string Root, string CondaExecutable, stri
 {
     public string PythonExecutable { get; init; } = Path.Combine(Prefix, "python.exe");
     public bool IsManaged { get; init; } = true;
+    public bool CudaFallback { get; init; }
 }
 
 public sealed record DeploymentProgress(string Stage, int Percent, int? DownloadPercent = null);
@@ -190,8 +191,9 @@ public sealed partial class EnvironmentService
             FileAccess.ReadWrite, FileShare.None);
 
         Wheel[] candidates = await GetWheelCandidatesAsync(log, ct);
+        bool hasCudaCandidate = candidates.Any(wheel => wheel.Cuda.Length > 0);
         EnvironmentStatus? existing = await VerifyManagedAsync(log, ct);
-        if (existing is not null && (existing.Device != "cpu" || candidates.All(wheel => wheel.Cuda.Length == 0)))
+        if (existing is not null && (existing.Device != "cpu" || !hasCudaCandidate))
         {
             log(T($"现有环境已验证 · {existing.Description}", $"Existing environment verified · {existing.Description}"));
             Report(100, T("现有环境已验证", "Existing environment verified"));
@@ -244,7 +246,9 @@ public sealed partial class EnvironmentService
                 }
             }
 
-            log(T($"{candidate.DisplayName} 未通过安装或算子验证。", $"{candidate.DisplayName} failed installation or operator validation."));
+            log(installed
+                ? T($"{candidate.DisplayName} 算子验证未通过。", $"{candidate.DisplayName} failed operator validation.")
+                : T($"{candidate.DisplayName} 安装未完成，请查看前面的下载或 pip 错误。", $"{candidate.DisplayName} installation did not complete. See the download or pip error above."));
         }
 
         if (selected is null)
@@ -267,6 +271,12 @@ public sealed partial class EnvironmentService
                 "环境安装完成，但 Python、PyTorch 或 Ultralytics 验证失败。请检查日志后重试。",
                 "Installation finished, but Python, PyTorch, or Ultralytics failed verification. Check the log and try again."));
 
+        if (hasCudaCandidate && ready.Device == "cpu")
+        {
+            ready = ready with { CudaFallback = true };
+            log(T("已部署 CPU 环境。修复 CUDA 下载或准备匹配的安装包后，可在原工作目录重新部署以启用显卡。",
+                "A CPU environment is ready. To enable the GPU, resolve the CUDA download error or supply the matching wheels, then redeploy using the same workspace."));
+        }
         log(T($"部署完成 · {ready.Description}", $"Deployment complete · {ready.Description}"));
         Report(100, T("部署完成", "Deployment complete"));
         return ready;
@@ -997,10 +1007,25 @@ public sealed partial class EnvironmentService
         {
             string build = pyPiPath is null ? $"{version}+{Tag}" : version;
             string fileName = $"{package}-{build}{WindowsWheelSuffix}";
-            string path = $"{pyPiPath ?? $"/whl/{Tag}"}/{Uri.EscapeDataString(fileName)}";
-            return pyPiPath is null
-                ? new WheelPackage(fileName, hash, $"https://download.pytorch.org{path}", $"https://download-r2.pytorch.org{path}")
-                : new WheelPackage(fileName, hash, $"https://pypi.tuna.tsinghua.edu.cn{path}", $"https://files.pythonhosted.org{path}");
+            string escapedName = Uri.EscapeDataString(fileName);
+            if (pyPiPath is not null)
+            {
+                string path = $"{pyPiPath}/{escapedName}";
+                return new WheelPackage(fileName, hash,
+                    [$"https://pypi.tuna.tsinghua.edu.cn{path}", $"https://files.pythonhosted.org{path}"]);
+            }
+
+            string wheelPath = $"/{Tag}/{escapedName}";
+            string official = $"https://download.pytorch.org/whl{wheelPath}";
+            string officialAlternate = $"https://download-r2.pytorch.org/whl{wheelPath}";
+            string sjtuMirror = $"https://mirror.sjtu.edu.cn/pytorch-wheels{wheelPath}";
+            string[] sources = Tag switch
+            {
+                "cu128" => [sjtuMirror, $"https://mirrors.aliyun.com/pytorch-wheels{wheelPath}", official, officialAlternate],
+                "cu126" or "cu118" => [sjtuMirror, official, officialAlternate],
+                _ => [official, officialAlternate]
+            };
+            return new WheelPackage(fileName, hash, sources);
         }
     }
 

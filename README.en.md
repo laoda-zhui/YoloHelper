@@ -10,7 +10,7 @@ YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, ex
 
 Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Setup can use an `ultralytics-8.4.230.zip` file placed next to the application folder. Upgrades keep your existing workspace and settings.
 
-Setup uses the Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects matching PyTorch and torchvision versions for your GPU and driver, downloads and verifies the wheels, then runs `python -m pip install` inside the Conda `yolov8` environment. If CUDA installation or verification fails, the app tries CPU packages, with the Tsinghua PyPI mirror and PyPI available as additional sources. The setup page shows each stage and a download percentage when the server provides a file size. First-time setup and model weight downloads require internet access.
+Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects matching PyTorch and torchvision wheels for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. After SHA-256 verification, it installs them with pip in the Conda `yolov8` environment. Setup indicates CPU fallback and offers **Open wheel folder** to supply matching wheels before trying again.
 
 Use the environment check to verify an existing YOLO installation offline. Choose any registered Conda environment, or select its `python.exe` manually. Once the check passes, you can use that environment for training and inference. Run `conda env list` in Miniconda Prompt to see registered environments.
 
@@ -22,11 +22,11 @@ From an open annotation project, press `Ctrl+Alt+F` to capture the display under
 
 ## Language and updates
 
-Select **Settings** at the lower left to open the menu on its right. Under **Language**, choose **Follow Windows**, **简体中文**, or **English**. Your choice is saved immediately and takes effect the next time you start YoloHelper. The default uses Simplified Chinese when the Windows display language is Chinese and English otherwise.
+Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Language changes are saved immediately and applied on the next launch.
 
-The Settings menu shows the installed version. YoloHelper checks public GitHub Releases at startup. Select **Settings → Check for updates** to check manually. When a release is available, the app shows its version and release notes. Confirm to download, install, and restart. Your account needs write access to the application folder to install an update.
+YoloHelper checks GitHub Releases at startup. To check manually, choose **Check for updates** in the gear menu or open **Updates** on the settings page. Review the release notes before choosing whether to download and restart. Installing an update requires write access to the application folder.
 
-Select **Settings → GitHub project page** to open the repository.
+Open **About** on the settings page for the installed version and the GitHub project link.
 
 ## Building from source
 
@@ -44,7 +44,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.7.2 -ZipPath .\YoloHelper-1.7.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.8.0 -ZipPath .\YoloHelper-1.8.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

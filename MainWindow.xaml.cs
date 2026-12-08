@@ -38,6 +38,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SettingsMenu.Tag = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
+        SettingsVersion.Text = $"v{UpdateService.CurrentVersion}";
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         AnnotationHost.Content = annotation;
@@ -110,13 +112,14 @@ public partial class MainWindow : Window
         var workbench = page == "label";
         if (workbench && LabelPage.Visibility == Visibility.Collapsed && activity is Activity.None or Activity.Verify)
             StatusLine.Text = "";
-        PageHeading.Visibility = workbench ? Visibility.Collapsed : Visibility.Visible;
+        PageHeading.Visibility = workbench || page == "settings" ? Visibility.Collapsed : Visibility.Visible;
         HeaderProject.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
         DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
         LabelPage.Visibility = workbench ? Visibility.Visible : Visibility.Collapsed;
         TrainPage.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
         PredictPage.Visibility = page == "predict" ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var button in new[] { DeployNav, LabelNav, TrainNav, PredictNav })
+        SettingsPage.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var button in new[] { DeployNav, LabelNav, TrainNav, PredictNav, SettingsButton })
         {
             var selected = (string)button.Tag == page;
             System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? T("当前页面", "Current page") : "");
@@ -205,6 +208,16 @@ public partial class MainWindow : Window
         settings.ExistingPython = null;
         SaveSettings();
         await VerifyAsync();
+    }
+
+    private void OpenWheelFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(settings.Root, "downloads", "wheels")).FullName;
+            using var explorer = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception error) { ShowError(error.Message); }
     }
 
     private async void Deploy_Click(object sender, RoutedEventArgs e)
@@ -612,6 +625,7 @@ public partial class MainWindow : Window
         var hasProject = project is not null;
         ChooseDirectory.IsEnabled = idle;
         DeployButton.IsEnabled = VerifyButton.IsEnabled = UseExistingButton.IsEnabled = idle && rooted;
+        OpenWheelFolderButton.IsEnabled = idle && rooted;
         ClearExistingButton.IsEnabled = idle;
         ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
         ExistingEnvironmentPath.Text = settings.ExistingPython;
@@ -636,6 +650,9 @@ public partial class MainWindow : Window
         {
             Activity.Deploy => (T("正在部署环境", "Installing environment"), T("详细信息见下方日志。", "See the log below for details.")),
             Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在检查本机的 Python、PyTorch 和可用计算设备。", "Checking local Python, PyTorch, and available compute devices.")),
+            _ when environment is { CudaFallback: true } fallback => (T("已回退到 CPU", "Using CPU fallback"),
+                $"{fallback.Description}\n{T("CUDA 部署未完成。可查看日志，或准备匹配的安装包后重新部署。",
+                    "CUDA setup did not complete. Check the log or provide matching wheels and redeploy.")}"),
             _ when environment is { } detected => (detected.IsManaged ? T("环境已就绪", "Environment ready") : T("已有环境可用", "Existing environment ready"), $"{detected.Description}{(settings.ForceCpu ? T(" · 当前设置使用 CPU", " · CPU mode enabled") : "")}"),
             _ when rooted => (T("未找到兼容环境", "No compatible environment"), T("可离线检测或选择已有环境。新装环境需要联网。", "Check for an existing environment offline. Installing a new one requires internet access.")),
             _ => (T("需要工作目录", "Workspace required"), T("请选择一个可写的英文目录。", "Choose a writable folder with an ASCII path."))

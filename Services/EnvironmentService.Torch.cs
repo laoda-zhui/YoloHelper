@@ -5,7 +5,7 @@ namespace YoloStudio.Services;
 public sealed partial class EnvironmentService
 {
     private const string WindowsWheelSuffix = "-cp311-cp311-win_amd64.whl";
-    private sealed record WheelPackage(string FileName, string Sha256, string Primary, string Fallback);
+    private sealed record WheelPackage(string FileName, string Sha256, string[] Sources);
 
     private async Task<bool> InstallTorchAsync(EnvironmentStatus status, Wheel candidate, Action<string> log,
         Action<string, int?> progress, CancellationToken ct)
@@ -26,9 +26,10 @@ public sealed partial class EnvironmentService
                 }
                 else
                 {
-                    progress(message, null);
-                    await DownloadWithFallbackAsync(package.Primary, package.Fallback, destination, package.Sha256, log, ct,
-                        percent => progress(message, percent == 0 ? null : percent));
+                    if (File.Exists(destination))
+                        log(T($"缓存文件的 SHA-256 校验失败，将重新下载 · {destination}",
+                            $"The cached file failed SHA-256 verification and will be downloaded again · {destination}"));
+                    await DownloadWheelAsync(package, destination, log, percent => progress(message, percent), ct);
                 }
                 packages.Add(destination);
                 string distribution = package.FileName[..^WindowsWheelSuffix.Length] + ".dist-info";
@@ -37,7 +38,8 @@ public sealed partial class EnvironmentService
             catch (Exception error) when (!ct.IsCancellationRequested &&
                 error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
             {
-                log(T($"无法获取 {package.FileName} · {error.Message}", $"Could not obtain {package.FileName} · {error.Message}"));
+                string details = WheelDownloadDetails(error);
+                log(T($"无法获取 {package.FileName} · {details}", $"Could not obtain {package.FileName} · {details}"));
                 return false;
             }
         }
@@ -45,5 +47,34 @@ public sealed partial class EnvironmentService
         progress(T($"正在安装 PyTorch 和 torchvision · {candidate.DisplayName}",
             $"Installing PyTorch and torchvision · {candidate.DisplayName}"), null);
         return await InstallPipAsync(status, reinstall ? ["--force-reinstall", .. packages] : [.. packages], log, ct) == 0;
+    }
+
+    private static async Task DownloadWheelAsync(WheelPackage package, string destination, Action<string> log,
+        Action<int?> progress, CancellationToken ct)
+    {
+        for (int i = 0; i < package.Sources.Length; i++)
+        {
+            string source = package.Sources[i];
+            progress(null);
+            try
+            {
+                await DownloadAsync(source, destination, package.Sha256, log, ct, percent => progress(percent));
+                return;
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested && i + 1 < package.Sources.Length &&
+                error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
+            {
+                string host = new Uri(source).Host;
+                string details = WheelDownloadDetails(error);
+                log(T($"下载失败，正在尝试备用地址 · {host} · {details}",
+                    $"Download failed. Trying the next source · {host} · {details}"));
+            }
+        }
+    }
+
+    private static string WheelDownloadDetails(Exception error)
+    {
+        string cause = error.GetBaseException().Message;
+        return error.Message == cause ? cause : $"{error.Message} · {cause}";
     }
 }

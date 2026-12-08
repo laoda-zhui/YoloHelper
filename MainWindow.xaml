@@ -46,6 +46,62 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,0,4" />
         </Style>
+        <Style x:Key="SettingsIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style x:Key="SettingsMenuItem" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="6" Padding="10,8"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" />
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Surface" Property="Background" Value="#EAF0FF" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SettingsSectionItem" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="7" Padding="11,9"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#ECF1FA" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#E4EBFF" />
+                                <Setter Property="Foreground" Value="#2E48BA" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SettingsRow" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource Rule}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,16" />
+        </Style>
     </Window.Resources>
     <Grid Background="{StaticResource Canvas}">
         <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavigationColumn" Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -69,22 +125,36 @@
                     </Button>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
-                    <Button x:Name="SettingsButton" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='设置', En='Settings'}"
+                    <Button x:Name="SettingsButton" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='设置', En='Settings'}" Tag="settings"
                             AutomationProperties.Name="{l:Text Zh='设置', En='Settings'}" Click="Settings_Click">
                         <Button.ContextMenu>
-                            <ContextMenu x:Name="SettingsMenu" Placement="Right" HorizontalOffset="4" MinWidth="178"
-                                         Opened="SettingsMenu_Opened" Closed="SettingsMenu_Closed">
-                                <MenuItem x:Name="CheckUpdatesItem" Header="{l:Text Zh='检查更新', En='Check for updates'}" Click="CheckUpdates_Click" />
-                                <MenuItem x:Name="LanguageMenu" Header="{l:Text Zh='语言', En='Language'}">
-                                    <MenuItem Header="{l:Text Zh='跟随 Windows', En='Follow Windows'}"
-                                              IsCheckable="True" Tag="{x:Static l:UiLanguage.Windows}" Click="Language_Click" />
-                                    <MenuItem Header="简体中文" IsCheckable="True" Tag="{x:Static l:UiLanguage.Chinese}" Click="Language_Click" />
-                                    <MenuItem Header="English" IsCheckable="True" Tag="{x:Static l:UiLanguage.English}" Click="Language_Click" />
+                            <ContextMenu x:Name="SettingsMenu" Placement="Right" HorizontalOffset="9" VerticalOffset="-92" MinWidth="226"
+                                         HasDropShadow="False" Background="Transparent" Closed="SettingsMenu_Closed"
+                                         PreviewKeyDown="SettingsMenu_PreviewKeyDown"
+                                         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
+                                <ContextMenu.Template>
+                                    <ControlTemplate TargetType="ContextMenu">
+                                        <Border Background="White" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+                                                CornerRadius="13" Padding="7" Margin="2,2,9,9" SnapsToDevicePixels="True">
+                                            <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.18" Color="#253552" /></Border.Effect>
+                                            <StackPanel>
+                                                <ItemsPresenter />
+                                                <Border Height="1" Margin="7,5,7,0" Background="{StaticResource Rule}" />
+                                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource Muted}"
+                                                           FontSize="12" Margin="11,8,11,4" />
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ContextMenu.Template>
+                                <MenuItem Header="{l:Text Zh='设置', En='Settings'}" Style="{StaticResource SettingsMenuItem}" Click="OpenSettings_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE713;" /></MenuItem.Icon>
                                 </MenuItem>
-                                <MenuItem x:Name="ProjectPageItem" Header="{l:Text Zh='GitHub 项目主页', En='GitHub project page'}"
-                                          Click="ProjectPage_Click" />
-                                <Separator />
-                                <MenuItem x:Name="InstalledVersionItem" IsEnabled="False" />
+                                <MenuItem Header="{l:Text Zh='检查更新', En='Check for updates'}" Style="{StaticResource SettingsMenuItem}" Click="CheckUpdates_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE895;" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:Text Zh='GitHub 项目主页', En='GitHub project page'}" Style="{StaticResource SettingsMenuItem}" Click="ProjectPage_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE71B;" /></MenuItem.Icon>
+                                </MenuItem>
                             </ContextMenu>
                         </Button.ContextMenu>
                         <StackPanel><TextBlock Text="&#xE713;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='设置', En='Settings'}" /></StackPanel>
@@ -119,6 +189,8 @@
                                 <Button x:Name="DeployButton" Content="{l:Text Zh='一键部署环境', En='Install environment'}" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
                                 <Button x:Name="VerifyButton" Content="{l:Text Zh='环境检测', En='Check environment'}" Click="Verify_Click" Margin="0,0,8,2" />
                                 <Button x:Name="UseExistingButton" Content="{l:Text Zh='查找已有环境', En='Find existing environment'}" Click="UseExisting_Click" Margin="0,0,8,2" />
+                                <Button x:Name="OpenWheelFolderButton" Content="{l:Text Zh='打开安装包目录', En='Open wheel folder'}" Click="OpenWheelFolder_Click"
+                                        ToolTip="{l:Text Zh='将匹配的 PyTorch 和 torchvision 安装包放在此处，然后重新部署。', En='Place matching PyTorch and torchvision wheels here, then redeploy.'}" Margin="0,0,8,2" />
                                 <Button x:Name="CancelDeploy" Content="{l:Text Zh='取消', En='Cancel'}" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
                             </WrapPanel>
                             <StackPanel x:Name="DeployProgressPanel" Visibility="Collapsed" Margin="0,12,0,0">
@@ -288,6 +360,88 @@
                             <TextBlock Text="{l:Text Zh='选择图片开始识别', En='Choose an image to run prediction'}" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,9,0,0" />
                         </StackPanel>
                     </Grid>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="176" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <DockPanel Margin="0,8,14,0">
+                    <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='设置', En='Settings'}" FontSize="20" FontWeight="SemiBold" Margin="11,4,0,15" />
+                    <ListBox x:Name="SettingsSections" SelectionChanged="SettingsSections_SelectionChanged" BorderThickness="0" Padding="0"
+                             Background="Transparent" ItemContainerStyle="{StaticResource SettingsSectionItem}"
+                             AutomationProperties.Name="{l:Text Zh='设置分类', En='Settings categories'}">
+                        <ListBoxItem AutomationProperties.Name="{l:Text Zh='常规', En='General'}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE713;" /><TextBlock Text="{l:Text Zh='常规', En='General'}" /></StackPanel>
+                        </ListBoxItem>
+                        <ListBoxItem AutomationProperties.Name="{l:Text Zh='更新', En='Updates'}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE895;" /><TextBlock Text="{l:Text Zh='更新', En='Updates'}" /></StackPanel>
+                        </ListBoxItem>
+                        <ListBoxItem AutomationProperties.Name="{l:Text Zh='关于', En='About'}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE946;" /><TextBlock Text="{l:Text Zh='关于', En='About'}" /></StackPanel>
+                        </ListBoxItem>
+                    </ListBox>
+                </DockPanel>
+                <Border Grid.Column="1" Style="{StaticResource Card}" Padding="28,22">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid MaxWidth="760">
+                            <StackPanel x:Name="GeneralSettings" Visibility="Collapsed">
+                                <TextBlock Text="{l:Text Zh='常规', En='General'}" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,18" />
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
+                                        <ComboBox x:Name="SettingsLanguage" DockPanel.Dock="Right" Width="158" VerticalAlignment="Center"
+                                                  Margin="16,0,0,0" SelectionChanged="SettingsLanguage_SelectionChanged"
+                                                  DropDownClosed="SettingsLanguage_DropDownClosed"
+                                                  AutomationProperties.Name="{l:Text Zh='应用语言', En='App language'}">
+                                            <ComboBoxItem Content="{l:Text Zh='跟随 Windows', En='Follow Windows'}" Tag="{x:Static l:UiLanguage.Windows}" />
+                                            <ComboBoxItem Content="简体中文" Tag="{x:Static l:UiLanguage.Chinese}" />
+                                            <ComboBoxItem Content="English" Tag="{x:Static l:UiLanguage.English}" />
+                                        </ComboBox>
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Text Zh='应用语言', En='App language'}" FontWeight="SemiBold" />
+                                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                                       Text="{l:Text Zh='选择菜单和界面的显示语言，重启后生效。', En='Choose your display language. Changes apply after restart.'}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock x:Name="SettingsLanguageStatus" Foreground="{StaticResource Accent}" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                            <StackPanel x:Name="UpdateSettings" Visibility="Collapsed">
+                                <TextBlock Text="{l:Text Zh='更新', En='Updates'}" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,18" />
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
+                                        <Button Content="{l:Text Zh='检查更新', En='Check for updates'}" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                Margin="16,0,0,0" Click="CheckUpdates_Click" />
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Text Zh='软件更新', En='Software updates'}" FontWeight="SemiBold" />
+                                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                                       Text="{l:Text Zh='每次启动时自动检查 GitHub Releases。', En='YoloHelper checks GitHub Releases each time it starts.'}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel x:Name="AboutSettings" Visibility="Collapsed">
+                                <TextBlock Text="{l:Text Zh='关于', En='About'}" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,18" />
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
+                                        <TextBlock x:Name="SettingsVersion" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                   Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{l:Text Zh='当前版本', En='Installed version'}" FontWeight="SemiBold" />
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
+                                        <Button Content="{l:Text Zh='打开 GitHub', En='Open GitHub'}" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                Margin="16,0,0,0" Click="ProjectPage_Click" />
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Text Zh='项目主页', En='Project page'}" FontWeight="SemiBold" />
+                                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="laoda-zhui/YoloHelper" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
                 </Border>
             </Grid>
 

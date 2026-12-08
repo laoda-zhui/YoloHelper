@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using YoloStudio.Services;
 
@@ -21,15 +22,36 @@ public partial class MainWindow
         SettingsMenu.IsOpen = true;
     }
 
-    private void SettingsMenu_Opened(object sender, RoutedEventArgs e)
+    private void SettingsMenu_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        InstalledVersionItem.Header = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
-        var preference = Enum.IsDefined(settings.Language) ? settings.Language : UiLanguage.Windows;
-        foreach (MenuItem item in LanguageMenu.Items)
-            item.IsChecked = (UiLanguage)item.Tag == preference;
+        if (e.Key != Key.Tab) return;
+        var items = SettingsMenu.Items.OfType<MenuItem>().ToArray();
+        var index = Array.FindIndex(items, item => item.IsKeyboardFocusWithin);
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            index = index <= 0 ? items.Length - 1 : index - 1;
+        else
+            index = (index + 1) % items.Length;
+        items[index].Focus();
+        e.Handled = true;
     }
 
     private void SettingsMenu_Closed(object sender, RoutedEventArgs e) => ScheduleUpdatePrompt();
+
+    private async void OpenSettings_Click(object sender, RoutedEventArgs e)
+    {
+        await Dispatcher.Yield(DispatcherPriority.Input);
+        SyncSettingsLanguage();
+        Navigate("settings");
+        if (SettingsSections.SelectedIndex < 0) SettingsSections.SelectedIndex = 0;
+        if (SettingsSections.SelectedItem is ListBoxItem item) item.Focus();
+    }
+
+    private void SettingsSections_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        GeneralSettings.Visibility = SettingsSections.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSettings.Visibility = SettingsSections.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        AboutSettings.Visibility = SettingsSections.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
@@ -37,9 +59,17 @@ public partial class MainWindow
         await CheckForUpdatesAsync(manual: true);
     }
 
-    private void Language_Click(object sender, RoutedEventArgs e)
+    private void SyncSettingsLanguage()
     {
-        var preference = (UiLanguage)((MenuItem)sender).Tag;
+        var preference = Enum.IsDefined(settings.Language) ? settings.Language : UiLanguage.Windows;
+        SettingsLanguage.SelectionChanged -= SettingsLanguage_SelectionChanged;
+        SettingsLanguage.SelectedItem = SettingsLanguage.Items.OfType<ComboBoxItem>().First(item => Equals(item.Tag, preference));
+        SettingsLanguage.SelectionChanged += SettingsLanguage_SelectionChanged;
+    }
+
+    private void SettingsLanguage_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SettingsLanguage.SelectedItem is not ComboBoxItem { Tag: UiLanguage preference }) return;
         var previous = settings.Language;
         if (preference == previous) return;
 
@@ -47,15 +77,18 @@ public partial class MainWindow
         try
         {
             settings.Save();
-            StatusLine.Text = T("语言偏好已保存，重启 YoloHelper 后生效。",
+            SettingsLanguageStatus.Text = T("语言偏好已保存，重启 YoloHelper 后生效。",
                 "Language preference saved. Restart YoloHelper to apply it.");
         }
         catch (Exception error)
         {
             settings.Language = previous;
+            SyncSettingsLanguage();
             ShowError(T($"未能保存语言偏好。{error.Message}", $"Could not save your language preference. {error.Message}"));
         }
     }
+
+    private void SettingsLanguage_DropDownClosed(object? sender, EventArgs e) => ScheduleUpdatePrompt();
 
     private void ProjectPage_Click(object sender, RoutedEventArgs e)
     {
@@ -133,6 +166,7 @@ public partial class MainWindow
     private void ShowUpdatePrompt()
     {
         if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || SettingsMenu.IsOpen ||
+            SettingsLanguage.IsDropDownOpen ||
             operation is not null || updateDialogOpen) return;
 
         pendingUpdate = null;
