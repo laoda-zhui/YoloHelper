@@ -143,6 +143,8 @@ def predict(args):
 
 
 def live(args):
+    if not 0 <= args.confidence <= 1:
+        raise ValueError(translate('置信度必须在 0 到 1 之间。', 'Confidence must be between 0 and 1.'))
     model = load_model(args.model)
     emit('ready')
     for request in sys.stdin:

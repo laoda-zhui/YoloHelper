@@ -45,7 +45,41 @@ internal sealed class LivePredictionDialog : Window
         refresh.Click += (_, _) => RefreshWindows();
         RefreshWindows();
 
-        Field(panel, T("最低置信度（0.01–0.99）", "Minimum confidence (0.01–0.99)"), confidence);
+        var slider = new Slider
+        {
+            Minimum = 0, Maximum = 1, Value = 0.4, TickFrequency = 0.01,
+            SmallChange = 0.01, LargeChange = 0.1, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        confidence.Width = 70;
+        confidence.Margin = new Thickness(12, 0, 0, 0);
+        AutomationProperties.SetName(slider, T("置信度滑块", "Confidence slider"));
+        AutomationProperties.SetName(confidence, T("置信度数值", "Confidence value"));
+        var confidenceRow = new DockPanel();
+        DockPanel.SetDock(confidence, Dock.Right);
+        confidenceRow.Children.Add(confidence);
+        confidenceRow.Children.Add(slider);
+        Field(panel, T("置信度阈值（0–1）", "Confidence threshold (0–1)"), confidenceRow);
+        var confidenceHint = new TextBlock
+        {
+            Text = T("阈值越高，显示结果和触发动作的条件越严格。", "A higher threshold makes previews and action triggers more selective."),
+            Margin = new Thickness(0, -5, 0, 10)
+        };
+        confidenceHint.SetResourceReference(StyleProperty, "Hint");
+        panel.Children.Add(confidenceHint);
+
+        bool syncingSlider = false;
+        confidence.TextChanged += (_, _) =>
+        {
+            if (!TryReadConfidence(out double value)) return;
+            syncingSlider = true;
+            slider.Value = value;
+            syncingSlider = false;
+        };
+        slider.ValueChanged += (_, e) =>
+        {
+            if (!syncingSlider) confidence.Text = e.NewValue.ToString("0.00", CultureInfo.CurrentCulture);
+        };
         actions.ItemsSource = new Dictionary<LiveAction, string>
         {
             [LiveAction.None] = T("仅预览", "Preview only"),
@@ -104,11 +138,10 @@ internal sealed class LivePredictionDialog : Window
             error.Text = T("请选择仍在运行的目标窗口。", "Choose a running target window.");
             return;
         }
-        if ((!double.TryParse(confidence.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double minimum) &&
-             !double.TryParse(confidence.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out minimum)) ||
-            !(minimum >= 0.01 && minimum <= 0.99))
+        if (!TryReadConfidence(out double minimum))
         {
-            error.Text = T("置信度应在 0.01 到 0.99 之间。", "Enter a confidence between 0.01 and 0.99.");
+            error.Text = T("置信度必须在 0 到 1 之间（含 0 和 1）。", "Enter a confidence from 0 through 1.");
+            confidence.Focus();
             return;
         }
         var action = (LiveAction)actions.SelectedValue;
@@ -131,6 +164,11 @@ internal sealed class LivePredictionDialog : Window
         Options = new LiveOptions(window, minimum, action, className, keys.SelectedItem is Key key ? key : Key.Space, repeat);
         DialogResult = true;
     }
+
+    private bool TryReadConfidence(out double value) =>
+        (double.TryParse(confidence.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) ||
+         double.TryParse(confidence.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) &&
+        value is >= 0 and <= 1;
 
     private static FrameworkElement Field(Panel parent, string title, FrameworkElement control)
     {

@@ -66,7 +66,7 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 1. Select a trained model from **Model history** or choose **Browse for .pt** to load existing weights.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
 3. If the selected history model belongs to a project, the result is stored in that project's `predictions` folder. Selecting local weights stores the result in the workspace's `predictions` folder. Use **Save result image** to save a copy anywhere.
-4. Select **Live window prediction** and choose a window. Prediction runs while the target window is in the foreground. You can set a class-based rule for a click or key press. Press `Ctrl+Alt+F12` to stop the session. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
+4. Select **Live window prediction** and choose a window. Use the slider or type a confidence threshold from 0 to 1, inclusive. The default is 0.40. Lower values keep more candidates, while higher values filter more strictly. Prediction runs while the target window is in the foreground. You can set a class-based rule for a click or key press. Press `Ctrl+Alt+F12` to stop the session. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
 
 ## Settings
 
@@ -104,7 +104,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.10.0 -ZipPath .\YoloHelper-1.10.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.10.1 -ZipPath .\YoloHelper-1.10.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.
