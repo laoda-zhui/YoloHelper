@@ -10,7 +10,7 @@ YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标�
 
 完整解压便携包后运行 `YoloHelper\YoloHelper.exe`。与应用目录并列的 `ultralytics-8.4.230.zip` 可用于部署。已有安装沿用原工作目录及设置。
 
-Miniconda 安装包、创建环境用的 conda-forge 和普通 pip 包都优先使用清华镜像，可回退各自的官方源。PyTorch CPU/CUDA 专用轮子由 PyTorch 官方提供。首次部署和首次下载权重需联网。
+Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，从 PyTorch 官方站点下载并校验 wheel，再使用 Conda 的 `yolov8` 环境执行 `python -m pip install`。CUDA 安装或验证失败时尝试 CPU，CPU 包也可从清华 PyPI 镜像或 PyPI 下载。部署页显示当前步骤，能取得文件大小时还会显示下载百分比。首次部署和首次下载权重需联网。
 
 「环境检测」支持离线检查本机已有环境。点「查找已有环境」可从 Conda 清单选择任意名称的候选，检测通过后即可用于训练和识别。也可以手动指定 `python.exe`。在 Miniconda Prompt 中运行 `conda env list` 可以自行查看清单。
 
@@ -44,7 +44,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.7.0 -ZipPath .\YoloHelper-1.7.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.7.1 -ZipPath .\YoloHelper-1.7.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。

@@ -10,7 +10,7 @@ YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, ex
 
 Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Setup can use an `ultralytics-8.4.230.zip` file placed next to the application folder. Upgrades keep your existing workspace and settings.
 
-Setup uses the Tsinghua mirrors first for the Miniconda installer, conda-forge packages, and standard pip dependencies. It falls back to the official sources when needed. PyTorch CPU and CUDA wheels come from PyTorch. First-time setup and model weight downloads require internet access.
+Setup uses the Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects matching PyTorch and torchvision versions for your GPU and driver, downloads and verifies the wheels, then runs `python -m pip install` inside the Conda `yolov8` environment. If CUDA installation or verification fails, the app tries CPU packages, with the Tsinghua PyPI mirror and PyPI available as additional sources. The setup page shows each stage and a download percentage when the server provides a file size. First-time setup and model weight downloads require internet access.
 
 Use the environment check to verify an existing YOLO installation offline. Choose any registered Conda environment, or select its `python.exe` manually. Once the check passes, you can use that environment for training and inference. Run `conda env list` in Miniconda Prompt to see registered environments.
 
@@ -44,7 +44,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.7.0 -ZipPath .\YoloHelper-1.7.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.7.1 -ZipPath .\YoloHelper-1.7.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

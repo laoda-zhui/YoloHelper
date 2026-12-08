@@ -54,7 +54,8 @@ internal sealed class GuideWindow : Window
 
         AddSection(sections, T("部署和检查环境", "Set up and check the environment"),
             T("在「环境部署」点「环境检测」离线检查本机。可通过「查找已有环境」查看 Conda 清单，或手动选择环境里的 python.exe。通过验证后可用于训练和识别。", "Under Environment setup, choose Check environment to check your computer offline. Use Find existing environment to list Conda environments or browse for python.exe. A verified environment can be used for training and prediction."),
-            T("需要新装时，确认可写的英文工作目录（默认 C:\\YoloHelper），再点「一键部署环境」。安装需要联网。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像，失败后尝试各自的官方源。PyTorch 从官方渠道获取。安装进度与失败原因会显示在部署日志中。", "For a new installation, choose a writable ASCII workspace (default C:\\YoloHelper), then select Install environment. Installation requires internet access. Miniconda, conda-forge, and standard pip packages use Tsinghua mirrors first and retry from official sources if needed. PyTorch uses its official source. Installation progress and errors appear in the setup log."));
+            T("需要新装时，确认可写的英文工作目录（默认 C:\\YoloHelper），再点「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。PyTorch 下载并校验后，在 yolov8 环境内用 pip 安装。CUDA 不可用时会尝试 CPU。部署页显示安装阶段、下载进度和日志。",
+                "For a new installation, choose a writable ASCII workspace (default C:\\YoloHelper), then select Install environment. Miniconda, conda-forge, and standard pip packages use Tsinghua mirrors first. The app verifies PyTorch downloads and installs them with pip in yolov8. It tries CPU if CUDA is unavailable. Watch installation stages, download progress, and the setup log."));
 
         AddSection(sections, T("语言和更新", "Language and updates"),
             T("在「设置 → 语言」可选跟随 Windows、简体中文或 English。保存后重启生效。「关于 YoloHelper」可打开项目主页。",

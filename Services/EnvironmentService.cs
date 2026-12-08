@@ -15,6 +15,8 @@ public sealed record EnvironmentStatus(string Root, string CondaExecutable, stri
     public bool IsManaged { get; init; } = true;
 }
 
+public sealed record DeploymentProgress(string Stage, int Percent, int? DownloadPercent = null);
+
 public sealed partial class EnvironmentService
 {
     private const string UltralyticsVersion = "8.4.230";
@@ -34,13 +36,19 @@ public sealed partial class EnvironmentService
     private static readonly HttpClient Downloader = new();
     private static readonly Wheel CpuWheel = new("cpu", "2.11.0", "0.26.0", "", new Version(0, 0), 0,
         "51a221769d4a316f4b47a786c12e67c3f4807db8ed13c7b8817ebe73786acbbc", "f0c80af8e2807d52f3d480d9828d550f097ad55589f28aab4d65471b3d636359");
+    // PyPI's Windows wheels have unsuffixed filenames and the same +cpu runtime versions.
+    private static readonly Wheel PyPiCpuWheel = new("cpu", "2.11.0", "0.26.0", "", new Version(0, 0), 0,
+        "73e24aaf8f36ab90d95cd1761208b2eb70841c2a9ca1a3f9061b39fc5331b708", "de6424b12887ad884f39a0ee446994ae3cd3b6a00a9cafe1bead85a031132af0",
+        "/packages/d1/bd/9912d30b68845256aabbb4a40aeefeef3c3b20db5211ccda653544ada4b6",
+        "/packages/10/58/ed8f7754299f3e91d6414b6dc09f62b3fa7c6e5d63dfe48d69ab81498a37");
     private static readonly Wheel Cuda128 = new("cu128", "2.11.0", "0.26.0", "12.8", new Version(570, 65), 7,
         "90ef0c2454e5296a9fb021ddd42252e4ce1abe2c0a4988a173ef90a6cded0bf5", "d26091b15cd6e3c74c148d9b68c9a901ad6fb9b0f66fa3ea3ab09f04132a07d3");
     private static readonly Wheel Cuda126 = new("cu126", "2.11.0", "0.26.0", "12.6", new Version(560, 76), 5,
         "ce9aeead7950ae8eb48891568f9314a9a4130996b55e797c75e0c0d2846714ae", "67eb5dab7ae058e4a7ce44c682db8dbf28a9b381a658c7f778f08029d37574d4");
     private static readonly Wheel Cuda118 = new("cu118", "2.7.1", "0.22.1", "11.8", new Version(522, 6), 5,
         "584e5ee99d29286b93be2fba3b3f1f5b9d7a4b9055a288eb31b33100a1f09ed9", "98a626661670cd96faeef05b33a140a09f9f134b0ab38d127b6ebbcf73d42bf5");
-    private static readonly Wheel[] SupportedWheels = [Cuda128, Cuda126, Cuda118, CpuWheel];
+    private static readonly Wheel[] CpuWheels = [CpuWheel, PyPiCpuWheel];
+    private static readonly Wheel[] SupportedWheels = [Cuda128, Cuda126, Cuda118, .. CpuWheels];
 
     private const string ProbeScript = """
         import json, os, sys
@@ -169,8 +177,13 @@ public sealed partial class EnvironmentService
         return await GetReadyStatusAsync(conda, log, ct);
     }
 
-    public async Task<EnvironmentStatus> DeployAsync(Action<string> log, CancellationToken ct)
+    public async Task<EnvironmentStatus> DeployAsync(Action<string> log, CancellationToken ct,
+        IProgress<DeploymentProgress>? progress = null)
     {
+        void Report(int percent, string stage, int? downloadPercent = null) =>
+            progress?.Report(new DeploymentProgress(stage, percent, downloadPercent));
+
+        Report(5, T("正在检测显卡和已有环境", "Checking the GPU and existing environment"));
         Directory.CreateDirectory(_root);
         Directory.CreateDirectory(_downloads);
         using FileStream deploymentLock = File.Open(Path.Combine(_root, "deployment.lock"), FileMode.OpenOrCreate,
@@ -178,22 +191,38 @@ public sealed partial class EnvironmentService
 
         Wheel[] candidates = await GetWheelCandidatesAsync(log, ct);
         EnvironmentStatus? existing = await VerifyManagedAsync(log, ct);
-        if (existing is not null && (existing.Device != "cpu" || candidates.Length == 1))
+        if (existing is not null && (existing.Device != "cpu" || candidates.All(wheel => wheel.Cuda.Length == 0)))
         {
             log(T($"现有环境已验证 · {existing.Description}", $"Existing environment verified · {existing.Description}"));
+            Report(100, T("现有环境已验证", "Existing environment verified"));
             return existing;
         }
 
         ClaimDirectory(_prefix);
-        string conda = await FindOrInstallCondaAsync(log, ct);
+        Report(15, T("正在准备 Miniconda", "Preparing Miniconda"));
+        string conda = await FindOrInstallCondaAsync(log, ct, (stage, value) => Report(15, stage, value));
+        Report(30, T("正在准备 yolov8 · Python 3.11", "Preparing yolov8 · Python 3.11"));
         await EnsurePythonAsync(conda, log, ct);
 
-        string archive = await GetUltralyticsArchiveAsync(log, ct);
+        Report(40, T("正在检查 Ultralytics 源码包", "Checking the Ultralytics source archive"));
+        string archive = await GetUltralyticsArchiveAsync(log, ct, value =>
+            Report(40, T("正在下载 Ultralytics 源码包", "Downloading the Ultralytics source archive"), value));
         var installing = new EnvironmentStatus(_root, conda, _prefix, "cpu", string.Empty);
+        Report(50, T("正在检查 PyTorch", "Checking PyTorch"));
         ProbeResult? probe = await ProbeAsync(installing, false, log, ct);
         Wheel? selected = null;
+        bool triedCuda = false;
         foreach (Wheel candidate in candidates)
         {
+            if (candidate.Cuda.Length > 0)
+                triedCuda = true;
+            else if (triedCuda)
+            {
+                log(T("CUDA 安装或验证未完成，正在改用 CPU 版 PyTorch。",
+                    "CUDA installation or validation failed. Trying CPU PyTorch."));
+                triedCuda = false;
+            }
+
             if (Accepts(candidate, probe))
             {
                 selected = candidate;
@@ -203,18 +232,18 @@ public sealed partial class EnvironmentService
             log(T(
                 $"正在安装官方 PyTorch {candidate.Torch} · {candidate.DisplayName}",
                 $"Installing official PyTorch {candidate.Torch} · {candidate.DisplayName}"));
-            int exitCode = await InstallPipAsync(installing, candidate.PackageUrls(), log, ct);
-            if (exitCode == 0)
+            bool installed = await InstallTorchAsync(installing, candidate, log, (stage, value) => Report(50, stage, value), ct);
+            if (installed || probe is not null)
             {
+                Report(50, T($"正在验证 PyTorch · {candidate.DisplayName}", $"Verifying PyTorch · {candidate.DisplayName}"));
                 probe = await ProbeAsync(installing, false, log, ct);
-                if (Accepts(candidate, probe))
+                if (installed && Accepts(candidate, probe))
                 {
                     selected = candidate;
                     break;
                 }
             }
 
-            probe = null;
             log(T($"{candidate.DisplayName} 未通过安装或算子验证。", $"{candidate.DisplayName} failed installation or operator validation."));
         }
 
@@ -223,12 +252,15 @@ public sealed partial class EnvironmentService
                 "PyTorch 安装失败。请检查上方日志中的网络、可用空间或依赖错误后重试。",
                 "PyTorch installation failed. Check the log above for network, disk space, or dependency errors, then retry."));
 
-        log(T($"正在安装 Ultralytics {UltralyticsVersion}", $"Installing Ultralytics {UltralyticsVersion}"));
+        string installingUltralytics = T($"正在安装 Ultralytics {UltralyticsVersion}", $"Installing Ultralytics {UltralyticsVersion}");
+        Report(82, installingUltralytics);
+        log(installingUltralytics);
         if (await InstallPipAsync(installing, [archive], log, ct) != 0)
             throw new InvalidOperationException(T(
                 "Ultralytics 或其依赖安装失败。请检查日志后重试。",
                 "Ultralytics or a dependency failed to install. Check the log and try again."));
 
+        Report(95, T("正在验证 Python、PyTorch 和 Ultralytics", "Verifying Python, PyTorch, and Ultralytics"));
         EnvironmentStatus? ready = await GetReadyStatusAsync(conda, log, ct);
         if (ready is null)
             throw new InvalidOperationException(T(
@@ -236,6 +268,7 @@ public sealed partial class EnvironmentService
                 "Installation finished, but Python, PyTorch, or Ultralytics failed verification. Check the log and try again."));
 
         log(T($"部署完成 · {ready.Description}", $"Deployment complete · {ready.Description}"));
+        Report(100, T("部署完成", "Deployment complete"));
         return ready;
     }
 
@@ -371,7 +404,7 @@ public sealed partial class EnvironmentService
         probe.Vision == $"{wheel.Vision}+{wheel.Tag}";
 
     private static bool Accepts(Wheel wheel, ProbeResult? probe) =>
-        probe is not null && Matches(wheel, probe) && (wheel == CpuWheel || probe.Device != "cpu");
+        probe is not null && Matches(wheel, probe) && (wheel.Cuda.Length == 0 || probe.Device != "cpu");
 
     private static async Task<ProbeResult?> ProbeAsync(EnvironmentStatus status, bool checkUltralytics, Action<string> log,
         CancellationToken ct)
@@ -421,7 +454,7 @@ public sealed partial class EnvironmentService
         if (Environment.GetEnvironmentVariable("CUDA_VISIBLE_DEVICES") is "-1" or "")
         {
             log(T("当前会话使用 CPU。", "This session uses the CPU."));
-            return [CpuWheel];
+            return CpuWheels;
         }
 
         string? smi = new[]
@@ -475,14 +508,14 @@ public sealed partial class EnvironmentService
             : new[] { Cuda126, Cuda128, Cuda118 };
         Wheel[] choices = cuda.Where(wheel => devices.Any(gpu => gpu.Driver >= wheel.MinimumDriver &&
             (gpu.ComputeMajor is null || gpu.ComputeMajor >= wheel.MinimumComputeMajor) &&
-            (wheel == Cuda128 || gpu.ComputeMajor is null or < 10))).Append(CpuWheel).ToArray();
+            (wheel == Cuda128 || gpu.ComputeMajor is null or < 10))).Concat(CpuWheels).ToArray();
 
-        if (choices.Length == 1)
+        if (choices.Length == CpuWheels.Length)
             log(T("当前显卡或驱动未匹配到 CUDA 版本，使用 CPU。", "No supported CUDA version matches this GPU or driver. Using CPU."));
         return choices;
     }
 
-    private async Task<string> FindOrInstallCondaAsync(Action<string> log, CancellationToken ct)
+    private async Task<string> FindOrInstallCondaAsync(Action<string> log, CancellationToken ct, Action<string, int?> progress)
     {
         foreach (string existing in FindCondaExecutables())
         {
@@ -493,19 +526,26 @@ public sealed partial class EnvironmentService
             }
         }
 
-        return await InstallMinicondaAsync(log, ct);
+        return await InstallMinicondaAsync(log, ct, progress);
     }
 
-    private async Task<string> InstallMinicondaAsync(Action<string> log, CancellationToken ct)
+    private async Task<string> InstallMinicondaAsync(Action<string> log, CancellationToken ct, Action<string, int?> progress)
     {
         ClaimDirectory(_managedConda);
         PreservePartialDirectory(_managedConda);
         string installer = Path.Combine(_downloads, InstallerName);
         if (!await HashMatchesAsync(installer, InstallerHash, ct))
+        {
+            string downloading = T("正在下载 Miniconda", "Downloading Miniconda");
+            progress(downloading, null);
             await DownloadWithFallbackAsync($"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
-                $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct);
+                $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct,
+                value => progress(downloading, value));
+        }
 
-        log(T("正在为当前用户安装 Miniconda", "Installing Miniconda for the current user"));
+        string installing = T("正在为当前用户安装 Miniconda", "Installing Miniconda for the current user");
+        progress(installing, null);
+        log(installing);
         var start = CreateProcess(installer, []);
         start.WorkingDirectory = _root;
         SetTemporaryDirectory(start, _root);
@@ -742,7 +782,7 @@ public sealed partial class EnvironmentService
             Directory.Move(directory, $"{directory}.incomplete-{Guid.NewGuid():N}");
     }
 
-    private async Task<string> GetUltralyticsArchiveAsync(Action<string> log, CancellationToken ct)
+    private async Task<string> GetUltralyticsArchiveAsync(Action<string> log, CancellationToken ct, Action<int> progress)
     {
         string appDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         string sibling = Path.Combine(Directory.GetParent(appDirectory)?.FullName ?? appDirectory, ArchiveName);
@@ -770,7 +810,7 @@ public sealed partial class EnvironmentService
             }
         }
 
-        await DownloadWithFallbackAsync($"https://gh-proxy.org/{OfficialArchive}", OfficialArchiveDownload, cache, ArchiveHash, log, ct);
+        await DownloadWithFallbackAsync($"https://gh-proxy.org/{OfficialArchive}", OfficialArchiveDownload, cache, ArchiveHash, log, ct, progress);
 
         if (!File.Exists(sibling))
         {
@@ -787,24 +827,27 @@ public sealed partial class EnvironmentService
     }
 
     private static async Task DownloadWithFallbackAsync(string primary, string fallback, string destination,
-        string expectedHash, Action<string> log, CancellationToken ct)
+        string expectedHash, Action<string> log, CancellationToken ct, Action<int> progress)
     {
         try
         {
-            await DownloadAsync(primary, destination, expectedHash, log, ct);
+            await DownloadAsync(primary, destination, expectedHash, log, ct, progress);
         }
         catch (Exception error) when (!ct.IsCancellationRequested &&
             error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
         {
             log(T($"下载失败，正在尝试备用地址 · {error.Message}", $"Download failed. Trying the alternate URL · {error.Message}"));
-            await DownloadAsync(fallback, destination, expectedHash, log, ct);
+            progress(0);
+            await DownloadAsync(fallback, destination, expectedHash, log, ct, progress);
         }
     }
 
-    private static async Task DownloadAsync(string url, string destination, string expectedHash, Action<string> log, CancellationToken ct)
+    private static async Task DownloadAsync(string url, string destination, string expectedHash, Action<string> log,
+        CancellationToken ct, Action<int>? progress = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(15));
+        var idleTimeout = TimeSpan.FromMinutes(2);
+        timeout.CancelAfter(idleTimeout);
         string partial = destination + $".{Guid.NewGuid():N}.partial";
         log(T(
             $"正在下载 · {Path.GetFileName(destination)} · {new Uri(url).Host}",
@@ -813,21 +856,44 @@ public sealed partial class EnvironmentService
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.UserAgent.ParseAdd("YoloHelper/1.0");
-            using HttpResponseMessage response = await Downloader.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using HttpResponseMessage response = await Downloader.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            await using (Stream source = await response.Content.ReadAsStreamAsync(timeout.Token))
-            await using (FileStream output = File.Open(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (Stream source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false))
+            await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
             {
-                await source.CopyToAsync(output, timeout.Token);
+                byte[] buffer = new byte[128 * 1024];
+                long total = response.Content.Headers.ContentLength.GetValueOrDefault();
+                long received = 0;
+                int lastPercent = -1;
+                while (true)
+                {
+                    timeout.CancelAfter(idleTimeout);
+                    int count = await source.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
+                    if (count == 0) break;
+                    await output.WriteAsync(buffer.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
+                    received += count;
+                    if (total <= 0) continue;
+                    int percent = Math.Min(100, (int)(100d * received / total));
+                    if (percent == lastPercent) continue;
+                    progress?.Invoke(percent);
+                    if (percent / 10 > Math.Max(0, lastPercent) / 10)
+                        log(T($"下载进度 · {Path.GetFileName(destination)} · {percent}%",
+                            $"Download progress · {Path.GetFileName(destination)} · {percent}%"));
+                    lastPercent = percent;
+                }
             }
 
-            if (!await HashMatchesAsync(partial, expectedHash, timeout.Token))
+            if (!await HashMatchesAsync(partial, expectedHash, ct))
                 throw new InvalidDataException(T(
                     $"下载文件的 SHA-256 校验失败 · {Path.GetFileName(destination)}",
                     $"Download failed the SHA-256 check · {Path.GetFileName(destination)}"));
 
             File.Move(partial, destination, true);
             log(T($"下载完成，SHA-256 校验通过 · {Path.GetFileName(destination)}", $"Download complete. SHA-256 verified · {Path.GetFileName(destination)}"));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new IOException(T($"下载连接超时 · {new Uri(url).Host}", $"Download connection timed out · {new Uri(url).Host}"));
         }
         finally
         {
@@ -917,15 +983,25 @@ public sealed partial class EnvironmentService
     }
 
     private sealed record Wheel(string Tag, string Torch, string Vision, string Cuda, Version MinimumDriver, int MinimumComputeMajor,
-        string TorchSha256, string VisionSha256)
+        string TorchSha256, string VisionSha256, string? TorchPyPiPath = null, string? VisionPyPiPath = null)
     {
         public string DisplayName => Cuda.Length == 0 ? "CPU" : $"CUDA {Cuda}";
 
-        public string[] PackageUrls() => [PackageUrl("torch", Torch, TorchSha256), PackageUrl("torchvision", Vision, VisionSha256)];
+        public WheelPackage[] Packages() =>
+        [
+            Package("torch", Torch, TorchSha256, TorchPyPiPath),
+            Package("torchvision", Vision, VisionSha256, VisionPyPiPath)
+        ];
 
-        // These pinned Windows x64 wheels come from PyTorch. The pip index resolves their dependencies.
-        private string PackageUrl(string package, string version, string hash) =>
-            $"https://download-r2.pytorch.org/whl/{Tag}/{package}-{version}%2B{Tag}-cp311-cp311-win_amd64.whl#sha256={hash}";
+        private WheelPackage Package(string package, string version, string hash, string? pyPiPath)
+        {
+            string build = pyPiPath is null ? $"{version}+{Tag}" : version;
+            string fileName = $"{package}-{build}{WindowsWheelSuffix}";
+            string path = $"{pyPiPath ?? $"/whl/{Tag}"}/{Uri.EscapeDataString(fileName)}";
+            return pyPiPath is null
+                ? new WheelPackage(fileName, hash, $"https://download.pytorch.org{path}", $"https://download-r2.pytorch.org{path}")
+                : new WheelPackage(fileName, hash, $"https://pypi.tuna.tsinghua.edu.cn{path}", $"https://files.pythonhosted.org{path}");
+        }
     }
 
     private sealed record Gpu(Version Driver, int? ComputeMajor, string Name);

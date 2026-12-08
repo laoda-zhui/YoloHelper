@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
         PredictDetails.Text = "";
         DeployLog.Clear();
+        DeployProgressPanel.Visibility = Visibility.Collapsed;
         TrainLog.Clear();
         TrainProgress.Value = 0;
         TrainDetails.Text = "";
@@ -211,7 +212,13 @@ public partial class MainWindow : Window
         DeployLog.Clear();
         await DoAsync(Activity.Deploy, async ct =>
         {
-            environment = await new EnvironmentService(settings.Root).DeployAsync(LogDeploy, ct);
+            var progress = new Progress<DeploymentProgress>(step =>
+            {
+                if (operation?.Token == ct && !ct.IsCancellationRequested)
+                    ShowEnvironmentProgress(step.Stage, step.Percent, step.DownloadPercent);
+            });
+            environment = await new EnvironmentService(settings.Root).DeployAsync(LogDeploy, ct, progress);
+            ShowEnvironmentProgress(T("部署完成", "Installation complete"), 100);
             if (settings.ExistingPython is not null)
             {
                 settings.ExistingPython = null;
@@ -547,11 +554,19 @@ public partial class MainWindow : Window
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
             _ => T("正在运行图片识别。", "Running image prediction.")
         };
+        if (current == Activity.Deploy) ShowEnvironmentProgress(T("正在准备部署", "Preparing installation"), 0);
+        if (current == Activity.Verify) ShowEnvironmentProgress(T("正在检查本机环境", "Checking the local environment"));
         RefreshControls();
-        try { await perform(cancellation.Token); }
+        try
+        {
+            await perform(cancellation.Token);
+            if (current == Activity.Verify) DeployProgressPanel.Visibility = Visibility.Collapsed;
+        }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             StatusLine.Text = T("操作已取消。", "Operation canceled.");
+            if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署已取消", "Installation canceled"), (int)DeployProgress.Value);
+            if (current == Activity.Verify) ShowEnvironmentProgress(T("检测已取消", "Check canceled"), showBar: false);
             if (current == Activity.Train) TrainDetails.Text = T("训练已停止。", "Training stopped.");
             if (current == Activity.Predict) PredictDetails.Text = T("识别已停止。", "Prediction stopped.");
         }
@@ -559,6 +574,8 @@ public partial class MainWindow : Window
         {
             StatusLine.Text = T("操作失败。", "Operation failed.");
             if (current is Activity.Deploy or Activity.Verify) LogDeploy(error.Message);
+            if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署失败，请查看日志", "Installation failed. Check the log."), (int)DeployProgress.Value);
+            if (current == Activity.Verify) ShowEnvironmentProgress(T("检测失败，请查看日志", "Check failed. See the log."), showBar: false);
             if (current == Activity.Train) { LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
             if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
             if (!closeAfterOperation && showError) ShowError(error.Message, current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
@@ -571,6 +588,19 @@ public partial class MainWindow : Window
             if (closeAfterOperation) Close();
             else ScheduleUpdatePrompt();
         }
+    }
+
+    private void ShowEnvironmentProgress(string stage, int? percent = null, int? downloadPercent = null, bool showBar = true)
+    {
+        DeployStage.Text = stage;
+        DeployPercent.Text = percent is null ? "" : downloadPercent is { } downloaded
+            ? T($"下载 {downloaded}% · 总体 {percent}%", $"Download {downloaded}% · Overall {percent}%")
+            : T($"总体 {percent}%", $"Overall {percent}%");
+        DeployPercent.Visibility = percent is null ? Visibility.Collapsed : Visibility.Visible;
+        DeployProgress.IsIndeterminate = percent is null && showBar;
+        DeployProgress.Value = percent ?? 0;
+        DeployProgress.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
+        DeployProgressPanel.Visibility = Visibility.Visible;
     }
 
     private void RefreshControls()
@@ -586,7 +616,7 @@ public partial class MainWindow : Window
         ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
         ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
-        CancelDeploy.Visibility = DeployProgress.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
+        CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         StopTrain.IsEnabled = activity == Activity.Train;
         StopPredict.IsEnabled = activity == Activity.Predict;
         CpuCheck.IsEnabled = idle;
@@ -604,7 +634,7 @@ public partial class MainWindow : Window
 
         var (title, detail) = activity switch
         {
-            Activity.Deploy => (T("正在部署环境", "Installing environment"), T("下载进度和安装步骤见下方日志。", "Download and installation progress are shown in the log below.")),
+            Activity.Deploy => (T("正在部署环境", "Installing environment"), T("详细信息见下方日志。", "See the log below for details.")),
             Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在检查本机的 Python、PyTorch 和可用计算设备。", "Checking local Python, PyTorch, and available compute devices.")),
             _ when environment is { } detected => (detected.IsManaged ? T("环境已就绪", "Environment ready") : T("已有环境可用", "Existing environment ready"), $"{detected.Description}{(settings.ForceCpu ? T(" · 当前设置使用 CPU", " · CPU mode enabled") : "")}"),
             _ when rooted => (T("未找到兼容环境", "No compatible environment"), T("可离线检测或选择已有环境。新装环境需要联网。", "Check for an existing environment offline. Installing a new one requires internet access.")),
