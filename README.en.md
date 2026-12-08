@@ -110,12 +110,12 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.13.1 -ZipPath .\YoloHelper-1.13.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.13.2 -ZipPath .\YoloHelper-1.13.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Then run the Gitee sync command in PowerShell 7.4 or later. On Windows, run `-StoreCredential` once and enter the token at the local masked prompt. Future syncs read it from Windows Credential Manager for the same user. You can also supply `GITEE_TOKEN`. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.13.1 -ReleaseDirectory C:\YoloHelperRelease\v1.13.1
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.13.2 -ReleaseDirectory C:\YoloHelperRelease\v1.13.2
 ```

@@ -108,12 +108,12 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.13.1 -ZipPath .\YoloHelper-1.13.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.13.2 -ZipPath .\YoloHelper-1.13.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 先将 ZIP、`YoloHelper-update.json` 和 `USER_GUIDE.md` 上传至同一个公开的 GitHub Release，并设为 Latest。再用 PowerShell 7.4 或更新版本同步到 Gitee。Windows 上用 `-StoreCredential` 在本机隐藏提示中保存一次令牌，后续会从当前用户的 Windows 凭据管理器自动读取。也可通过 `GITEE_TOKEN` 提供令牌。脚本验证 Gitee 的公开附件后会发布更新清单。加上 `-VerifyOnly` 可仅核对 GitHub 的公开附件。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.13.1 -ReleaseDirectory C:\YoloHelperRelease\v1.13.1
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.13.2 -ReleaseDirectory C:\YoloHelperRelease\v1.13.2
 ```

@@ -114,8 +114,14 @@ internal static class DatasetImporter
                 {
                     using var existing = File.OpenRead(candidate);
                     if (!hash.AsSpan().SequenceEqual(SHA256.HashData(existing)))
-                        throw new InvalidDataException(T($"图片“{replacement.OriginalName}”的编号与项目中另一张图片冲突。",
-                            $"Image “{replacement.OriginalName}” has the same ID as a different project image."));
+                    {
+                        existing.Position = 0;
+                        // The same pixels can have different PNG encodings after a project import or export.
+                        if (!ProjectImageFile.HasSamePixels(bitmap, ProjectImageFile.Decode(existing), ct))
+                            throw new InvalidDataException(T(
+                                $"图片编号重复，但两张图片的内容不同。\n\n{replacement.OriginalName}\n\n原数据集和项目文件未更改。",
+                                $"Two images with the same ID have different content.\n\n{replacement.OriginalName}\n\nThe source dataset and project files are unchanged."));
+                    }
                 }
                 else
                 {

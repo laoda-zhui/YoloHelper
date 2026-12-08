@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -79,5 +80,27 @@ public static class ProjectImageFile
         {
             File.Delete(temporary);
         }
+    }
+
+    internal static bool HasSamePixels(BitmapSource first, BitmapSource second, CancellationToken ct)
+    {
+        if (first.PixelWidth != second.PixelWidth || first.PixelHeight != second.PixelHeight) return false;
+
+        // Decode normalizes both images to BGRA32.
+        int stride = first.PixelWidth * 4;
+        int rowsPerBlock = Math.Clamp(256 * 1024 / stride, 1, first.PixelHeight);
+        var firstBlock = new byte[stride * rowsPerBlock];
+        var secondBlock = new byte[firstBlock.Length];
+        for (int y = 0; y < first.PixelHeight; y += rowsPerBlock)
+        {
+            ct.ThrowIfCancellationRequested();
+            int rows = Math.Min(rowsPerBlock, first.PixelHeight - y);
+            var area = new Int32Rect(0, y, first.PixelWidth, rows);
+            first.CopyPixels(area, firstBlock, stride, 0);
+            second.CopyPixels(area, secondBlock, stride, 0);
+            if (!firstBlock.AsSpan(0, rows * stride).SequenceEqual(secondBlock.AsSpan(0, rows * stride)))
+                return false;
+        }
+        return true;
     }
 }
