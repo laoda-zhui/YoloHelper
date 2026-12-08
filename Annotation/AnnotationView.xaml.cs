@@ -10,11 +10,6 @@ namespace YoloStudio.Annotation;
 
 public partial class AnnotationView : System.Windows.Controls.UserControl
 {
-    private sealed record ImageRow(ProjectImage Image, string Status)
-    {
-        public string Name => Image.OriginalName;
-    }
-
     private sealed record ObjectRow(ImageAnnotation Annotation, string Name, bool Shown);
 
     private AnnotationProject? project;
@@ -70,7 +65,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
         try
         {
-            var result = project.ImportFiles(files);
+            var result = project.ImportFiles(files, RemovedImageForImport());
             if (result.Added.Count > 0)
             {
                 LoadImage(result.Added[0]);
@@ -144,7 +139,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private static IEnumerable<string> ImageDropPaths(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) is string[] paths ? paths.Where(ProjectImageFile.IsSupported) : [];
 
-    private void LoadImage(ProjectImage? value)
+    private void LoadImage(ProjectImage? value, bool preserveImageSelection = false)
     {
         ResetDraft();
         ClearAutoAnnotations();
@@ -182,11 +177,12 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         }
 
         UpdateZoom();
-        RefreshLists();
-        ImageList.ScrollIntoView(ImageList.SelectedItem);
+        RefreshLists(preserveImageSelection);
+        if (!preserveImageSelection && ImageList.SelectedItem is { } selectedImage)
+            ImageList.ScrollIntoView(selectedImage);
         Viewport.ScrollToTop();
         Viewport.ScrollToLeftEnd();
-        if (bitmap is not null && IsVisible)
+        if (!preserveImageSelection && bitmap is not null && IsVisible)
         {
             Surface.Focus();
         }
@@ -200,7 +196,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private bool Confirm(string message) => MessageBox.Show(Window.GetWindow(this), message, "标注工作台",
         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
-    private void ShowImage(ProjectImage? value)
+    private void ShowImage(ProjectImage? value, bool preserveImageSelection = false)
     {
         if (ReferenceEquals(value, image))
         {
@@ -209,20 +205,21 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
         if (ConfirmDiscardDraft() && ConfirmDiscardAutoCandidates())
         {
-            LoadImage(value);
+            LoadImage(value, preserveImageSelection);
         }
         else
         {
-            RefreshLists();
+            RefreshLists(preserveImageSelection: false);
         }
     }
 
     private void OnImageSelected(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (!updatingLists && ImageList.SelectedItem is ImageRow row)
-        {
-            ShowImage(row.Image);
-        }
+        if (updatingLists) return;
+        UpdateImageActions();
+        if (ImageList.SelectedItems.Count == 1 && ImageList.SelectedItem is ImageRow row &&
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == 0)
+            ShowImage(row.Image, preserveImageSelection: true);
     }
 
     private void MoveImage(int offset)
@@ -259,24 +256,6 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         }
 
         ShowImage(target);
-    }
-
-    private void OnRemoveImage(object sender, RoutedEventArgs e)
-    {
-        if (project is null || image is null || !Confirm($"从项目中移除“{image.OriginalName}”和它的标注？"))
-        {
-            return;
-        }
-
-        var removed = image;
-        var index = project.Images.IndexOf(removed);
-        if (Commit(() => project.Images.RemoveAt(index), () => project.Images.Insert(index, removed)))
-        {
-            annotationHistory.Remove(removed);
-            hiddenAnnotations.ExceptWith(removed.Annotations);
-            LoadImage(project.Images.Count > 0 ? project.Images[Math.Min(index, project.Images.Count - 1)] : null);
-            Hint.Text = "已从项目移除图片，原始文件仍在原位置。";
-        }
     }
 
     private void OnClassNameKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -529,16 +508,12 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         return true;
     }
 
-    private void RefreshLists()
+    private void RefreshLists(bool preserveImageSelection = true)
     {
         var selectedClass = ClassList.SelectedItem as LabelCategory;
         var currentKeypoint = PosePointSelection.SelectedIndex;
         updatingLists = true;
-        var rows = project?.Images.Select(item => new ImageRow(item,
-            item.IsNegative ? "负样本" : item.Annotations.Count > 0 ? "已标注" : "待标注")).ToList() ?? [];
-        ImageList.ItemsSource = rows;
-        ImageList.SelectedItem = rows.FirstOrDefault(row => ReferenceEquals(row.Image, image));
-        ImageCount.Text = image is null ? $"图片（{rows.Count}）" : $"图片（{ImageList.SelectedIndex + 1} / {rows.Count}）";
+        RefreshImageList(preserveImageSelection);
         ClassList.ItemsSource = project?.Categories.ToList();
         ClassList.SelectedItem = selectedClass is not null && project?.Categories.Contains(selectedClass) == true
             ? selectedClass : project?.Categories.FirstOrDefault();

@@ -254,9 +254,15 @@
                                 ToolTip="N 跳转未标注图片" Margin="0"/>
                         <TextBlock x:Name="ImageCount" Style="{StaticResource PanelTitle}" Text="图片"/>
                     </DockPanel>
-                    <Button Style="{StaticResource CommandButton}" DockPanel.Dock="Bottom" Content="从项目移除图片" Click="OnRemoveImage"
-                            Margin="0,4,0,0" HorizontalAlignment="Left"/>
-                    <ListBox x:Name="ImageList" MaxHeight="170" SelectionChanged="OnImageSelected" SelectionMode="Single" Style="{StaticResource InspectorList}">
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <Button x:Name="RemoveImagesButton" Style="{StaticResource CommandButton}" Content="移除所选" Click="OnRemoveImage"
+                                ToolTip="从项目移除选中的图片。图片列表有焦点时也可按 Delete。" IsEnabled="False"/>
+                        <Button x:Name="UndoRemoveImagesButton" Style="{StaticResource CommandButton}" Content="撤回移除" Click="OnUndoRemoveImages"
+                                ToolTip="恢复本次打开项目期间最近移除的一批图片及标注。" IsEnabled="False"/>
+                    </WrapPanel>
+                    <ListBox x:Name="ImageList" MaxHeight="170" SelectionChanged="OnImageSelected" SelectionMode="Extended" Style="{StaticResource InspectorList}"
+                             PreviewMouseLeftButtonUp="OnImageClick"
+                             ToolTip="Ctrl+单击增减单张图片，Shift+单击选中连续范围。">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>

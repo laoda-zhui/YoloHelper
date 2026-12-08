@@ -543,6 +543,8 @@ public partial class AnnotationView
         }
 
         var modifiers = Keyboard.Modifiers;
+        if (ImageList.IsKeyboardFocusWithin && e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown)
+            return;
         if (TryHandleAnnotationHistory(e.Key, modifiers))
         {
             e.Handled = true;
@@ -575,6 +577,9 @@ public partial class AnnotationView
                 break;
             case Key.F:
                 FitImage();
+                break;
+            case Key.Delete when ImageList.IsKeyboardFocusWithin:
+                RemoveSelectedImages();
                 break;
             case Key.Delete when adjusting && selected is not null:
                 DeleteObject();

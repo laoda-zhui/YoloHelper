@@ -1,0 +1,164 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using YoloStudio.Data;
+
+namespace YoloStudio.Annotation;
+
+public partial class AnnotationView
+{
+    private sealed class ImageRow(ProjectImage image) : INotifyPropertyChanged
+    {
+        public ProjectImage Image { get; } = image;
+        public string Name => Image.OriginalName;
+        public string Status { get; private set; } = "";
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public void RefreshStatus()
+        {
+            var status = Image.IsNegative ? "负样本" : Image.Annotations.Count > 0 ? "已标注" : "待标注";
+            if (Status == status) return;
+            Status = status;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+        }
+    }
+
+    private sealed record RemovedImage(int Index, ProjectImage Image);
+    private sealed record ImageRemoval(RemovedImage[] Images, LabelCategory[] Categories);
+
+    private readonly Dictionary<AnnotationProject, Stack<ImageRemoval>> imageRemovalHistory = [];
+
+    private void RefreshImageList(bool preserveSelection)
+    {
+        IReadOnlyList<ProjectImage> images = project?.Images ?? [];
+        var rows = ImageList.ItemsSource as List<ImageRow> ?? [];
+        if (!rows.Select(row => row.Image).SequenceEqual(images))
+        {
+            var selectedImages = ImageList.SelectedItems.OfType<ImageRow>().Select(row => row.Image).ToHashSet();
+            rows = images.Select(item => new ImageRow(item)).ToList();
+            ImageList.ItemsSource = rows;
+            if (preserveSelection)
+            {
+                foreach (var row in rows.Where(row => selectedImages.Contains(row.Image))) ImageList.SelectedItems.Add(row);
+            }
+        }
+
+        if (!preserveSelection)
+        {
+            ImageList.SelectedItems.Clear();
+            var current = rows.FirstOrDefault(row => ReferenceEquals(row.Image, image));
+            if (current is not null) ImageList.SelectedItem = current;
+        }
+
+        foreach (var row in rows) row.RefreshStatus();
+        UpdateImageActions();
+    }
+
+    private void UpdateImageActions()
+    {
+        int total = project?.Images.Count ?? 0;
+        int current = project is not null && image is not null ? project.Images.IndexOf(image) + 1 : 0;
+        int selectedCount = ImageList.SelectedItems.Count;
+        ImageCount.Text = selectedCount > 1 ? $"图片 {total} · 已选 {selectedCount}" :
+            current > 0 ? $"图片（{current} / {total}）" : $"图片（{total}）";
+        RemoveImagesButton.IsEnabled = selectedCount > 0;
+        UndoRemoveImagesButton.IsEnabled = project is not null && imageRemovalHistory.GetValueOrDefault(project)?.Count > 0;
+    }
+
+    private void OnImageClick(object sender, MouseButtonEventArgs e)
+    {
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0 || ImageList.SelectedItems.Count != 1 ||
+            e.OriginalSource is not DependencyObject origin || ItemsControl.ContainerFromElement(ImageList, origin) is not ListBoxItem item ||
+            item.Content is not ImageRow row || !ReferenceEquals(ImageList.SelectedItem, row)) return;
+        ShowImage(row.Image, preserveImageSelection: true);
+    }
+
+    private void OnRemoveImage(object sender, RoutedEventArgs e) => RemoveSelectedImages();
+
+    private void RemoveSelectedImages()
+    {
+        if (project is not { } currentProject) return;
+        var targets = ImageList.SelectedItems.OfType<ImageRow>().Select(row => row.Image).ToHashSet();
+        var removed = currentProject.Images.Select((item, index) => new RemovedImage(index, item))
+            .Where(entry => targets.Contains(entry.Image)).ToArray();
+        if (removed.Length == 0) return;
+
+        var categoryIds = removed.SelectMany(entry => entry.Image.Annotations).Select(item => item.ClassId).ToHashSet();
+        var categories = currentProject.Categories.Where(category => categoryIds.Contains(category.Id)).ToArray();
+        if (!Commit(() =>
+        {
+            foreach (var entry in removed.Reverse()) currentProject.Images.RemoveAt(entry.Index);
+        }, () =>
+        {
+            foreach (var entry in removed) currentProject.Images.Insert(entry.Index, entry.Image);
+        })) return;
+
+        if (!imageRemovalHistory.TryGetValue(currentProject, out var history))
+            imageRemovalHistory.Add(currentProject, history = new Stack<ImageRemoval>());
+        history.Push(new ImageRemoval(removed, categories));
+        foreach (var entry in removed) hiddenAnnotations.ExceptWith(entry.Image.Annotations);
+        if (image is null || targets.Contains(image))
+            LoadImage(currentProject.Images.Count == 0 ? null : currentProject.Images[Math.Min(removed[0].Index, currentProject.Images.Count - 1)]);
+        UpdateImageActions();
+        Hint.Text = $"已从项目移除 {removed.Length} 张图片。点「撤回移除」可恢复。";
+    }
+
+    private Func<string, ProjectImage?>? RemovedImageForImport()
+    {
+        if (project is not { } currentProject || !imageRemovalHistory.TryGetValue(currentProject, out var history)) return null;
+        var categories = currentProject.Categories.Select(category => category.Id).ToHashSet();
+        var removed = history.SelectMany(batch => batch.Images).Select(entry => entry.Image)
+            .Where(item => item.Annotations.All(annotation => categories.Contains(annotation.ClassId)))
+            .DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+        return id => removed.GetValueOrDefault(id);
+    }
+
+    private void OnUndoRemoveImages(object sender, RoutedEventArgs e)
+    {
+        if (project is not { } currentProject || !imageRemovalHistory.TryGetValue(currentProject, out var history)) return;
+        var existing = currentProject.Images.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        while (history.TryPeek(out var batch))
+        {
+            var entries = batch.Images.Where(entry => !existing.Contains(entry.Image.Id)).ToArray();
+            if (entries.Length > 0)
+            {
+                if (!RestoreImages(currentProject, batch, entries)) return;
+                history.Pop();
+                if (image is null) LoadImage(entries[0].Image);
+                UpdateImageActions();
+                Hint.Text = $"已恢复 {entries.Length} 张图片及其标注。";
+                return;
+            }
+            history.Pop();
+        }
+        UpdateImageActions();
+        Hint.Text = "图片已在项目中。";
+    }
+
+    private bool RestoreImages(AnnotationProject currentProject, ImageRemoval batch, RemovedImage[] entries)
+    {
+        var annotations = entries.SelectMany(entry => entry.Image.Annotations).ToArray();
+        var needed = annotations.Select(annotation => annotation.ClassId).ToHashSet();
+        var activeIds = currentProject.Categories.Select(category => category.Id).ToHashSet();
+        var missing = batch.Categories.Where(category => needed.Contains(category.Id) && !activeIds.Contains(category.Id)).ToArray();
+        var replacements = missing.ToDictionary(category => category.Id, category => currentProject.Categories.FirstOrDefault(active =>
+            string.Equals(active.Name, category.Name, StringComparison.OrdinalIgnoreCase)));
+        var added = missing.Where(category => replacements[category.Id] is null).ToArray();
+        var remapped = annotations.Where(annotation => replacements.GetValueOrDefault(annotation.ClassId) is not null)
+            .Select(annotation => (Annotation: annotation, Original: annotation.ClassId, Replacement: replacements[annotation.ClassId]!.Id)).ToArray();
+
+        return Commit(() =>
+        {
+            currentProject.Categories.AddRange(added);
+            foreach (var entry in remapped) entry.Annotation.ClassId = entry.Replacement;
+            foreach (var entry in entries) currentProject.Images.Insert(Math.Min(entry.Index, currentProject.Images.Count), entry.Image);
+        }, () =>
+        {
+            foreach (var entry in entries) currentProject.Images.Remove(entry.Image);
+            foreach (var entry in remapped) entry.Annotation.ClassId = entry.Original;
+            foreach (var category in added) currentProject.Categories.Remove(category);
+        });
+    }
+}

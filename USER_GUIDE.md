@@ -1,10 +1,10 @@
-# YoloHelper v1.5.3 使用说明
+# YoloHelper v1.5.4 使用说明
 
 YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、图片标注、数据集导出、模型训练和单张图片识别。支持矩形框检测、实例分割、关键点和旋转框四种任务。
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.5.3-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.5.3/YoloHelper-1.5.3-win-x64.zip)
+1. 下载 `YoloHelper-1.5.4-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.5.4/YoloHelper-1.5.4-win-x64.zip)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。首次部署需要联网。Miniconda 与普通 pip 依赖优先使用清华镜像，失败后回退官方源。PyTorch 从官方渠道获取。
@@ -18,6 +18,8 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 2. 导入 JPG、JPEG、PNG 或 BMP 图片。可以选择图片或文件夹，也可以把图片拖到画布。
 3. 在右侧添加目标类别并选中，例如「公交车」。在画布上标注，修改会自动保存。确认图片里没有需要标注的目标时，可勾选「负样本」。
 4. 点击「导出 YOLO」，可把图片、标签和 `data.yaml` 一起导出，供其他 YOLO 工具使用。
+
+图片列表支持 `Ctrl`+单击增减单张，`Shift`+单击选中连续范围，`Ctrl+A` 选中全部。点击「移除所选」直接将图片移出项目。图片列表有焦点时也可按 `Delete`。本次运行中可多次点击「撤回移除」，逐批恢复图片及标注。源图片文件会保留在原处。
 
 ### 自动标注
 
@@ -53,4 +55,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 训练完成后，点击「打开最近训练结果」。训练输出的模型在 `trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
 4. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。识别完成后可保存结果图。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.5.3 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.5.3)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.5.4 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.5.4)

@@ -116,7 +116,7 @@ public sealed class AnnotationProject
         }
     }
 
-    public ImportResult ImportFiles(IEnumerable<string> paths)
+    public ImportResult ImportFiles(IEnumerable<string> paths, Func<string, ProjectImage?>? findRemoved = null)
     {
         var added = new List<ProjectImage>();
         var errors = new List<string>();
@@ -131,6 +131,14 @@ public sealed class AnnotationProject
                 if (existing.Contains(id))
                 {
                     skipped++;
+                    continue;
+                }
+
+                if (findRemoved?.Invoke(id) is { } restored && File.Exists(GetImagePath(restored)))
+                {
+                    Images.Add(restored);
+                    added.Add(restored);
+                    existing.Add(id);
                     continue;
                 }
 
