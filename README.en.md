@@ -54,7 +54,7 @@ Bounding box detection uses one tool for drawing and editing. Select a class and
 
 With an annotation project open, press `Ctrl+Alt+F` to capture the monitor under the pointer or `Ctrl+Alt+S` to select a region. Both add images to the project. Change either shortcut under **Hotkeys**.
 
-Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelper installs OSAM and CPU ONNX Runtime and downloads models on first use. It processes images locally. [OSAM](https://github.com/wkentaro/osam)
+Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelper installs missing components and downloads models on first use. When using an existing Python environment, it installs any missing components under `auto-label` in the workspace. It processes images locally. [OSAM](https://github.com/wkentaro/osam)
 
 ## Model training
 
@@ -110,12 +110,12 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.14.1 -ZipPath .\YoloHelper-1.14.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.14.2 -ZipPath .\YoloHelper-1.14.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Then run the Gitee sync command in PowerShell 7.4 or later. On Windows, run `-StoreCredential` once and enter the token at the local masked prompt. Future syncs read it from Windows Credential Manager for the same user. You can also supply `GITEE_TOKEN`. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.14.1 -ReleaseDirectory C:\YoloHelperRelease\v1.14.1
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.14.2 -ReleaseDirectory C:\YoloHelperRelease\v1.14.2
 ```

@@ -282,18 +282,10 @@ public sealed partial class EnvironmentService
         return ready;
     }
 
-    public async Task PrepareAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
+    public async Task<string?> PrepareAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
     {
-        if (!status.IsManaged)
-        {
-            if (await CheckAutoAnnotationAsync(status, log, ct)) return;
-            throw new InvalidOperationException(T(
-                "已有环境缺少兼容的自动标注组件。可使用 YOLO 权重自动标注，或部署 YoloHelper 环境后使用划线、文字提示和框选。",
-                "The existing environment lacks compatible auto-labeling components. Use YOLO weights, or deploy the YoloHelper environment for stroke, text, and box prompts."));
-        }
-
-        if (!string.Equals(status.Prefix, _prefix, StringComparison.OrdinalIgnoreCase) ||
-            !File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
+        if (status.IsManaged && (!string.Equals(status.Prefix, _prefix, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe"))))
         {
             throw new InvalidOperationException(T(
                 "请先部署 YoloHelper 的 yolov8 环境，再使用自动标注。",
@@ -314,25 +306,66 @@ public sealed partial class EnvironmentService
         }
         using var heldLock = preparationLock;
 
-        bool ready = await CheckAutoAnnotationAsync(status, log, ct);
-        if (ready) return;
-
-        log(T("正在安装自动标注组件。首次使用需要联网。", "Installing auto-labeling components. The first use requires an internet connection."));
-        if (await InstallPipAsync(status, [$"osam=={OsamVersion}", $"onnxruntime=={OnnxRuntimeVersion}", "gdown>=6.5,<7"], log, ct) != 0)
+        string? packagesDirectory = null;
+        if (!status.IsManaged)
         {
-            throw new InvalidOperationException(T(
-                "未能安装自动标注组件。请检查网络连接后重试。",
-                "Could not install the auto-labeling components. Check your internet connection and try again."));
+            string interpreter = Path.GetFullPath(status.PythonExecutable).ToUpperInvariant();
+            string cacheKey = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+                $"{interpreter}|{File.GetLastWriteTimeUtc(status.PythonExecutable).Ticks}|{OsamVersion}|{OnnxRuntimeVersion}")));
+            packagesDirectory = Path.Combine(_root, "auto-label", "deps", cacheKey);
+            if (Directory.Exists(packagesDirectory) &&
+                await CheckAutoAnnotationAsync(status, log, ct, packagesDirectory)) return packagesDirectory;
         }
-        if (!await CheckAutoAnnotationAsync(status, log, ct))
+        if (await CheckAutoAnnotationAsync(status, log, ct)) return null;
+
+        string? staging = packagesDirectory is null ? null : $"{packagesDirectory}-{Guid.NewGuid():N}.tmp";
+        string[] packages = [$"osam=={OsamVersion}", $"onnxruntime=={OnnxRuntimeVersion}", "gdown>=6.5,<7"];
+        if (staging is not null)
         {
-            throw new InvalidOperationException(T(
-                "自动标注组件安装后未能通过验证。请检查日志后重试。",
-                "The auto-labeling components failed verification after installation. Check the log and try again."));
+            Directory.CreateDirectory(staging);
+            packages = ["--target", staging, "--upgrade", "--only-binary=:all:", .. packages];
+        }
+        try
+        {
+            log(T("正在安装自动标注组件。首次使用需要联网。", "Installing auto-labeling components. The first use requires an internet connection."));
+            string? diagnostic = null;
+            void Report(string line)
+            {
+                if (line.Contains("error", StringComparison.OrdinalIgnoreCase)) diagnostic = line;
+                log(line);
+            }
+            if (await InstallPipAsync(status, packages, Report, ct) != 0)
+                throw new InvalidOperationException(T(
+                    "自动标注组件安装失败。请检查网络和所选环境的 pip。当前组件支持 64 位 Python 3.10–3.13。",
+                    "Could not install the auto-labeling components. Check the network and pip in the selected environment. These components support 64-bit Python 3.10–3.13.") +
+                    (diagnostic is null ? "" : $"\n\n{diagnostic}"));
+
+            diagnostic = null;
+            if (!await CheckAutoAnnotationAsync(status, Report, ct, staging, verifyWorkerImports: staging is not null))
+                throw new InvalidOperationException(T(
+                    "自动标注组件安装后未能通过验证。",
+                    "The auto-labeling components failed verification after installation.") +
+                    (diagnostic is null ? "" : $"\n\n{diagnostic}"));
+            if (staging is not null && packagesDirectory is not null)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (Directory.Exists(packagesDirectory)) Directory.Delete(packagesDirectory, recursive: true);
+                Directory.Move(staging, packagesDirectory);
+            }
+            return packagesDirectory;
+        }
+        finally
+        {
+            if (staging is not null)
+            {
+                try { Directory.Delete(staging, recursive: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
 
-    private static async Task<bool> CheckAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
+    private static async Task<bool> CheckAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct,
+        string? packagesDirectory = null, bool verifyWorkerImports = false)
     {
         const string probe = """
             import sys
@@ -340,19 +373,28 @@ public sealed partial class EnvironmentService
             from packaging.version import Version
 
             try:
-                if (version('osam'), version('onnxruntime')) != tuple(sys.argv[1:]):
+                if (version('osam'), version('onnxruntime')) != tuple(sys.argv[1:3]):
                     sys.exit(1)
                 if not Version('6.5') <= Version(version('gdown')) < Version('7'):
                     sys.exit(1)
             except PackageNotFoundError:
                 sys.exit(1)
 
+            if len(sys.argv) > 3:
+                import cv2
+                import torch
+                import ultralytics
+            import gdown
             import onnxruntime
             import osam
             if 'CPUExecutionProvider' not in onnxruntime.get_available_providers():
                 sys.exit(1)
             """;
-        return await RunAsync(CreatePythonStartInfo(status, ["-c", probe, OsamVersion, OnnxRuntimeVersion]), log, ct) == 0;
+        var start = CreatePythonStartInfo(status, ["-c", probe, OsamVersion, OnnxRuntimeVersion]);
+        if (packagesDirectory is not null)
+            start.Environment["PYTHONPATH"] = packagesDirectory;
+        if (verifyWorkerImports) start.ArgumentList.Add("--check-worker");
+        return await RunAsync(start, log, ct) == 0;
     }
 
     public static ProcessStartInfo CreatePythonStartInfo(EnvironmentStatus status, IEnumerable<string> arguments) =>

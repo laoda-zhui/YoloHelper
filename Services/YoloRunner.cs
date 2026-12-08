@@ -161,6 +161,10 @@ internal static partial class YoloRunner
                 "annotate", "--task", task.ToString().ToLowerInvariant(), "--image", image, "--output", output,
                 "--confidence", confidence.ToString(CultureInfo.InvariantCulture), "--device", device
             };
+            string? packagesDirectory = null;
+            if (model is null && (prompt is not null || region is not null || stroke is not null))
+                packagesDirectory = await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct)
+                    .ConfigureAwait(false);
             if (model is not null)
             {
                 var modelCopy = Path.Combine(job, "model.pt");
@@ -169,12 +173,10 @@ internal static partial class YoloRunner
             }
             else if (prompt is not null)
             {
-                await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct).ConfigureAwait(false);
                 arguments.AddRange(["--prompt", prompt]);
             }
             else if (region is not null)
             {
-                await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct).ConfigureAwait(false);
                 var bounds = region.Bounds;
                 arguments.Add("--box");
                 arguments.AddRange(new[] { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom }.Select(value => value.ToString(CultureInfo.InvariantCulture)));
@@ -182,7 +184,6 @@ internal static partial class YoloRunner
             }
             else if (stroke is not null)
             {
-                await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct).ConfigureAwait(false);
                 var strokeFile = Path.Combine(job, "stroke.json");
                 await File.WriteAllTextAsync(strokeFile, JsonSerializer.Serialize(stroke.Points.Select(point => new[] { point.X, point.Y })), ct)
                     .ConfigureAwait(false);
@@ -190,7 +191,7 @@ internal static partial class YoloRunner
             }
             else throw new ArgumentException(T("请选择自动标注方式。", "Choose an auto-labeling method."));
 
-            await RunAsync(environment, arguments, log, null, null, ct).ConfigureAwait(false);
+            await RunAsync(environment, arguments, log, null, null, ct, packagesDirectory).ConfigureAwait(false);
             if (!File.Exists(output)) throw new InvalidOperationException(T(
                 "自动标注结束后未找到候选结果。",
                 "Auto-labeling finished without producing candidate annotations."));
@@ -217,11 +218,12 @@ internal static partial class YoloRunner
     }
 
     private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IEnumerable<string> arguments,
-        Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct)
+        Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null)
     {
         ct.ThrowIfCancellationRequested();
         var script = Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py");
         var start = EnvironmentService.CreatePythonStartInfo(environment, ["-u", script, .. arguments]);
+        if (packagesDirectory is not null) start.Environment["PYTHONPATH"] = packagesDirectory;
         start.StandardOutputEncoding = Encoding.UTF8;
         start.StandardErrorEncoding = Encoding.UTF8;
         start.Environment["PYTHONUTF8"] = "1";

@@ -1,4 +1,4 @@
-# YoloHelper v1.14.1 使用说明
+# YoloHelper v1.14.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.14.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.14.1) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载 `YoloHelper-1.14.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。Gitee 同步对应版本后也可下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.14.2) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -85,7 +85,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 | 框选一个目标生成轮廓 | 实例分割 | 填写类别后，在画布上框住一个目标 |
 | 使用已训练的 YOLO 模型 | 四种任务 | 从训练历史选择模型，或选择同任务的本地 `.pt` 权重 |
 
-检查候选框或轮廓，点击「应用所选」或在画布上按 `Enter` 应用划线候选。划线时尽量让短线留在目标内部，也可以在目标上点一下。应用或丢弃候选后可以继续划下一个目标。按 `Esc` 退出划线模式。划线和框选首次需要联网下载约 40 MiB 的模型，之后可离线运行，图片在本机处理。
+检查候选框或轮廓，点击「应用所选」或在画布上按 `Enter` 应用划线候选。划线时尽量让短线留在目标内部，也可以在目标上点一下。应用或丢弃候选后可以继续划下一个目标。按 `Esc` 退出划线模式。首次联网使用时，程序会自动安装缺少的标注组件。划线和框选需要约 40 MiB 的模型，已缓存时会直接读取。使用已有 Python 环境时，缺少的组件会安装在工作目录的 `auto-label` 下。准备完成后可离线运行，图片在本机处理。
 
 ### 截图和快捷键
 
@@ -121,4 +121,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 在「检测后动作」中选择左键点击、右键点击或按指定按键，再从「触发类别」下拉列表选择。优先显示项目和模型共有的类别，外部模型也可以直接选择权重中的类别。选「按指定按键」时，点录入按钮后直接按下单键或组合键，例如 `Ctrl+Shift+A`。冲突时会提示重新录入。鼠标点击落在检测到的目标中心。触发方式可设为「出现时执行一次」，或「持续出现时重复」并设置 200–10000 毫秒的间隔。
 4. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.14.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.14.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.14.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.14.2)
