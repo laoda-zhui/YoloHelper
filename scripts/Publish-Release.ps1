@@ -1,0 +1,237 @@
+#Requires -Version 7.4
+[CmdletBinding()]
+param(
+    [string]$ReleaseDirectory,
+    [string]$ReleaseNotesPath,
+    [string]$EnglishReleaseNotesPath,
+    [string]$Dotnet,
+    [string]$GitHubCli,
+    [string]$UltralyticsArchive,
+    [switch]$BuildOnly
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$repo = Split-Path -Parent $PSScriptRoot
+$github = 'laoda-zhui/YoloHelper'
+$base = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'YoloHelperRelease'
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
+
+function Invoke-Git([Parameter(ValueFromRemainingArguments)][string[]]$Arguments) {
+    $output = & git -C $repo @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Git failed: $($Arguments[0])." }
+    $output
+}
+
+function Invoke-Gh([string[]]$Arguments, [switch]$AllowMissing) {
+    $output = (& $gh @Arguments 2>&1) -join "`n"
+    if ($LASTEXITCODE -ne 0) {
+        if ($AllowMissing -and $output.Trim() -eq 'release not found') { return $null }
+        throw "GitHub CLI failed: $output"
+    }
+    $output
+}
+
+function Get-GitHubRelease {
+    $json = Invoke-Gh @('release', 'view', $version, '--repo', $github, '--json', 'tagName,isDraft,isPrerelease,assets') -AllowMissing
+    if ($json) { $json | ConvertFrom-Json -AsHashtable }
+}
+
+function Get-LatestTag {
+    $json = Invoke-Gh @('release', 'view', '--repo', $github, '--json', 'tagName') -AllowMissing
+    if ($json) { ($json | ConvertFrom-Json).tagName }
+}
+
+function Get-AssetMetadata([string]$Directory) {
+    $assets = [ordered]@{}
+    foreach ($name in $names) {
+        $file = Get-Item -LiteralPath (Join-Path $Directory $name)
+        if ($file -isnot [IO.FileInfo] -or $file.Length -le 0) { throw "Missing or empty release file: $name." }
+        $assets[$name] = @{
+            size = $file.Length
+            sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    }
+    $assets
+}
+
+function Find-MissingGitHubAssets($Release) {
+    if ($Release.tagName -cne $version -or $Release.isPrerelease -ne $false) { throw "Invalid GitHub release for $version." }
+    foreach ($name in $names) {
+        $matches = @($Release.assets | Where-Object { $_.name -ieq $name })
+        if ($matches.Count -eq 0) { $name; continue }
+        if ($matches.Count -eq 1 -and $Release.isDraft -and $matches[0].name -ceq $name -and
+            $matches[0].state -ceq 'starter') {
+            # A failed GitHub upload can leave an empty starter asset in a draft.
+            Invoke-Gh @('release', 'delete-asset', $version, $name, '--repo', $github, '--yes') | Out-Null
+            $name
+            continue
+        }
+        $asset = $matches[0]
+        if ($matches.Count -ne 1 -or $asset.name -cne $name -or $asset.state -cne 'uploaded' -or
+            $asset.size -ne $assets[$name].size -or $asset.digest -cne "sha256:$($assets[$name].sha256)") {
+            throw "GitHub has a conflicting release asset: $name. The published file was preserved."
+        }
+    }
+}
+
+if (Invoke-Git status --porcelain) { throw 'Commit the release changes before publishing.' }
+$commit = Invoke-Git rev-parse HEAD
+$projectVersion = ([xml](Get-Content -LiteralPath (Join-Path $repo 'YOLOStudio.csproj') -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+$version = "v$projectVersion"
+if ($version -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Expected an app version in X.Y.Z format.' }
+$tag = "refs/tags/$version"
+$names = @("YoloHelper-$projectVersion-win-x64.zip", 'YoloHelper-update.json', 'USER_GUIDE.md', 'release-notes.md')
+if (!$ReleaseDirectory) { $ReleaseDirectory = Join-Path $base $version }
+$directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReleaseDirectory)
+$receiptPath = Join-Path $directory 'release-receipt.json'
+
+if (!$BuildOnly) {
+    if ((Invoke-Git branch --show-current) -cne 'main') { throw 'Run publication from the main branch.' }
+    $origin = Invoke-Git config --get remote.origin.url
+    $pushUrl = & git -C $repo config --get-all remote.origin.pushurl
+    foreach ($url in @($origin) + @($pushUrl)) {
+        if ($url -cnotin @("https://github.com/$github.git", "https://github.com/$github")) {
+            throw 'The configured origin must be the official GitHub repository over HTTPS.'
+        }
+    }
+    if (!$GitHubCli) {
+        $localGh = Join-Path $base 'tools/gh/gh.exe'
+        $GitHubCli = if (Test-Path -LiteralPath $localGh -PathType Leaf) { $localGh } else { 'gh' }
+    }
+    $gh = (Get-Command -Name $GitHubCli -CommandType Application).Source
+    Invoke-Gh @('auth', 'status', '--active', '--hostname', 'github.com') | Out-Null
+    if ([string]::IsNullOrWhiteSpace($env:GITEE_TOKEN)) {
+        . (Join-Path $PSScriptRoot 'GiteeCredential.ps1')
+        if (-not (Read-YoloHelperGiteeCredential)) { throw 'Save the Gitee token with Sync-GiteeRelease.ps1 -StoreCredential first.' }
+    }
+    $latest = Get-LatestTag
+    if ($latest) {
+        if ($latest -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Unexpected GitHub Latest tag: $latest." }
+        if ([version]$latest.Substring(1) -gt [version]$projectVersion) {
+            throw "GitHub Latest ($latest) is newer than $version."
+        }
+    }
+    $githubRelease = Get-GitHubRelease
+    $refs = @{}
+    foreach ($line in (Invoke-Git ls-remote origin refs/heads/main $tag "$tag^{}")) {
+        $object, $ref = $line -split '\s+', 2
+        $refs[$ref] = $object
+    }
+    $remoteTag = $refs[$tag]
+    if ($remoteTag -and ($refs["$tag^{}"] ?? $remoteTag) -cne $commit) { throw "GitHub tag $version points to another commit." }
+    $localTag = & git -C $repo rev-parse --verify --quiet "$tag^{commit}"
+    if ($localTag -and $localTag -cne $commit) { throw "Local tag $version points to another commit." }
+    if ($githubRelease -and !$remoteTag) { throw "GitHub release $version has no verified tag." }
+}
+
+if (Test-Path -LiteralPath $directory) {
+    if (!(Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
+        throw "Release directory has no build receipt: $directory. Use a new folder for a fresh build."
+    }
+    $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+    if ($receipt.version -cne $version -or $receipt.commit -cne $commit) { throw 'Local artifacts were built for another version or commit.' }
+    $assets = Get-AssetMetadata $directory
+    foreach ($name in $names) {
+        if ($receipt.assets[$name].sha256 -cne $assets[$name].sha256 -or $receipt.assets[$name].size -ne $assets[$name].size) {
+            throw "Local release file changed after packaging: $name."
+        }
+    }
+    Write-Host "Reusing verified local files for $version"
+} else {
+    if ($githubRelease -and !$githubRelease.isDraft) { throw "GitHub $version is already public. Resume with its original local release directory." }
+    $historyPath = Join-Path $PSScriptRoot 'release-history.json'
+    $historyEntry = if (Test-Path -LiteralPath $historyPath -PathType Leaf) {
+        @(Get-Content -LiteralPath $historyPath -Raw | ConvertFrom-Json -AsHashtable) | Where-Object version -CEQ $version
+    }
+    if ($ReleaseNotesPath -or $EnglishReleaseNotesPath) {
+        if (!$ReleaseNotesPath -or !$EnglishReleaseNotesPath) { throw 'Provide both release notes files.' }
+        $zh = $utf8.GetString([IO.File]::ReadAllBytes((Get-Item -LiteralPath $ReleaseNotesPath).FullName)).Trim([char]0xFEFF).Trim()
+        $en = $utf8.GetString([IO.File]::ReadAllBytes((Get-Item -LiteralPath $EnglishReleaseNotesPath).FullName)).Trim([char]0xFEFF).Trim()
+    } else {
+        $zh = $historyEntry.notes
+        $en = $historyEntry.notes_en
+    }
+    if ([string]::IsNullOrWhiteSpace($zh) -or [string]::IsNullOrWhiteSpace($en)) {
+        throw "Add Chinese and English notes for $version to scripts/release-history.json."
+    }
+
+    if (!$Dotnet) {
+        $localDotnet = Join-Path $base 'tools/dotnet/dotnet.exe'
+        $Dotnet = if (Test-Path -LiteralPath $localDotnet -PathType Leaf) { $localDotnet } else { 'dotnet' }
+    }
+    $parent = [IO.Directory]::CreateDirectory((Split-Path -Parent $directory)).FullName
+    $stage = [IO.Directory]::CreateDirectory((Join-Path $parent ".$version-$([Guid]::NewGuid().ToString('N')).tmp")).FullName
+    try {
+        $package = @{ Version = $version; ReleaseDirectory = $stage; Dotnet = $Dotnet }
+        if ($UltralyticsArchive) { $package['UltralyticsArchive'] = $UltralyticsArchive }
+        & (Join-Path $PSScriptRoot 'New-PortablePackage.ps1') @package | Out-Host
+        $zhPath = Join-Path $stage 'release-notes.zh-CN.md'
+        $enPath = Join-Path $stage 'release-notes.en.md'
+        [IO.File]::WriteAllText($zhPath, $zh, $utf8)
+        [IO.File]::WriteAllText($enPath, $en, $utf8)
+        [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'), "## 简体中文`n`n$zh`n`n## English`n`n$en`n", $utf8)
+        Copy-Item -LiteralPath (Join-Path $repo 'USER_GUIDE.md') -Destination $stage
+        $manifest = @{
+            Version = $version; ZipPath = (Join-Path $stage $names[0])
+            ReleaseNotesPath = $zhPath; EnglishReleaseNotesPath = $enPath
+        }
+        if (Test-Path -LiteralPath $historyPath -PathType Leaf) { $manifest['HistoryPath'] = $historyPath }
+        & (Join-Path $PSScriptRoot 'New-UpdateManifest.ps1') @manifest | Out-Null
+        $assets = Get-AssetMetadata $stage
+        $receipt = [ordered]@{ version = $version; commit = $commit; assets = $assets }
+        [IO.File]::WriteAllText((Join-Path $stage 'release-receipt.json'), ($receipt | ConvertTo-Json -Depth 5), $utf8)
+        if ((Invoke-Git rev-parse HEAD) -cne $commit -or (Invoke-Git status --porcelain)) {
+            throw 'The checkout changed during packaging. Run the build again from the intended commit.'
+        }
+        [IO.Directory]::Move($stage, $directory)
+    } finally {
+        if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
+    }
+}
+
+Write-Host "Release files: $directory"
+if ($BuildOnly) { return }
+
+$push = @()
+if ($refs['refs/heads/main'] -cne $commit) { $push += "${commit}:refs/heads/main" }
+if (!$remoteTag) {
+    if (!$localTag) { Invoke-Git tag $version $commit }
+    $push += $tag
+}
+if ($push.Count) {
+    $credential = 'credential.https://github.com.helper=!"' + ($gh -replace '\\','/') + '" auth git-credential'
+    $previousPrompt = $env:GIT_TERMINAL_PROMPT
+    try {
+        $env:GIT_TERMINAL_PROMPT = '0'
+        Invoke-Git -c 'credential.https://github.com.helper=' -c $credential push --atomic origin @push
+    } finally { $env:GIT_TERMINAL_PROMPT = $previousPrompt }
+}
+
+if (!$githubRelease) {
+    $notes = Join-Path $directory 'release-notes.md'
+    Invoke-Gh @('release', 'create', $version, '--repo', $github, '--verify-tag', '--draft', '--title',
+        "YoloHelper $version", '--notes-file', $notes) | Out-Host
+    $githubRelease = Get-GitHubRelease
+}
+$names = $names[0..2]
+$missing = @(Find-MissingGitHubAssets $githubRelease)
+if ($missing.Count) {
+    if (!$githubRelease.isDraft) { throw "GitHub $version is public and missing release files." }
+    Write-Host "Uploading GitHub: $($missing -join ', ')"
+    $paths = @($missing | ForEach-Object { Join-Path $directory $_ })
+    Invoke-Gh (@('release', 'upload', $version, '--repo', $github) + $paths) | Out-Host
+    $githubRelease = Get-GitHubRelease
+    if (@(Find-MissingGitHubAssets $githubRelease).Count) { throw 'GitHub draft is missing verified attachments.' }
+}
+if ($githubRelease.isDraft -or $latest -cne $version) {
+    $currentLatest = Get-LatestTag
+    if ($currentLatest -and [version]$currentLatest.Substring(1) -gt [version]$projectVersion) {
+        throw "GitHub Latest advanced to $currentLatest during publication."
+    }
+    Invoke-Gh @('release', 'edit', $version, '--repo', $github, '--draft=false', '--latest') | Out-Host
+}
+if ((Get-LatestTag) -cne $version) { throw "GitHub Latest did not advance to $version." }
+Write-Host "GitHub published: https://github.com/$github/releases/tag/$version"
+& (Join-Path $PSScriptRoot 'Sync-GiteeRelease.ps1') -Version $version -ReleaseDirectory $directory -NonInteractive
+Write-Host "Gitee published: https://gitee.com/laodazhui/yolo-helper/releases/tag/$version"

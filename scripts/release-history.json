@@ -1,0 +1,126 @@
+[
+  {
+    "version": "v1.15.0",
+    "notes": "- 热更新直接下载可获取的最新版本，并按版本顺序显示本机尚未安装的各版更新日志。\n- 新增一键发布脚本，打包后依次发布 GitHub 和 Gitee。中断后重跑可复用本地文件，续传未完成的步骤。",
+    "notes_en": "- Download the newest available version directly and show the release notes for each version since the installed one.\n- Publish to GitHub and Gitee from one script. Rerun after an interruption to reuse the local build and resume unfinished steps."
+  },
+  {
+    "version": "v1.14.2",
+    "notes": "- 使用已有 Python 环境时，划线、框选和文字提示会自动补齐缺少的自动标注组件，再按需下载模型。\n- 缺少的组件安装在工作目录的 auto-label 下。所选的 Python 环境继续用于训练和识别。",
+    "notes_en": "- Automatically install missing auto-labeling dependencies when using stroke, box, or text prompts with an existing Python environment. Download the model when needed.\n- Store missing components under auto-label in the workspace. Training and prediction continue to use the selected Python environment."
+  },
+  {
+    "version": "v1.14.1",
+    "notes": "- 修复应用内弹窗四角的黑边。\n- 窗口实时识别新增鼠标点选。点击鼠标图标后点目标窗口，也可拖过去松开。\n- 检测动作从下拉列表选择触发类别，优先显示项目和模型共有的类别。\n- 直接录入单键或 Ctrl、Alt、Shift 组合。截图、停止识别、系统保留及可检测的全局热键冲突会给出提示。\n- 修复 Alt+F4 关闭窗口点选后无法再次点选的问题。",
+    "notes_en": "- Remove dark artifacts from the rounded corners of in-app dialogs.\n- Pick a live-prediction target on the screen by clicking the mouse icon and then the target, or dragging the icon to the window.\n- Select a trigger class from a list. Classes shared by the project and the model are shown first.\n- Record a single key or a combination with Ctrl, Alt, or Shift. Conflicts with capture or stop shortcuts, reserved keys, and detectable global hotkeys are reported.\n- Allow the window picker to reopen after it is closed with Alt+F4."
+  },
+  {
+    "version": "v1.14.0",
+    "notes": "- 修复应用内弹窗四角的黑边。\n- 窗口实时识别新增鼠标点选。点击鼠标图标后点目标窗口，也可拖过去松开。\n- 检测动作从下拉列表选择触发类别，优先显示项目和模型共有的类别。\n- 直接录入单键或 Ctrl、Alt、Shift 组合。截图、停止识别、系统保留及可检测的全局热键冲突会给出提示。",
+    "notes_en": "- Remove dark artifacts from the rounded corners of in-app dialogs.\n- Pick a live-prediction target on the screen by clicking the mouse icon and then the target, or dragging the icon to the window.\n- Select a trigger class from a list. Classes shared by the project and the model are shown first.\n- Record a single key or a combination with Ctrl, Alt, or Shift. Conflicts with capture or stop shortcuts, reserved keys, and detectable global hotkeys are reported."
+  },
+  {
+    "version": "v1.13.2",
+    "notes": "- 修复导入已标注数据集时的图片编号误报。编号相同的 PNG 即使因重新编码而有不同字节，只要解码后的像素一致，也可以导入。\n- 同编号、不同画面的文件仍会停止导入，并保留原数据集与项目。重复图片的现有标注继续保留，待标注图片可以补上标注。",
+    "notes_en": "- Fix false image ID conflicts when importing labeled datasets. PNGs with the same ID can have different file bytes after re-encoding. The importer now accepts them when their decoded pixels match.\n- Images with the same ID and different pixels still stop the import. The source dataset and project are preserved. Existing labels are kept, and unlabeled images can receive imported annotations."
+  },
+  {
+    "version": "v1.13.1",
+    "notes": "- 检查更新、环境检测、错误提示和确认弹窗统一采用 YoloHelper 主题。长提示支持滚动和复制。\n- 新建项目、删除项目、导入数据集、自动标注、截图热键和其他应用内窗口采用统一标题栏、圆角和按钮。\n- 永久删除保留红色按钮。停止运行中的任务并退出时，默认聚焦「取消」。",
+    "notes_en": "- Apply the YoloHelper theme to update checks, environment results, errors, and confirmations. Long messages can be scrolled and copied.\n- Use consistent title bars, rounded corners, and buttons across project, import, auto-labeling, screenshot shortcuts, and other in-app dialogs.\n- Keep the delete button red and focus Cancel by default when confirming whether to stop a running task and exit."
+  },
+  {
+    "version": "v1.13.0",
+    "notes": "- 矩形框检测和实例分割项目的自动标注新增「划线选中目标」。选择类别后，在物体内部划一小段或点一下即可生成候选框或轮廓。\n- 检查候选后可按 Enter 或点击「应用所选」保存。应用或丢弃后可继续划线，按 Esc 退出。\n- 首次使用需下载约 40 MiB 的分割模型。下载后可离线标注。",
+    "notes_en": "- Auto-label with a stroke in bounding box and instance segmentation projects. Choose a class, then draw a short line or click inside the object to suggest a box or outline.\n- Press Enter or choose Apply selected to save a reviewed suggestion. Keep marking after applying or discarding it. Press Esc to exit.\n- The first use downloads about 40 MiB of segmentation weights. Subsequent labeling can run offline."
+  },
+  {
+    "version": "v1.12.0",
+    "notes": "- 标注页新增「导入数据集」，可导入 YoloHelper 之前导出的图片、类别和标注，合并到当前项目。\n- 导入前可核对原位置和目标路径。导入成功后，完整数据集会移入项目的 `datasets` 目录，原位置的文件夹会移走。\n- 导入时显示阶段和百分比。保存前可取消。对于重复图片，项目现有标注会保留，待标注图片可补充数据集里的标注。",
+    "notes_en": "- Import images, classes, and labels from an existing YoloHelper export into the current annotation project.\n- Review the source and destination before confirming. The entire dataset folder moves into the project’s `datasets` directory on success.\n- Track progress during the import and cancel before saving begins. Keep existing labels for duplicate images and fill in labels for pending images."
+  },
+  {
+    "version": "v1.11.1",
+    "notes": "- 项目管理新增「删除项目」。确认弹窗显示项目名称、完整路径和删除范围，默认选中「取消」。\n- 确认后永久删除项目目录内的标注、图片副本、训练与识别结果，并刷新项目列表和模型历史。",
+    "notes_en": "- Project management now has a Delete project action. The confirmation dialog shows the project name, full path, and what will be removed, with Cancel as the default.\n- Confirming permanently removes the project folder, its annotations, image copies, training outputs, and prediction results. Project lists and model history refresh automatically."
+  },
+  {
+    "version": "v1.11.0",
+    "notes": "- 应用启动和手动检查更新时优先访问 Gitee 镜像。Gitee 暂未同步或连接失败时，会检查 GitHub。\n- 更新包仍会校验文件大小和 SHA-256。下载或校验失败时，会从另一个发布源尝试下载同版本。\n- 旧版如果连不上 GitHub，请手动下载并完整解压新版，再运行 `YoloHelper.exe`。可继续使用已有工作目录和项目。",
+    "notes_en": "- Startup and manual update checks now prefer the Gitee mirror. The app checks GitHub if the mirror is unreachable or has yet to receive a release.\n- The updater still verifies the package size and SHA-256. If download or verification fails, it tries the same version from the other source.\n- If an older version cannot reach GitHub, download and fully extract the new portable package once, then run `YoloHelper.exe`. You can keep your existing workspace and projects."
+  },
+  {
+    "version": "v1.10.2",
+    "notes": "## 简体中文\n\n- 矩形框检测的绘制和调整合并。点击框或右侧标注条目显示调整手柄，拖框移动，拖手柄缩放。\n- 从空白处拖动可直接画新框。要从已有框内开始，可按住 Shift 拖动。\n- 单击只选择标注。移动和缩放后仍可撤销、重做。",
+    "notes_en": "## English\n\n- Draw and edit detection boxes in the same workspace. Select a box or its annotation entry to reveal handles. Drag the box to move it or a handle to resize it.\n- Drag from empty space to draw. Hold Shift while dragging to start a box inside another one.\n- A click selects the annotation. Moves and resizes can be undone and redone."
+  },
+  {
+    "version": "v1.10.1",
+    "notes": "## 简体中文\n\n- 窗口实时识别可通过滑块或数值输入设置置信度阈值，范围为 0 到 1（含两端），默认 0.40。\n- 置信度阈值同时用于预览结果和基于检测的动作触发。",
+    "notes_en": "## English\n\n- Set confidence for live window prediction with a slider or numeric entry. The range includes 0 and 1, and the default is 0.40.\n- The confidence threshold applies to both the preview and detection-triggered actions."
+  },
+  {
+    "version": "v1.10.0",
+    "notes": "## 简体中文\n\n- 左侧新增「项目」页。可新建项目、查看完整路径、进入标注或训练，并打开项目文件、图片、训练和识别目录。\n- 新项目单独存放在工作目录的 projects 下。中文名称转为拼音目录，同名自动编号，界面显示原项目名称。\n- 新训练结果和使用项目历史模型生成的单图识别结果归入对应项目。旧项目目录及历史模型可继续使用。",
+    "notes_en": "## English\n\n- Use the Projects page to create a project, view its path, open annotation or training, and browse project data, images, training runs, and predictions.\n- Each new project gets a folder under the workspace's projects directory. Chinese names use Pinyin on disk, with numeric suffixes for duplicates. The app displays the original name.\n- New training runs and image predictions made with a project model are stored with that project. Existing project folders and training history remain accessible."
+  },
+  {
+    "version": "v1.9.2",
+    "notes": "## 简体中文\n\n- 训练参数默认展开，可直接填写训练轮数、图片尺寸和批量大小。\n- 根据已标注图片、负样本数量、YOLOv8 模型大小和 CPU/CUDA 给出起步建议。实际训练使用输入框里的值。\n- 停留在参数旁的「?」可查看含义、取值和调整时机。",
+    "notes_en": "## English\n\n- Training parameters are expanded by default so epochs, image size, and batch size are easy to find.\n- Suggested starting values use the count of labeled images and negatives, the YOLOv8 model size, and CPU or CUDA. Training uses the values you enter.\n- Hover over a question mark next to a parameter to see what it means and when to change it."
+  },
+  {
+    "version": "v1.9.1",
+    "notes": "## 简体中文\n\n- 标注时切换图片会恢复「适应」缩放，并重置画布滚动位置。\n- 右下角的图片列表按「待标注」和「已标注」分组，显示各组数量。保存标注或标记负样本会自动更新分组。\n- 图片列表继续支持跨组多选、批量移除与撤回移除。",
+    "notes_en": "## English\n\n- Switching annotation images fits the new image to the canvas and resets scrolling.\n- The image list groups unlabeled and labeled images with counts. Saving an annotation or marking a negative sample updates its group automatically.\n- Selection across groups, bulk removal, and undo removal are supported."
+  },
+  {
+    "version": "v1.9.0",
+    "notes": "## 简体中文\n\n- 在「训练模型」选择训练结果或本地 .pt 权重，导出固定输入尺寸为 640 × 640 的 ONNX。支持检测、分割、关键点和旋转框。\n- 在「图片识别」选择模型后，点「窗口实时识别」，选定要预览的窗口。将目标窗口切到前台并保持内容完整可见。\n- 可按检测类别触发左键、右键或指定按键。支持目标出现时执行一次，或持续检测到时按设定间隔重复。默认仅预览，按 Ctrl+Alt+F12 可停止。",
+    "notes_en": "## English\n\n- Export a training result or local .pt weights to ONNX from Model training. The input size is fixed at 640 × 640. Detection, segmentation, keypoints, and oriented boxes are supported.\n- In Image prediction, choose a model and select Live window prediction. Bring the selected window to the foreground and keep it fully visible.\n- Optionally trigger a left click, right click, or key press for a model class. Run once per appearance or repeat at a configurable interval while detected. Live prediction defaults to preview only. Press Ctrl+Alt+F12 to stop."
+  },
+  {
+    "version": "v1.8.0",
+    "notes": "## 简体中文\n\n- 重做左下角齿轮菜单和应用内设置。齿轮菜单保留检查更新和 GitHub 项目主页，设置页分为常规、更新和关于。\n- CUDA 安装包优先从上海交通大学镜像下载，再尝试备用来源。下载包仍按 PyTorch 官方 SHA-256 校验。\n- 兼容的 RTX 5070 使用 CUDA 12.8。若 CUDA 部署失败，部署页会提示 CPU 回退，并可打开安装包目录。准备匹配的安装包后，可在原工作目录重新部署。",
+    "notes_en": "## English\n\n- Redesigned the gear menu and in-app settings. The gear menu offers update checks and the GitHub project link. The settings page has General, Updates, and About sections.\n- CUDA wheels are downloaded from the Shanghai Jiao Tong University mirror first, with alternate sources available. Downloads are checked against official PyTorch SHA-256 digests.\n- Supported RTX 5070 systems use CUDA 12.8. If CUDA setup fails, the setup page shows the CPU fallback and provides access to the wheel folder. Supply matching wheels and redeploy in the same workspace."
+  },
+  {
+    "version": "v1.7.2",
+    "notes": "## 简体中文\n\n- 点击左下角「设置」，在按钮右侧展开菜单。可以检查更新、查看当前版本或打开 GitHub 项目主页。\n- 「语言」二级菜单显示已保存的偏好，点选后立即保存，重启生效。",
+    "notes_en": "## English\n\n- Select Settings at the lower left to open a menu beside the button. Check for updates, view the installed version, or open the GitHub project page.\n- The Language submenu marks the saved preference. Select a language to save it, then restart YoloHelper to apply it."
+  },
+  {
+    "version": "v1.7.1",
+    "notes": "## 简体中文\n\n- 修复 PyTorch wheel 下载遇到连接重置（10054）时反复请求同一服务器的问题。优先从 PyTorch 官方主站下载，失败时换用备用地址。\n- 按显卡和驱动选择配套的 PyTorch 与 torchvision。CUDA 安装或算子验证失败时尝试 CPU 版，增加清华 PyPI 与官方 PyPI 作为 CPU 下载来源。\n- 下载后校验 SHA-256，由 Conda 的 `yolov8` 环境执行 pip 安装。已验证的下载文件可在重试时复用。\n- 环境部署页会显示当前阶段。服务端提供文件大小时，还会显示实际下载百分比。\n\n如果上次卡在 PyTorch 下载，可保留原工作目录，升级后再次点击「一键部署环境」。",
+    "notes_en": "## English\n\n- Fixes repeated requests to the same server after a PyTorch wheel download is reset (10054). Downloads start at PyTorch's primary host and retry at an alternate address.\n- Selects matching PyTorch and torchvision builds for the GPU driver. Falls back to CPU builds if CUDA installation or operator verification fails, with the Tsinghua PyPI mirror and PyPI available as additional CPU sources.\n- Verifies SHA-256 before installing with pip inside the Conda `yolov8` environment. Verified downloads are reused on retry.\n- Shows the current setup stage and actual download percentages when the server provides a file size.\n\nIf setup previously stopped while downloading PyTorch, keep your workspace folder and run Install environment again after updating."
+  },
+  {
+    "version": "v1.7.0",
+    "notes": "## 简体中文\n\n- 左下角新增「设置」，在「软件更新」中检查新版并查看当前版本。\n- 可选择「跟随 Windows」「简体中文」或「English」。保存后重启生效。\n- 「关于 YoloHelper」可打开 GitHub 项目主页。仓库提供中英文介绍。\n- 从 v1.6.0 可在应用内升级。首次安装请完整解压 Windows x64 便携包，再运行 `YoloHelper\\YoloHelper.exe`。",
+    "notes_en": "## English\n\n- Open Settings at the lower left to check for updates and see the installed version.\n- Choose Follow Windows, Simplified Chinese, or English. Save and restart to apply the preference.\n- About YoloHelper opens the GitHub project page, which offers Chinese and English introductions.\n- Update from v1.6.0 in the app. For a fresh installation, extract the entire portable ZIP and run `YoloHelper\\YoloHelper.exe`."
+  },
+  {
+    "version": "v1.6.0",
+    "notes": "## 软件更新\n\n- 左下角新增「检查更新」，可手动检查 GitHub 上的最新正式版。\n- 软件启动时自动检查。发现新版后显示版本号与更新日志，也可选择「稍后」。\n- 确认后下载更新包，校验通过后替换程序并自动重启。安装过程中保留项目、模型、设置和已部署的环境。\n\nv1.5.5 及更早版本请先手动下载本版。完整解压 Windows x64 便携包，再运行 `YoloHelper\\YoloHelper.exe`。应用内安装更新需要对程序文件夹有写入权限。"
+  },
+  {
+    "version": "v1.5.5",
+    "notes": "## 修复创建 Python 环境时的下载失败\n\n- 创建或修复 `yolov8` 环境时，优先使用清华 conda-forge 镜像，失败后尝试官方源。\n- 如果此前的日志显示 Miniconda 已安装，随后 `conda.anaconda.org` 出现 `HTTP 000` 或 `ConnectionResetError 10054`，可沿用同一工作目录重新部署。\n- 部署日志会显示当前使用的 Conda 下载源。\n\n完整解压 Windows x64 便携包后运行 `YoloHelper\\YoloHelper.exe`。\n\n便携包 SHA-256 为 `bd38a06ef75de32168eb03759974b39afbd517ce2d1c770c8290b813566dbbb6`。"
+  },
+  {
+    "version": "v1.5.4",
+    "notes": "## 标注图片批量移除与撤回\n\n- 图片列表支持 Ctrl+单击多选、Shift+单击选范围、Ctrl+A 全选。\n- 「移除所选」直接批量移出项目。图片列表有焦点时，也可按 Delete。\n- 「撤回移除」可在本次运行中逐批恢复图片及标注，同时保留源文件。\n\n下载并完整解压 Windows x64 便携包，再运行 `YoloHelper\\YoloHelper.exe`。\n\n便携包 SHA-256 为 `e177035d075d18740e2ea497b5c01718187456822e915cb39788fa9a53f82b31`。"
+  },
+  {
+    "version": "v1.5.3",
+    "notes": "## 从 Conda 查找已有环境\n\n- 「环境检测」可查找并离线验证 Conda 清单里名称任意的已有 YOLO 环境。\n- 「查找已有环境」会列出已装有 YOLO 依赖的候选。点击「检测并使用」复用现有环境，也可手动选择 `python.exe`。\n- 可以在 Miniconda Prompt 运行 `conda env list` 自行查看清单。\n\n完整解压 Windows x64 便携包，再运行 `YoloHelper\\YoloHelper.exe`。已在 Windows 11 验证。\n\n便携包 SHA-256 为 `4477ce96010e721bb3879150abe8aa6467757525e9a9fb23c6391f1ffd01c8be`。"
+  },
+  {
+    "version": "v1.5.2",
+    "notes": "## 已有环境离线复用\n\n- 「环境检测」可识别常见位置的 `yolov8` Conda 环境。\n- 环境装在其他位置时，点击「选择已有环境」，指定其中的 `python.exe`。检测通过后可用于训练与图片识别。\n- 检测只检查现有依赖。新建环境和首次获取所需权重仍需要联网。\n\n下载 Windows x64 便携包，完整解压后运行 `YoloHelper\\YoloHelper.exe`。本版本已在 Windows 11 验证。\n便携包 SHA-256 为 `9a124ceb15069e811ff93e2d2c67ab0109485084fa5c6ee35a447981055bd5fb`。"
+  },
+  {
+    "version": "v1.5.1",
+    "notes": "YoloHelper 是适用于 Windows x64 的 YOLOv8 桌面工具，支持环境部署、数据标注、训练和图片识别。\n\n- 四种标注任务：矩形框检测、实例分割、关键点和旋转框。\n- 自动标注支持文字提示、框选分割和已有 YOLO 权重。\n- 支持全屏和区域截图并直接导入项目。\n\n下载下面的 Windows x64 ZIP，完整解压后运行 `YoloHelper\\YoloHelper.exe`。首次部署需要联网。已在 Windows 11 x64 上验证。\n\nZIP 的 SHA-256 为 `d616809734637181d79b16d97d0573c5bcf570507ca825b48a3dae1b4a94b6db`。"
+  }
+]

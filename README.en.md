@@ -81,7 +81,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 ![Settings with General, Updates, and About on the left and the app language control on the right](docs/images/settings-en.png)
 
 - Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Your choice saves immediately and takes effect on the next launch.
-- Starting with v1.11.0, YoloHelper checks the Gitee mirror at startup and falls back to GitHub when needed. Downloads are checked against the update manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or under **Updates** on the settings page. If a release is available, review its version and release notes before choosing **Download and restart** or **Later**. Installing an update requires write access to the application folder.
+- YoloHelper checks GitHub and Gitee at startup and offers the newest available release. If both offer that version, it prefers Gitee. The update dialog lists the release notes for each version since the installed one. Downloads are checked against the manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or the settings page. Installing an update requires write access to the application folder.
 - **About** shows the installed version and GitHub project link.
 
 ### Updating when the app cannot connect
@@ -107,15 +107,13 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 
 ## Publishing an update
 
-Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
-
-```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.14.2 -ZipPath .\YoloHelper-1.14.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
-```
-
-First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Then run the Gitee sync command in PowerShell 7.4 or later. On Windows, run `-StoreCredential` once and enter the token at the local masked prompt. Future syncs read it from Windows Credential Manager for the same user. You can also supply `GITEE_TOKEN`. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
+Use PowerShell 7.4 or later, the .NET 10 SDK, and GitHub CLI. Run `gh auth login` once, then store the Gitee token in Windows Credential Manager with the command below. Later releases reuse these credentials. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.14.2 -ReleaseDirectory C:\YoloHelperRelease\v1.14.2
+.\scripts\Publish-Release.ps1
 ```
+
+Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. The script builds the package, generates the cumulative update manifest, publishes to GitHub, and syncs to Gitee. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Run the same command again to reuse the build and resume an interrupted release.
+
+Add `-BuildOnly` to prepare local release files. Use `-Dotnet` and `-GitHubCli` to pass executable paths if needed. The new updater installs the latest package directly and shows the notes for the releases since your installed version.

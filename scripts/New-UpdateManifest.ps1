@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version,
     [Parameter(Mandatory)][string]$ZipPath,
     [Parameter(Mandatory)][string]$ReleaseNotesPath,
-    [string]$EnglishReleaseNotesPath
+    [string]$EnglishReleaseNotesPath,
+    [string]$HistoryPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -29,6 +30,42 @@ $manifest = [ordered]@{
 if ($EnglishReleaseNotesPath) {
     $manifest['notes_en'] = Read-ReleaseNotes $EnglishReleaseNotesPath
 }
+if ($HistoryPath) {
+    $historyFile = Get-Item -LiteralPath $HistoryPath
+    if ($historyFile.Length -gt 512KB) { throw 'Release history exceeds 512 KiB.' }
+    $notes = [IO.File]::ReadAllText($historyFile.FullName, [Text.UTF8Encoding]::new($false, $true))
+    $history = @(ConvertFrom-Json -InputObject $notes -AsHashtable)
+    $versions = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($entry in $history) {
+        if ($entry.version -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or
+            !$versions.Add($entry.version) -or $entry.notes -isnot [string] -or [string]::IsNullOrWhiteSpace($entry.notes) -or
+            ($null -ne $entry.notes_en -and $entry.notes_en -isnot [string])) {
+            throw 'Release history has an invalid version, duplicate version, or missing notes.'
+        }
+    }
+    $history = @($history | Where-Object { [version]$_.version.Substring(1) -lt [version]$Version.Substring(1) })
+    $latest = [ordered]@{ version = $Version; notes = $manifest.notes; notes_en = $manifest.notes_en }
+    $manifest['latest_notes'] = $latest.notes
+    $manifest['latest_notes_en'] = $latest.notes_en
+    $manifest['history'] = @($history + $latest | Sort-Object { [version]$_.version.Substring(1) })
+    foreach ($language in @('notes', 'notes_en')) {
+        $sections = [Collections.Generic.List[string]]::new()
+        $length = 0
+        foreach ($entry in ($manifest.history | Sort-Object { [version]$_.version.Substring(1) } -Descending)) {
+            $body = $entry[$language]
+            if ([string]::IsNullOrWhiteSpace($body)) { $body = $entry.notes }
+            $section = "$($entry.version)`n$body"
+            # Older clients can display at most 64 KiB of notes. Keep complete recent sections first.
+            if ($sections.Count -eq 0 -and $section.Length -gt 64KB) { $section = $section.Substring(0, 64KB) }
+            if ($length + $section.Length -gt 64KB) { break }
+            $sections.Add($section)
+            $length += $section.Length + 2
+        }
+        $manifest[$language] = $sections -join "`n`n"
+    }
+}
 $destination = Join-Path $zip.DirectoryName 'YoloHelper-update.json'
-[IO.File]::WriteAllText($destination, ($manifest | ConvertTo-Json -Depth 2), [Text.UTF8Encoding]::new($false))
+$json = $manifest | ConvertTo-Json -Depth 5
+if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 512KB) { throw 'Update manifest exceeds 512 KiB.' }
+[IO.File]::WriteAllText($destination, $json, [Text.UTF8Encoding]::new($false))
 Write-Output $destination

@@ -81,7 +81,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 ![设置页，左侧有常规、更新与关于，右侧显示应用语言选项](docs/images/settings-zh.png)
 
 - 点左下角齿轮，再点菜单里的「设置」。在「常规」中选「跟随 Windows」「简体中文」或「English」。选择后自动保存，下次启动生效。
-- 从 v1.11.0 起，YoloHelper 启动时优先检查 Gitee 镜像，必要时改用 GitHub。下载后会按更新清单校验文件大小和 SHA-256。齿轮菜单和设置页的「更新」也提供「检查更新」。发现新版时，可查看版本和更新日志，再选择「下载并重启更新」或「稍后」。安装需要对程序文件夹有写入权限。
+- YoloHelper 启动时检查 GitHub 和 Gitee，直接提供能获取的最新版本，同版本优先从 Gitee 下载。更新弹窗按版本顺序显示本机尚未安装的各版日志。下载后会校验文件大小和 SHA-256。也可在齿轮菜单或设置页点「检查更新」。安装需要对程序文件夹有写入权限。
 - 「关于」显示当前版本并提供 GitHub 项目链接。
 
 应用内更新连不上时，可从任一可访问的发布站点下载完整便携包，复制到目标电脑并解压到新文件夹。旧版连不上 GitHub 时，可用此方法手动升级一次。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
@@ -105,15 +105,13 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 
 ## 发布更新
 
-完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
-
-```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.14.2 -ZipPath .\YoloHelper-1.14.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
-```
-
-先将 ZIP、`YoloHelper-update.json` 和 `USER_GUIDE.md` 上传至同一个公开的 GitHub Release，并设为 Latest。再用 PowerShell 7.4 或更新版本同步到 Gitee。Windows 上用 `-StoreCredential` 在本机隐藏提示中保存一次令牌，后续会从当前用户的 Windows 凭据管理器自动读取。也可通过 `GITEE_TOKEN` 提供令牌。脚本验证 Gitee 的公开附件后会发布更新清单。加上 `-VerifyOnly` 可仅核对 GitHub 的公开附件。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)
+使用 PowerShell 7.4+、.NET 10 SDK 和 GitHub CLI。首次配置时运行 `gh auth login`，再用下方命令将 Gitee 令牌保存到 Windows 凭据管理器。后续发布会复用凭据。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.14.2 -ReleaseDirectory C:\YoloHelperRelease\v1.14.2
+.\scripts\Publish-Release.ps1
 ```
+
+更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。脚本打包、生成累计更新清单并依次发布 GitHub 和 Gitee。文件保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时重跑同一命令即可复用构建结果并续传。
+
+加 `-BuildOnly` 可仅生成本地发布文件。工具不在 PATH 时可用 `-Dotnet` 和 `-GitHubCli` 指定路径。新版更新器直接安装最新包，并显示从本机版本起跳过的各版日志。

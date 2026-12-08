@@ -49,18 +49,27 @@ internal static class UpdateService
         try
         {
             var current = ReleaseVersion(currentVersion);
-            var mirror = await TryReadManifestAsync(http, GiteeManifestUrl, timeout.Token).ConfigureAwait(false);
-            if (mirror is not null && mirror.Version > current) return mirror;
+            var feeds = await Task.WhenAll(
+                TryReadManifestAsync(http, GiteeManifestUrl, current, timeout.Token),
+                TryReadManifestAsync(http, ManifestUrl, current, timeout.Token)).ConfigureAwait(false);
+            var mirror = feeds[0];
+            var github = feeds[1];
 
-            try
+            if (github is null)
             {
-                return await CheckGitHubAsync(http, current, timeout.Token).ConfigureAwait(false);
+                using var apiTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+                if (mirror?.Version >= current) apiTimeout.CancelAfter(TimeSpan.FromSeconds(4));
+                try
+                {
+                    github = await CheckGitHubApiAsync(http, current, apiTimeout.Token).ConfigureAwait(false);
+                }
+                catch (Exception error) when (mirror?.Version >= current && !ct.IsCancellationRequested &&
+                    (error is InvalidOperationException || IsEndpointFailure(error))) { }
             }
-            catch (Exception error) when (mirror?.Version == current && !ct.IsCancellationRequested &&
-                (error is InvalidOperationException || IsEndpointFailure(error)))
-            {
-                return null;
-            }
+
+            ct.ThrowIfCancellationRequested();
+            if (mirror?.Version > current && (github is null || mirror.Version >= github.Version)) return mirror;
+            return github?.Version > current ? github : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -68,7 +77,8 @@ internal static class UpdateService
         }
     }
 
-    private static async Task<UpdateRelease?> TryReadManifestAsync(HttpClient http, Uri address, CancellationToken ct)
+    private static async Task<UpdateRelease?> TryReadManifestAsync(HttpClient http, Uri address, Version currentVersion,
+        CancellationToken ct)
     {
         using var manifestTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         manifestTimeout.CancelAfter(TimeSpan.FromSeconds(8));
@@ -79,8 +89,11 @@ internal static class UpdateService
             using var manifest = await ReadMetadataAsync(response.Content, manifestTimeout.Token).ConfigureAwait(false);
             var root = manifest.RootElement;
             var version = ReadVersion(root, "version");
-            return ReadRelease(root, version, "notes", "sha256", IsChinese ? null : ReadString(root, "notes_en"),
+            var release = ReadRelease(root, version, "notes", "sha256", ReadLocalizedNotes(root, "notes", "notes_en"),
                 fromGitee: address.Host == "gitee.com");
+            return version > currentVersion && ReadNotesHistory(root, currentVersion, release) is { } history
+                ? release with { Notes = history }
+                : release;
         }
         catch (Exception error) when (!ct.IsCancellationRequested && IsEndpointFailure(error))
         {
@@ -91,11 +104,8 @@ internal static class UpdateService
     private static bool IsEndpointFailure(Exception error) =>
         error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException;
 
-    private static async Task<UpdateRelease?> CheckGitHubAsync(HttpClient http, Version currentVersion, CancellationToken ct)
+    private static async Task<UpdateRelease?> CheckGitHubApiAsync(HttpClient http, Version currentVersion, CancellationToken ct)
     {
-        var manifest = await TryReadManifestAsync(http, ManifestUrl, ct).ConfigureAwait(false);
-        if (manifest is not null) return manifest.Version > currentVersion ? manifest : null;
-
         using var apiResponse = await GetAsync(http, ReleaseApi, ct).ConfigureAwait(false);
         if (!apiResponse.IsSuccessStatusCode)
             throw new InvalidOperationException(T(
@@ -121,6 +131,30 @@ internal static class UpdateService
                 "The Windows x64 update package could not be found in the stable release assets."));
 
         return ReadRelease(asset, latest, "body", "digest", ReadString(release, "body"));
+    }
+
+    private static string? ReadNotesHistory(JsonElement root, Version currentVersion, UpdateRelease release)
+    {
+        if (!root.TryGetProperty("history", out var history) || history.ValueKind != JsonValueKind.Array) return null;
+
+        var notes = new SortedDictionary<Version, string>();
+        foreach (var entry in history.EnumerateArray())
+        {
+            var version = ParseVersion(ReadString(entry, "version"));
+            if (version is null || version <= currentVersion || version > release.Version) continue;
+            if (ReadLocalizedNotes(entry, "notes", "notes_en") is { } body) notes.TryAdd(version, body);
+        }
+        if (notes.Count == 0) return null;
+        notes.TryAdd(release.Version, ReadLocalizedNotes(root, "latest_notes", "latest_notes_en") ?? release.Notes);
+        return string.Join("\n\n", notes.Select(entry => $"v{entry.Key}\n{entry.Value}"));
+    }
+
+    private static string? ReadLocalizedNotes(JsonElement entry, string chineseKey, string englishKey)
+    {
+        var preferred = ReadString(entry, IsChinese ? chineseKey : englishKey);
+        if (!string.IsNullOrWhiteSpace(preferred)) return preferred.Trim();
+        var fallback = ReadString(entry, IsChinese ? englishKey : chineseKey);
+        return string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
     }
 
     public static Task<StagedUpdate> DownloadAndStageAsync(UpdateRelease update, IProgress<int>? progress, CancellationToken ct) =>

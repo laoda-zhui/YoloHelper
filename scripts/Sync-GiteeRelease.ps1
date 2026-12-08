@@ -11,6 +11,7 @@ Synchronize a published YoloHelper release to the official Gitee mirror.
 The release directory must contain the exact ZIP, YoloHelper-update.json, and USER_GUIDE.md published on GitHub.
 Use a Gitee token for laodazhui with repository write access. Sync checks GITEE_TOKEN, then this Windows user's stored credential, then prompts.
 VerifyOnly checks local artifacts and public GitHub without authenticating or changing the mirror.
+NonInteractive requires an available credential and never prompts for one.
 #>
 #Requires -Version 7.4
 [CmdletBinding(DefaultParameterSetName = 'Sync')]
@@ -18,6 +19,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Sync')][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version,
     [Parameter(Mandatory, ParameterSetName = 'Sync')][string]$ReleaseDirectory,
     [Parameter(ParameterSetName = 'Sync')][switch]$VerifyOnly,
+    [Parameter(ParameterSetName = 'Sync')][switch]$NonInteractive,
     [Parameter(Mandatory, ParameterSetName = 'Setup')][switch]$StoreCredential
 )
 
@@ -77,19 +79,23 @@ function Invoke-Git {
     } finally { $process.Dispose() }
 }
 
-function Get-RemoteRef([string]$Repository, [string]$Ref) {
-    $line = Invoke-Git @('ls-remote', "$Repository.git", $Ref)
-    if (-not $line) { return $null }
-    if ($line -notmatch "^([0-9a-f]{40})\s+$([regex]::Escape($Ref))$") {
-        throw "Unexpected Git ref returned for $Ref."
+function Get-RemoteRefs([string]$Repository, [string[]]$Refs) {
+    $resolved = @{}
+    $lines = Invoke-Git (@('ls-remote', $Repository) + $Refs)
+    foreach ($line in ($lines -split '\r?\n')) {
+        if (-not $line) { continue }
+        if ($line -cnotmatch '^([0-9a-f]{40})\t(.+)$' -or $Matches[2] -cnotin $Refs -or $resolved.ContainsKey($Matches[2])) {
+            throw "Unexpected Git ref returned by $Repository."
+        }
+        $resolved[$Matches[2]] = $Matches[1]
     }
-    $Matches[1]
+    return $resolved
 }
 
-function Assert-Asset([string]$Url, $Asset, [string[]]$AllowedHosts) {
+function Assert-Asset([string]$Url, $Asset, [string[]]$AllowedHosts, [int]$TimeoutSeconds = 900) {
     $urlToGet = [uri]$Url
     $response = $null
-    $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(15))
+    $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds($TimeoutSeconds))
     try {
         for ($redirect = 0; $redirect -lt 6; $redirect++) {
             if (-not $urlToGet.IsAbsoluteUri -or $urlToGet.Scheme -ne 'https' -or
@@ -180,13 +186,12 @@ function Assert-GiteeAttachment($Attachment, $Asset) {
     Assert-Asset "$gitee/releases/download/$Version/$($Asset.Name)" $Asset @('gitee.com', 'foruda.gitee.com')
 }
 
-function Prepare-Feed($ManifestAsset) {
+function Prepare-Feed($ManifestAsset, [string]$ExistingRef) {
     $script:feedRepo = [IO.Directory]::CreateTempSubdirectory('YoloHelper-GiteeFeed-').FullName
     Invoke-Git @('-C', $script:feedRepo, 'init', '-q') | Out-Null
     Invoke-Git @('-C', $script:feedRepo, 'config', '--local', 'core.autocrlf', 'false') | Out-Null
-    $existingRef = Get-RemoteRef $gitee $feedRef
     $previousFile = Join-Path $script:feedRepo $manifestName
-    if ($existingRef) {
+    if ($ExistingRef) {
         Invoke-Git @('-C', $script:feedRepo, 'fetch', '-q', '--no-tags', "$gitee.git", $feedRef) -Authenticate | Out-Null
         $tree = Invoke-Git @('-C', $script:feedRepo, 'ls-tree', 'FETCH_HEAD')
         if ($tree -cnotmatch "^100644 blob [0-9a-f]{40}`t$([regex]::Escape($manifestName))$") {
@@ -237,43 +242,57 @@ try {
     if ($manifest.version -cne $Version -or $manifest.size -ne $assets[0].Size -or $manifest.sha256 -ine $assets[0].Digest) {
         throw 'The local manifest does not describe the supplied ZIP.'
     }
-    $tagObject = Get-RemoteRef $github $tagRef
+    if (-not $VerifyOnly) {
+        $script:token = $env:GITEE_TOKEN
+        if ([string]::IsNullOrWhiteSpace($script:token) -and $IsWindows) {
+            . (Join-Path $PSScriptRoot 'GiteeCredential.ps1')
+            $script:token = Read-YoloHelperGiteeCredential
+        }
+        if ([string]::IsNullOrWhiteSpace($script:token)) {
+            if ($NonInteractive) { throw 'Save a Gitee token once with Sync-GiteeRelease.ps1 -StoreCredential or set GITEE_TOKEN.' }
+            $secret = Read-Host -Prompt 'Gitee personal access token' -AsSecureString
+            try { $script:token = [Net.NetworkCredential]::new('', $secret).Password }
+            finally { $secret.Dispose() }
+        }
+        if ([string]::IsNullOrWhiteSpace($script:token)) { throw 'A Gitee personal access token is required.' }
+    }
+    $peeledTagRef = "$tagRef^{}"
+    $githubRefs = Get-RemoteRefs "$github.git" @($tagRef, $peeledTagRef)
+    $tagObject = $githubRefs[$tagRef]
     if (-not $tagObject) { throw "Tag $Version does not exist on GitHub." }
-    $commit = Get-RemoteRef $github "$tagRef^{}"
+    $commit = $githubRefs[$peeledTagRef]
     if (-not $commit) { $commit = $tagObject }
+    Write-Host "Verifying public GitHub downloads for $Version..."
     foreach ($asset in $assets) {
         Assert-Asset "$github/releases/download/$Version/$($asset.Name)" $asset @('github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com')
         Write-Host "Verified GitHub $($asset.Name) · $($asset.Digest)"
     }
-    if ((Get-RemoteRef $github $tagRef) -cne $tagObject) { throw "GitHub tag $Version changed during verification." }
+    if ((Get-RemoteRefs "$github.git" @($tagRef))[$tagRef] -cne $tagObject) { throw "GitHub tag $Version changed during verification." }
     if ($VerifyOnly) { return }
 
-    $script:token = $env:GITEE_TOKEN
-    if ([string]::IsNullOrWhiteSpace($script:token) -and $IsWindows) {
-        . (Join-Path $PSScriptRoot 'GiteeCredential.ps1')
-        $script:token = Read-YoloHelperGiteeCredential
-    }
-    if ([string]::IsNullOrWhiteSpace($script:token)) {
-        $secret = Read-Host -Prompt 'Gitee personal access token' -AsSecureString
-        try { $script:token = [Net.NetworkCredential]::new('', $secret).Password }
-        finally { $secret.Dispose() }
-    }
-    if ([string]::IsNullOrWhiteSpace($script:token)) { throw 'A Gitee personal access token is required.' }
-
-    $pushFeed = Prepare-Feed $manifestAsset
-    $mirrorTag = Get-RemoteRef $gitee $tagRef
+    $giteeRefs = Get-RemoteRefs "$gitee.git" @($tagRef, $feedRef)
+    $mirrorTag = $giteeRefs[$tagRef]
     if ($mirrorTag -and $mirrorTag -cne $tagObject) { throw "Gitee already has a different $Version tag." }
+    $pushFeed = Prepare-Feed $manifestAsset $giteeRefs[$feedRef]
     if (-not $mirrorTag) {
-        Invoke-Git @('-C', $script:feedRepo, 'fetch', '-q', '--no-tags', "$github.git", $tagRef) | Out-Null
+        $source = "$github.git"
+        $checkout = Split-Path -Parent $PSScriptRoot
+        if ((Test-Path -LiteralPath (Join-Path $checkout '.git')) -and
+            (Get-RemoteRefs $checkout @($tagRef))[$tagRef] -ceq $tagObject) {
+            $source = $checkout
+        }
+        Invoke-Git @('-C', $script:feedRepo, 'fetch', '-q', '--no-tags', $source, $tagRef) | Out-Null
         $fetchedTag = Invoke-Git @('-C', $script:feedRepo, 'rev-parse', '--verify', 'FETCH_HEAD')
         if ($fetchedTag -cne $tagObject) { throw "The fetched $Version tag differs from the verified GitHub tag." }
         Invoke-Git @('-C', $script:feedRepo, 'push', '--no-follow-tags', "$gitee.git", "${tagObject}:${tagRef}") -Authenticate | Out-Null
-        if ((Get-RemoteRef $gitee $tagRef) -cne $tagObject) { throw "Failed to verify Gitee tag $Version." }
+        if ((Get-RemoteRefs "$gitee.git" @($tagRef))[$tagRef] -cne $tagObject) { throw "Failed to verify Gitee tag $Version." }
     }
 
     $release = Invoke-GiteeApi "releases/tags/$Version" -AllowNotFound
     if ($null -eq $release) {
-        $notes = @($manifest.notes, $manifest.notes_en, "[GitHub release]($github/releases/tag/$Version)") |
+        $zh = $manifest.latest_notes ?? $manifest.notes
+        $en = $manifest.latest_notes_en ?? $manifest.notes_en
+        $notes = @($zh, $en, "[GitHub release]($github/releases/tag/$Version)") |
             Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
         $metadata = @{
             access_token = $script:token; tag_name = $Version; name = "YoloHelper $Version"
@@ -298,6 +317,7 @@ try {
         } else { $missing.Add($asset) }
     }
     foreach ($asset in $missing) {
+        Write-Host "Uploading Gitee $($asset.Name)..."
         $attachment = New-GiteeAttachment $releaseId $asset
         Assert-GiteeAttachment $attachment $asset
         Write-Host "Uploaded and verified Gitee $($asset.Name) · $($asset.Digest)"
@@ -306,7 +326,20 @@ try {
     if ($pushFeed) {
         Invoke-Git @('-C', $script:feedRepo, 'push', '--no-follow-tags', "$gitee.git", "HEAD:${feedRef}") -Authenticate | Out-Null
     }
-    Assert-Asset "$gitee/raw/update-feed/$manifestName" $manifestAsset @('gitee.com', 'raw.giteeusercontent.com')
+    # The CDN can briefly return the previous manifest after a successful push.
+    $retryDelays = @(1, 2, 4, 8, 16)
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            Assert-Asset "$gitee/raw/update-feed/$manifestName" $manifestAsset @('gitee.com', 'raw.giteeusercontent.com') -TimeoutSeconds 10
+            break
+        } catch {
+            if ($attempt -ge $retryDelays.Count) {
+                throw "Gitee files are verified, but the public update feed could not be confirmed for $Version. Run the same sync again. $($_.Exception.Message)"
+            }
+            Write-Host "Waiting for the public Gitee update feed ($($retryDelays[$attempt])s)..."
+            Start-Sleep -Seconds $retryDelays[$attempt]
+        }
+    }
     Write-Host "Verified Gitee update feed for $Version."
 } finally {
     foreach ($asset in $assets) { $asset.Stream.Dispose() }
