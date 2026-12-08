@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [English](README.en.md)
 
-YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型和运行图片识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
+YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片和窗口实时识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
 [下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
 
@@ -51,6 +51,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 1. 选择已经标注的项目。至少准备两张标有目标的图片供训练和验证使用，训练集需要覆盖所有目标类别。
 2. 选择模型大小。首次验证可用 `n`，`s` 适合轻量应用，`m` 适合独显常规训练，`l` 和 `x` 适合显存和训练时间充足时尝试。设置轮数、图片尺寸和批量大小后，点「开始训练」。
 3. 在「训练日志」查看进度。训练完成后可点「打开最近训练结果」查看 `trained\weights\best.pt`，也可在「图片识别」的历史列表中直接选用。
+4. 点「导出 ONNX」，选择当前项目最新训练权重或本地 `.pt`，然后保存成固定输入尺寸为 640×640 的 `.onnx` 文件。[导出步骤](USER_GUIDE.md#导出-onnx)
 
 ## 图片识别
 
@@ -59,6 +60,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 1. 从「历史模型」选择训练结果，或点「选择本地 .pt」指定已有权重。
 2. 点「选择图片」，再点「开始识别」。在预览区查看检测框、分割轮廓、关键点或旋转框，具体结果由所选模型决定。
 3. 点「保存结果图」可将带标注的图片另存。
+4. 点「窗口实时识别」并选择一个窗口，在该窗口位于前台时查看实时结果。可按类别设置点击或按键规则。按 `Ctrl+Alt+F12` 停止。[窗口实时识别步骤](USER_GUIDE.md#窗口实时识别)
 
 ## 设置
 
@@ -94,7 +96,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.8.0 -ZipPath .\YoloHelper-1.8.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.9.0 -ZipPath .\YoloHelper-1.9.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。

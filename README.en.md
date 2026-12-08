@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [English](README.en.md)
 
-YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, and running image inference. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
+YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images and live windows. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
 [Download the Windows x64 portable package](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Read the Chinese user guide](USER_GUIDE.md)
 
@@ -51,6 +51,7 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 1. Choose a labeled project. Include at least two images with labeled objects for training and validation. The training split needs examples of every class.
 2. Choose a model size. Try `n` for a first run, `s` for lightweight use, `m` for general GPU training, or `l` and `x` when GPU memory and training time are available. Set the epochs, image size, and batch size, then select **Start training**.
 3. Follow the **Training log**. Select **Open latest results** after completion to find `trained\weights\best.pt`, or choose the run directly from the prediction history.
+4. Select **Export ONNX**, pick the latest weights for the current project or a local `.pt` file, and save an `.onnx` model with a fixed 640 × 640 input. [Export instructions in Chinese](USER_GUIDE.md#导出-onnx)
 
 ## Image prediction
 
@@ -59,6 +60,7 @@ Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelp
 1. Select a trained model from **Model history** or choose **Browse for .pt** to load existing weights.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
 3. Use **Save result image** to save a copy with the predictions drawn on it.
+4. Select **Live window prediction** and choose a window. Prediction runs while the target window is in the foreground. You can set a class-based rule for a click or key press. Press `Ctrl+Alt+F12` to stop the session. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
 
 ## Settings
 
@@ -96,7 +98,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.8.0 -ZipPath .\YoloHelper-1.8.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.9.0 -ZipPath .\YoloHelper-1.9.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

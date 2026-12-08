@@ -76,7 +76,10 @@ internal sealed class GuideWindow : Window
 
         AddSection(sections, T("训练模型和识别图片", "Train a model and predict on an image"),
             T("在「训练模型」选择标注项目和模型大小，确认每个类别有训练样本，并保留足够的图片用于验证。点击「开始训练」，首次使用某个型号会下载权重。完成后可在训练记录中打开结果目录。", "On the Model training page, choose a project and model size. Include samples for each class and enough images for validation. Select Start training. Initial weights are downloaded on first use. Open the run folder after training completes."),
-            T("在「图片识别」从训练历史载入模型，或选本地 .pt 权重。打开待识别图片，开始识别后可保存结果图。", "On the Image prediction page, choose a model from training history or browse for local .pt weights. Open an image, run prediction, and save the result image."));
+            T("点「导出 ONNX」选择训练结果或本地 .pt 权重，保存 640 × 640 输入的 ONNX 文件。", "Select Export ONNX to save a training result or local .pt weights as an ONNX file with a 640 × 640 input."),
+            T("在「图片识别」从训练历史载入模型，或选本地 .pt 权重。打开待识别图片，开始识别后可保存结果图。", "On the Image prediction page, choose a model from training history or browse for local .pt weights. Open an image, run prediction, and save the result image."),
+            T("点「窗口实时识别」，选择目标窗口。开始后让目标窗口处于前台并保持完整可见。可配置匹配类别后的鼠标或按键动作。按 Ctrl+Alt+F12 停止。",
+                "Select Live window prediction and choose a target. After starting, keep the target in the foreground and fully visible. You can configure a mouse or key action for a matching class. Press Ctrl+Alt+F12 to stop."));
     }
 
     private static void AddSection(Panel parent, string title, params string[] paragraphs)

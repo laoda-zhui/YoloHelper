@@ -14,7 +14,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation }
+    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -357,7 +357,7 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation) || !IsEnabled) return;
+        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict) || !IsEnabled) return;
         if (project is null)
         {
             Navigate("label");
@@ -563,8 +563,10 @@ public partial class MainWindow : Window
         {
             Activity.Deploy or Activity.Verify => "",
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
+            Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
             Activity.Train => T("正在训练模型。", "Training the model."),
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
+            Activity.LivePredict => T("正在准备窗口实时识别。", "Preparing live window prediction."),
             _ => T("正在运行图片识别。", "Running image prediction.")
         };
         if (current == Activity.Deploy) ShowEnvironmentProgress(T("正在准备部署", "Preparing installation"), 0);
@@ -582,6 +584,8 @@ public partial class MainWindow : Window
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测已取消", "Check canceled"), showBar: false);
             if (current == Activity.Train) TrainDetails.Text = T("训练已停止。", "Training stopped.");
             if (current == Activity.Predict) PredictDetails.Text = T("识别已停止。", "Prediction stopped.");
+            if (current == Activity.ExportOnnx) TrainDetails.Text = T("ONNX 导出已取消。", "ONNX export canceled.");
+            if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别已停止。", "Live prediction stopped.");
         }
         catch (Exception error)
         {
@@ -591,6 +595,8 @@ public partial class MainWindow : Window
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测失败，请查看日志", "Check failed. See the log."), showBar: false);
             if (current == Activity.Train) { LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
             if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
+            if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
+            if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别失败。", "Live prediction failed.");
             if (!closeAfterOperation && showError) ShowError(error.Message, current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
         }
         finally
@@ -631,8 +637,8 @@ public partial class MainWindow : Window
         ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
-        StopTrain.IsEnabled = activity == Activity.Train;
-        StopPredict.IsEnabled = activity == Activity.Predict;
+        StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx;
+        StopPredict.IsEnabled = activity is Activity.Predict or Activity.LivePredict;
         CpuCheck.IsEnabled = idle;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
@@ -641,9 +647,11 @@ public partial class MainWindow : Window
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
         TrainButton.IsEnabled = idle && installed && hasProject;
+        ExportOnnxButton.IsEnabled = idle && installed;
         OpenLastRun.IsEnabled = latestRun is not null;
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = idle;
         PredictButton.IsEnabled = idle && installed && modelPath is not null && picturePath is not null;
+        LivePredictButton.IsEnabled = idle && installed && modelPath is not null;
         SavePrediction.IsEnabled = idle && resultPath is not null;
 
         var (title, detail) = activity switch

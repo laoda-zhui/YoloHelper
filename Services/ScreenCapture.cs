@@ -43,6 +43,8 @@ internal sealed class ScreenshotHotkey : IDisposable
     private readonly HwndSource window;
     private readonly Action<ScreenshotMode> onPressed;
     private readonly Dictionary<ScreenshotMode, (int Id, HotkeyBinding Key)> active = new();
+    private const int LiveStopId = 0x43F0;
+    private Action? stopLive;
 
     public ScreenshotHotkey(Window owner, Action<ScreenshotMode> onPressed)
     {
@@ -70,9 +72,29 @@ internal sealed class ScreenshotHotkey : IDisposable
     private static bool SameKey(HotkeyBinding left, HotkeyBinding right) =>
         left.Modifiers == right.Modifiers && left.VirtualKey == right.VirtualKey;
 
+    public bool TryRegisterLiveStop(Action stop)
+    {
+        if (stopLive is not null || !RegisterHotKey(window.Handle, LiveStopId, 3 | NoRepeat, 0x7B)) return false;
+        stopLive = stop;
+        return true;
+    }
+
+    public void UnregisterLiveStop()
+    {
+        if (stopLive is null) return;
+        UnregisterHotKey(window.Handle, LiveStopId);
+        stopLive = null;
+    }
+
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message != MessageId) return IntPtr.Zero;
+        if (wParam.ToInt32() == LiveStopId)
+        {
+            handled = true;
+            stopLive?.Invoke();
+            return IntPtr.Zero;
+        }
         foreach (var (mode, registered) in active)
         {
             if (wParam.ToInt32() != registered.Id) continue;
@@ -85,6 +107,7 @@ internal sealed class ScreenshotHotkey : IDisposable
 
     public void Dispose()
     {
+        UnregisterLiveStop();
         foreach (var binding in active.Values) UnregisterHotKey(window.Handle, binding.Id);
         active.Clear();
         window.RemoveHook(WindowMessage);

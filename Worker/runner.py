@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -120,20 +121,61 @@ def render(result, image, model):
     return len(result.boxes)
 
 
-def predict(args):
-    if args.model.suffix.lower() != '.pt' or not args.model.is_file():
+def load_model(path):
+    if path.suffix.lower() != '.pt' or not path.is_file():
         raise ValueError(translate('请选择存在的 Ultralytics .pt 文件', 'Select an existing Ultralytics .pt file.'))
-    model = YOLO(str(args.model))
+    model = YOLO(str(path))
     if model.task not in TASK_SUFFIX:
         raise ValueError(translate('模型类型不受支持。请选择检测、分割、关键点或旋转框权重。',
                                    'Choose a supported model for detection, segmentation, keypoints, or oriented boxes.'))
 
+    return model
+
+
+def predict(args):
+    model = load_model(args.model)
     with Image.open(args.image) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
     result = model.predict(source=image, device=args.device, verbose=False)[0].cpu()
     count = render(result, image, model)
     image.save(args.output, 'PNG')
     emit('complete', output=str(args.output), task=model.task, count=count)
+
+
+def live(args):
+    model = load_model(args.model)
+    emit('ready')
+    for request in sys.stdin:
+        if request.strip() != 'frame':
+            break
+        with Image.open(args.image) as source:
+            image = source.convert('RGB')
+        result = model.predict(source=image, device=args.device, imgsz=640, conf=args.confidence,
+                               max_det=100, verbose=False)[0].cpu()
+        objects = result.obb if result.obb is not None else result.boxes
+        hits = []
+        if objects is not None:
+            centers = objects.xywhr[:, :2] if result.obb is not None else objects.xywh[:, :2]
+            for (x, y), score, class_id in zip(centers.tolist(), objects.conf.tolist(), objects.cls.tolist()):
+                hits.append({'name': str(result.names[int(class_id)]), 'score': score,
+                             'x': x / image.width, 'y': y / image.height})
+        render(result, image, model)
+        image.save(args.output, 'JPEG', quality=85)
+        emit('frame', hits=hits)
+
+
+def export_onnx(args):
+    import onnx
+
+    model = load_model(args.model)
+    exported = Path(model.export(format='onnx', imgsz=640, opset=17, simplify=False, device='cpu'))
+    graph = onnx.load(str(exported), load_external_data=False)
+    if any(onnx.external_data_helper.uses_external_data(tensor) for tensor in onnx.external_data_helper._get_all_tensors(graph)):
+        raise RuntimeError(translate('导出的 ONNX 包含外部权重文件。', 'The exported ONNX uses external weight files.'))
+    onnx.checker.check_model(graph)
+    if exported != args.output:
+        exported.replace(args.output)
+    emit('complete', output=str(args.output))
 
 
 def main():
@@ -156,7 +198,14 @@ def main():
     inference.add_argument('--model', type=Path, required=True)
     inference.add_argument('--image', type=Path, required=True)
     add_annotation_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
-    for command in (training, inference):
+    realtime = commands.add_parser('live')
+    realtime.add_argument('--model', type=Path, required=True)
+    realtime.add_argument('--image', type=Path, required=True)
+    realtime.add_argument('--confidence', type=float, required=True)
+    export = commands.add_parser('export-onnx')
+    export.add_argument('--model', type=Path, required=True)
+    export.add_argument('--output', type=Path, required=True)
+    for command in (training, inference, realtime):
         command.add_argument('--device', required=True)
         command.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -164,6 +213,10 @@ def main():
         train(args)
     elif args.command == 'predict':
         predict(args)
+    elif args.command == 'live':
+        live(args)
+    elif args.command == 'export-onnx':
+        export_onnx(args)
     else:
         annotate(args, emit)
 

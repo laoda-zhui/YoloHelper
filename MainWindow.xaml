@@ -310,7 +310,8 @@
                         <WrapPanel>
                             <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}" Click="Train_Click" Margin="0,0,8,0" />
                             <Button x:Name="StopTrain" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
-                            <Button x:Name="OpenLastRun" Content="{l:Text Zh='打开最近训练结果', En='Open latest results'}" Click="OpenLastRun_Click" />
+                            <Button x:Name="OpenLastRun" Content="{l:Text Zh='打开最近训练结果', En='Open latest results'}" Click="OpenLastRun_Click" Margin="0,0,8,0" />
+                            <Button x:Name="ExportOnnxButton" Content="{l:Text Zh='导出 ONNX', En='Export ONNX'}" Click="ExportOnnx_Click" IsEnabled="False" />
                         </WrapPanel>
                         <ProgressBar x:Name="TrainProgress" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
                         <TextBlock x:Name="TrainDetails" Style="{StaticResource Hint}" />
@@ -347,7 +348,8 @@
                             <Button x:Name="PictureButton" Content="{l:Text Zh='选择图片', En='Choose image'}" Click="Picture_Click" Margin="0,0,8,0" />
                             <Button x:Name="PredictButton" Content="{l:Text Zh='开始识别', En='Run prediction'}" Style="{StaticResource PrimaryButton}" Click="Predict_Click" Margin="0,0,8,0" />
                             <Button x:Name="StopPredict" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
-                            <Button x:Name="SavePrediction" Content="{l:Text Zh='保存结果图', En='Save result image'}" Click="SavePrediction_Click" IsEnabled="False" />
+                            <Button x:Name="SavePrediction" Content="{l:Text Zh='保存结果图', En='Save result image'}" Click="SavePrediction_Click" IsEnabled="False" Margin="0,0,8,0" />
+                            <Button x:Name="LivePredictButton" Content="{l:Text Zh='窗口实时识别', En='Live window prediction'}" Click="LivePredict_Click" IsEnabled="False" />
                         </WrapPanel>
                         <TextBlock x:Name="PredictDetails" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                     </StackPanel>

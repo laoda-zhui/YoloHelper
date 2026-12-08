@@ -29,7 +29,7 @@ internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotatio
 }
 internal sealed record AutoAnnotationRegion(string Label, System.Windows.Rect Bounds);
 
-internal static class YoloRunner
+internal static partial class YoloRunner
 {
     private const string EventPrefix = "YOLO_STUDIO_EVENT ";
     private static readonly Regex TerminalCommands = new("\u001b\\[[0-?]*[ -/]*[@-~]", RegexOptions.CultureInvariant);
