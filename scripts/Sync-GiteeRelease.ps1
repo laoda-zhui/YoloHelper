@@ -127,9 +127,12 @@ function Invoke-GiteeApi {
     param([string]$Path, [Net.Http.HttpContent]$Body, [switch]$AllowNotFound)
     $uri = "$giteeApi/$Path"
     try {
-        if ($null -eq $Body) {
+        # Gitee accepted uploads with query authentication after rejecting the form-only request as rate-limited.
+        if ($null -eq $Body -or $Body -is [Net.Http.MultipartFormDataContent]) {
             $delimiter = if ($Path.Contains('?')) { '&' } else { '?' }
             $uri += "${delimiter}access_token=$([uri]::EscapeDataString($script:token))"
+        }
+        if ($null -eq $Body) {
             $response = $http.GetAsync($uri).GetAwaiter().GetResult()
         } else {
             $response = $http.PostAsync($uri, $Body).GetAwaiter().GetResult()
