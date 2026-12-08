@@ -203,7 +203,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     }
 
     internal bool HasUnfinishedWork => polygon.Count > 0 || poseDraft is not null || drag is not null ||
-        placingPosePoint || autoRegionClass is not null || autoCandidates.Count > 0;
+        placingPosePoint || autoRegionClass is not null || autoStrokePoints.Count > 0 || autoCandidates.Count > 0;
 
     private bool ConfirmDiscardDraft() =>
         (polygon.Count == 0 && poseDraft is null)
@@ -221,7 +221,13 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
         if (ConfirmDiscardDraft() && ConfirmDiscardAutoCandidates())
         {
+            var strokeClass = autoStrokePoints.Count == 0 && autoCandidates.Count == 0 ? autoStrokeClass : null;
             LoadImage(value, preserveImageSelection);
+            if (bitmap is not null && strokeClass is not null)
+            {
+                autoStrokeClass = strokeClass;
+                Hint.Text = AutoStrokeHint();
+            }
         }
         else
         {
@@ -618,6 +624,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private void SetMode(bool edit)
     {
         autoRegionClass = null;
+        EndAutoStroke();
         adjusting = edit;
         placingPosePoint = false;
         AdjustTool.IsChecked = edit;

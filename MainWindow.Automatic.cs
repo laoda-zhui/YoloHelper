@@ -8,6 +8,8 @@ public partial class MainWindow
     private string? lastAutoPrompt;
     private string? lastAutoModel;
     private string? lastAutoMode;
+    private string? lastAutoClass;
+    private string? lastAutoClassProject;
 
     private async void AutoAnnotation_Click(object sender, RoutedEventArgs e)
     {
@@ -17,16 +19,27 @@ public partial class MainWindow
             StatusLine.Text = T("自动标注需要先完成环境部署。", "Set up the environment before using auto-labeling.");
             return;
         }
-        if (project is not { } current || annotation.CurrentImage is null) return;
+        if (operation is not null || project is not { } current || annotation.CurrentImage is null) return;
 
         var history = trainingRuns.Where(run => run.Task == current.Task).ToArray();
-        var dialog = new AutoAnnotationDialog(current, history, lastAutoPrompt, lastAutoModel, lastAutoMode) { Owner = this };
+        var previousClass = lastAutoClassProject == current.DirectoryPath ? lastAutoClass : annotation.CurrentClassName;
+        var dialog = new AutoAnnotationDialog(current, history, lastAutoPrompt, lastAutoModel, lastAutoMode, previousClass) { Owner = this };
         if (dialog.ShowDialog() != true || !annotation.PrepareAutoAnnotation()) return;
         lastAutoMode = dialog.ModeName;
-        if (dialog.RegionLabel is { } label)
+        if (dialog.GestureLabel is { } label)
         {
-            annotation.BeginAutoRegion(label);
-            StatusLine.Text = T("请在画布上拖出一个框，圈住要分割的目标。", "Drag a box around the object to segment.");
+            lastAutoClass = label;
+            lastAutoClassProject = current.DirectoryPath;
+            if (dialog.UsesStroke)
+            {
+                annotation.BeginAutoStroke(label);
+                StatusLine.Text = T("在目标表面按住左键划一小段，松开后生成候选。", "Drag a short stroke inside the object and release to suggest a label.");
+            }
+            else
+            {
+                annotation.BeginAutoRegion(label);
+                StatusLine.Text = T("请在画布上拖出一个框，圈住要分割的目标。", "Drag a box around the object to segment.");
+            }
             return;
         }
         if (dialog.Prompt is not null) lastAutoPrompt = dialog.Prompt;
@@ -34,7 +47,8 @@ public partial class MainWindow
         await RunAutoAnnotationAsync(dialog.Model, dialog.Prompt, dialog.Confidence);
     }
 
-    private async Task RunAutoAnnotationAsync(string? model, string? prompt, double confidence, AutoAnnotationRegion? region = null)
+    private async Task RunAutoAnnotationAsync(string? model, string? prompt, double confidence, AutoAnnotationRegion? region = null,
+        AutoAnnotationStroke? stroke = null)
     {
         if (environment is not { } installed || project is not { } current || annotation.CurrentImage is not { } image) return;
         var device = CurrentDevice;
@@ -44,7 +58,7 @@ public partial class MainWindow
                 confidence, message => _ = Dispatcher.InvokeAsync(() =>
                 {
                     if (activity == Activity.AutoAnnotation && !string.IsNullOrWhiteSpace(message)) StatusLine.Text = message;
-                }), ct, region);
+                }), ct, region, stroke);
             ct.ThrowIfCancellationRequested();
             var review = annotation.PreviewAutoAnnotations(result);
             if (review.Proposed > 0)
@@ -55,8 +69,13 @@ public partial class MainWindow
             else
             {
                 StatusLine.Text = review.Skipped > 0 ? T($"没有可应用的新候选，略过了 {review.Skipped} 个结果。",
-                    $"No new suggestions to apply. Skipped {review.Skipped} result(s).") : T("没有识别到目标。", "No objects found.");
+                    $"No new suggestions to apply. Skipped {review.Skipped} result(s).") : stroke is not null
+                    ? T("没有找到目标。请换到目标内部另一处划一小段。", "No object found. Try a short stroke inside a different part of the object.")
+                    : T("没有识别到目标。", "No objects found.");
             }
         });
+
+        if (stroke is not null && IsActive && !updateDialogOpen && annotation.Surface.IsVisible && annotation.Surface.IsEnabled)
+            annotation.Surface.Focus();
     }
 }

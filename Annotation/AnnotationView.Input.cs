@@ -26,6 +26,7 @@ public partial class AnnotationView
     private void ResetDraft()
     {
         autoRegionClass = null;
+        EndAutoStroke();
         polygon.Clear();
         polygonCategory = null;
         drag = null;
@@ -60,6 +61,14 @@ public partial class AnnotationView
         Surface.Focus();
         cursor = GetImagePosition(e);
         e.Handled = true;
+        if (autoStrokeClass is not null)
+        {
+            if (autoCandidates.Count > 0)
+                Hint.Text = T("请先应用或丢弃现有候选，再画下一笔。", "Apply or discard the current suggestions before drawing another stroke.");
+            else if (Surface.CaptureMouse())
+                AddAutoStrokePoint(cursor);
+            return;
+        }
         if (autoRegionClass is not null)
         {
             StartDrag(DragKind.Draw, new ImageAnnotation { Points = Rectangle(cursor, cursor, oriented: false) });
@@ -190,7 +199,11 @@ public partial class AnnotationView
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
         cursor = GetImagePosition(e);
-        if (drag is { } gesture)
+        if (autoStrokePoints.Count > 0)
+        {
+            AddAutoStrokePoint(cursor);
+        }
+        else if (drag is { } gesture)
         {
             UpdateDragPreview(gesture, cursor);
         }
@@ -268,6 +281,20 @@ public partial class AnnotationView
 
     private void OnLeftUp(object sender, MouseButtonEventArgs e)
     {
+        if (autoStrokeClass is { } strokeLabel && autoStrokePoints.Count > 0)
+        {
+            AddAutoStrokePoint(GetImagePosition(e), finish: true);
+            int count = Math.Min(32, autoStrokePoints.Count);
+            var points = new Point[count];
+            for (int index = 0; index < count; index++)
+                points[index] = autoStrokePoints[count == 1 ? 0 : index * (autoStrokePoints.Count - 1) / (count - 1)];
+            autoStrokePoints.Clear();
+            Surface.ReleaseMouseCapture();
+            Surface.InvalidateVisual();
+            e.Handled = true;
+            AutoStrokeSelected?.Invoke(strokeLabel, points);
+            return;
+        }
         if (drag is not { } gesture || project is null)
         {
             return;
@@ -338,6 +365,11 @@ public partial class AnnotationView
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
+        if (autoStrokePoints.Count > 0)
+        {
+            autoStrokePoints.Clear();
+            Surface.InvalidateVisual();
+        }
         if (drag is not null)
         {
             drag = null;
@@ -549,7 +581,8 @@ public partial class AnnotationView
 
     private void OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && (drag is not null || polygon.Count > 0 || poseDraft is not null || placingPosePoint || autoRegionClass is not null))
+        if (e.Key == Key.Escape && (drag is not null || polygon.Count > 0 || poseDraft is not null || placingPosePoint ||
+            autoRegionClass is not null || autoStrokeClass is not null))
         {
             ResetDraft();
             Hint.Text = TaskHint();
@@ -595,7 +628,7 @@ public partial class AnnotationView
             case Key.V when !UnifiedBoxEditing:
                 SwitchToAdjust();
                 break;
-            case Key.F:
+            case Key.F when autoStrokePoints.Count == 0:
                 FitImage();
                 break;
             case Key.Delete when ImageList.IsKeyboardFocusWithin:
@@ -603,6 +636,9 @@ public partial class AnnotationView
                 break;
             case Key.Delete when (adjusting || UnifiedBoxEditing) && selected is not null:
                 DeleteObject();
+                break;
+            case Key.Enter when autoStrokeClass is not null && Surface.IsKeyboardFocused && ApplyAutoCandidates.IsEnabled:
+                ApplyAutoAnnotations();
                 break;
             case Key.Enter when polygon.Count > 0:
                 CompletePolygon();
@@ -692,6 +728,7 @@ public partial class AnnotationView
                 context.DrawLine(stroke, Scale(polygon[index]), end);
             }
         }
+        if (autoStrokePoints.Count > 0) DrawAutoStroke(context);
         context.Pop();
     }
 

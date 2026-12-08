@@ -10,31 +10,33 @@ namespace YoloStudio;
 
 internal sealed class AutoAnnotationDialog : Window
 {
-    private enum Source { Prompt, Model, Region }
+    private enum Source { Stroke, Prompt, Model, Region }
     private sealed record Mode(Source Kind, string Title);
 
     private readonly ComboBox modes = new() { DisplayMemberPath = "Title" };
     private readonly ComboBox history = new() { DisplayMemberPath = nameof(TrainingRun.DisplayName) };
     private readonly TextBox prompt = new() { MaxLength = 600 };
-    private readonly TextBox regionLabel = new() { MaxLength = 80 };
+    private readonly ComboBox objectClass = new() { IsEditable = true, IsTextSearchEnabled = true };
     private readonly TextBox confidence = new() { Text = "0.25", Width = 78, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock fileHint = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick };
     private readonly StackPanel promptFields = new();
     private readonly StackPanel modelFields = new();
-    private readonly StackPanel regionFields = new();
+    private readonly StackPanel gestureFields = new();
+    private readonly TextBlock gestureHint = new() { Margin = new Thickness(0, 0, 0, 10) };
     private readonly StackPanel thresholdFields = new();
     private readonly Button start = new() { Content = T("生成候选", "Suggest labels"), IsDefault = true };
     private string? localModel;
 
     public string? Prompt { get; private set; }
     public string? Model { get; private set; }
-    public string? RegionLabel { get; private set; }
+    public string? GestureLabel { get; private set; }
+    public bool UsesStroke => CurrentMode == Source.Stroke;
     public double Confidence { get; private set; }
     public string ModeName => CurrentMode.ToString();
 
     public AutoAnnotationDialog(AnnotationProject project, IReadOnlyList<TrainingRun> runs, string? previousPrompt,
-        string? previousModel, string? previousMode)
+        string? previousModel, string? previousMode, string? previousClass)
     {
         Title = T("自动标注当前图片", "Auto-label current image");
         Width = 495;
@@ -45,7 +47,10 @@ internal sealed class AutoAnnotationDialog : Window
         Content = panel;
         var sources = new List<Mode>();
         if (project.Task is YoloTask.Detect or YoloTask.Segment)
+        {
+            sources.Add(new Mode(Source.Stroke, T("划线选中目标", "Mark an object with a stroke")));
             sources.Add(new Mode(Source.Prompt, T("输入提示词找目标", "Find objects from text prompts")));
+        }
         if (project.Task == YoloTask.Segment)
             sources.Add(new Mode(Source.Region, T("框选一个目标生成轮廓", "Outline an object inside a box")));
         sources.Add(new Mode(Source.Model, T("使用已训练的 YOLO 模型", "Use a trained YOLO model")));
@@ -58,11 +63,12 @@ internal sealed class AutoAnnotationDialog : Window
         AddHint(promptFields, T("建议提示词用英文。多类用逗号分隔，如「人=person, 自行车=bicycle」。首次需联网下载约 640–680 MiB，之后可离线使用。",
             "Use English prompts and separate classes with commas, such as rider=person, bike=bicycle. First use downloads about 640–680 MiB. It works offline after that."));
 
-        panel.Children.Add(regionFields);
-        regionLabel.Text = project.Categories.FirstOrDefault()?.Name ?? "";
-        AddField(regionFields, T("目标类别", "Object class"), regionLabel);
-        AddHint(regionFields, T("在画布上将单个目标框住，自动生成可调整的多边形。首次需联网下载约 40 MiB。",
-            "Draw a box around one object on the canvas to get an editable polygon. First use downloads about 40 MiB."));
+        panel.Children.Add(gestureFields);
+        objectClass.ItemsSource = project.Categories.Select(category => category.Name).ToArray();
+        objectClass.Text = previousClass ?? project.Categories.FirstOrDefault()?.Name ?? "";
+        AddField(gestureFields, T("目标类别", "Object class"), objectClass);
+        gestureHint.SetResourceReference(StyleProperty, "Hint");
+        gestureFields.Children.Add(gestureHint);
 
         panel.Children.Add(modelFields);
         history.ItemsSource = runs;
@@ -95,7 +101,12 @@ internal sealed class AutoAnnotationDialog : Window
 
         modes.SelectionChanged += (_, _) => RefreshMode();
         modes.SelectedItem = sources.FirstOrDefault(mode => mode.Kind.ToString() == previousMode) ?? sources[0];
-        Loaded += (_, _) => { if (CurrentMode == Source.Prompt) prompt.Focus(); else modes.Focus(); };
+        Loaded += (_, _) =>
+        {
+            if (CurrentMode == Source.Prompt) prompt.Focus();
+            else if (CurrentMode is Source.Stroke or Source.Region) objectClass.Focus();
+            else modes.Focus();
+        };
     }
 
     private Source CurrentMode => ((Mode)modes.SelectedItem).Kind;
@@ -104,9 +115,20 @@ internal sealed class AutoAnnotationDialog : Window
     {
         promptFields.Visibility = CurrentMode == Source.Prompt ? Visibility.Visible : Visibility.Collapsed;
         modelFields.Visibility = CurrentMode == Source.Model ? Visibility.Visible : Visibility.Collapsed;
-        regionFields.Visibility = CurrentMode == Source.Region ? Visibility.Visible : Visibility.Collapsed;
-        thresholdFields.Visibility = CurrentMode == Source.Region ? Visibility.Collapsed : Visibility.Visible;
-        start.Content = CurrentMode == Source.Region ? T("开始框选", "Draw selection box") : T("生成候选", "Suggest labels");
+        bool usesGesture = CurrentMode is Source.Stroke or Source.Region;
+        gestureFields.Visibility = usesGesture ? Visibility.Visible : Visibility.Collapsed;
+        thresholdFields.Visibility = usesGesture ? Visibility.Collapsed : Visibility.Visible;
+        gestureHint.Text = CurrentMode == Source.Stroke ? T(
+            "在目标表面划一小段，松开鼠标就生成标注候选。线尽量留在物体内部。首次使用需联网下载约 40 MiB。",
+            "Draw a short stroke inside the object and release to generate a label suggestion. The first use downloads about 40 MiB.") : T(
+            "在画布上将单个目标框住，自动生成可调整的多边形。首次需联网下载约 40 MiB。",
+            "Draw a box around one object on the canvas to get an editable polygon. First use downloads about 40 MiB.");
+        start.Content = CurrentMode switch
+        {
+            Source.Stroke => T("开始划线", "Start marking objects"),
+            Source.Region => T("开始框选", "Draw selection box"),
+            _ => T("生成候选", "Suggest labels")
+        };
         error.Text = "";
     }
 
@@ -130,11 +152,11 @@ internal sealed class AutoAnnotationDialog : Window
 
     private void Accept()
     {
-        Prompt = Model = RegionLabel = null;
-        if (CurrentMode == Source.Region)
+        Prompt = Model = GestureLabel = null;
+        if (CurrentMode is Source.Stroke or Source.Region)
         {
-            RegionLabel = regionLabel.Text.Trim();
-            if (RegionLabel.Length == 0 || RegionLabel.Any(char.IsControl))
+            GestureLabel = objectClass.Text.Trim();
+            if (GestureLabel.Length is 0 or > 80 || GestureLabel.Any(char.IsControl))
             {
                 error.Text = T("请输入有效的目标类别。", "Enter a valid object class.");
                 return;

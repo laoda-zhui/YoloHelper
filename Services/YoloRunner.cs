@@ -33,6 +33,7 @@ internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotatio
     public bool IsRegion { get; init; }
 }
 internal sealed record AutoAnnotationRegion(string Label, System.Windows.Rect Bounds);
+internal sealed record AutoAnnotationStroke(string Label, IReadOnlyList<System.Windows.Point> Points);
 
 internal static partial class YoloRunner
 {
@@ -148,7 +149,7 @@ internal static partial class YoloRunner
 
     public static async Task<AutoAnnotationResult> AnnotateAsync(EnvironmentStatus environment, string device, YoloTask task,
         string image, string? model, string? prompt, double confidence, Action<string> log, CancellationToken ct,
-        AutoAnnotationRegion? region = null)
+        AutoAnnotationRegion? region = null, AutoAnnotationStroke? stroke = null)
     {
         var job = Path.Combine(environment.Root, "temp", "annotate-" + NewId());
         Directory.CreateDirectory(job);
@@ -179,7 +180,15 @@ internal static partial class YoloRunner
                 arguments.AddRange(new[] { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom }.Select(value => value.ToString(CultureInfo.InvariantCulture)));
                 arguments.AddRange(["--label", region.Label]);
             }
-            else throw new ArgumentException(T("请输入提示词或选择模型。", "Enter a text prompt or select a model."));
+            else if (stroke is not null)
+            {
+                await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct).ConfigureAwait(false);
+                var strokeFile = Path.Combine(job, "stroke.json");
+                await File.WriteAllTextAsync(strokeFile, JsonSerializer.Serialize(stroke.Points.Select(point => new[] { point.X, point.Y })), ct)
+                    .ConfigureAwait(false);
+                arguments.AddRange(["--stroke", strokeFile, $"--label={stroke.Label}"]);
+            }
+            else throw new ArgumentException(T("请选择自动标注方式。", "Choose an auto-labeling method."));
 
             await RunAsync(environment, arguments, log, null, null, ct).ConfigureAwait(false);
             if (!File.Exists(output)) throw new InvalidOperationException(T(
@@ -189,7 +198,7 @@ internal static partial class YoloRunner
             var annotations = await JsonSerializer.DeserializeAsync<AutoAnnotationResult>(file,
                 new JsonSerializerOptions(JsonSerializerDefaults.Web), ct).ConfigureAwait(false);
             return annotations is { Width: > 0, Height: > 0, Shapes: not null }
-                ? annotations with { IsRegion = region is not null } : throw new InvalidOperationException(T(
+                ? annotations with { IsRegion = region is not null || stroke is not null } : throw new InvalidOperationException(T(
                     "自动标注结果格式无效。",
                     "The auto-labeling result has an invalid format."));
         }

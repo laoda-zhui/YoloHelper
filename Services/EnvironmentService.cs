@@ -288,8 +288,8 @@ public sealed partial class EnvironmentService
         {
             if (await CheckAutoAnnotationAsync(status, log, ct)) return;
             throw new InvalidOperationException(T(
-                "已有环境缺少兼容的自动标注组件。可使用 YOLO 权重自动标注，或部署 YoloHelper 环境后使用文字提示及框选分割。",
-                "The existing environment lacks compatible auto-labeling components. Use YOLO weights, or deploy the YoloHelper environment for text and box prompts."));
+                "已有环境缺少兼容的自动标注组件。可使用 YOLO 权重自动标注，或部署 YoloHelper 环境后使用划线、文字提示和框选。",
+                "The existing environment lacks compatible auto-labeling components. Use YOLO weights, or deploy the YoloHelper environment for stroke, text, and box prompts."));
         }
 
         if (!string.Equals(status.Prefix, _prefix, StringComparison.OrdinalIgnoreCase) ||

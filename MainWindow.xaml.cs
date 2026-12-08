@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         AnnotationHost.Content = annotation;
         annotation.CurrentImageChanged += (_, _) => RefreshControls();
         annotation.AutoRegionSelected += (name, region) => _ = RunAutoAnnotationAsync(null, null, 0, new AutoAnnotationRegion(name, region));
+        annotation.AutoStrokeSelected += (name, points) => _ = RunAutoAnnotationAsync(null, null, 0, stroke: new AutoAnnotationStroke(name, points));
         ModelSize.ItemsSource = new[] { "n", "s", "m", "l", "x" };
         ModelSize.SelectedIndex = 0;
         CpuCheck.IsChecked = settings.ForceCpu;

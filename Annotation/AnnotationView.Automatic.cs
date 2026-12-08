@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using YoloStudio.Data;
 using YoloStudio.Services;
 using static YoloStudio.Annotation.AnnotationGeometry;
@@ -24,15 +25,18 @@ public partial class AnnotationView
         "left_wrist", "right_wrist", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"];
     private readonly List<AutoCandidate> autoCandidates = [];
     private string? autoRegionClass;
+    private string? autoStrokeClass;
+    private readonly List<Point> autoStrokePoints = [];
     internal ProjectImage? CurrentImage => bitmap is null ? null : image;
+    internal string? CurrentClassName => (ClassList.SelectedItem as LabelCategory)?.Name;
     internal event EventHandler? CurrentImageChanged;
     internal event Action<string, Rect>? AutoRegionSelected;
+    internal event Action<string, IReadOnlyList<Point>>? AutoStrokeSelected;
 
     internal bool PrepareAutoAnnotation()
     {
-        if (CurrentImage is null || !ConfirmDiscardDraft()) return false;
+        if (CurrentImage is null || !ConfirmDiscardDraft() || !ConfirmDiscardAutoCandidates()) return false;
         ResetDraft();
-        if (!ConfirmDiscardAutoCandidates()) return false;
         ClearAutoAnnotations();
         return true;
     }
@@ -47,6 +51,54 @@ public partial class AnnotationView
         Hint.Text = T($"拖出一个矩形框住“{name}”，松开后自动生成轮廓。按 Esc 取消。",
             $"Drag a box around “{name}” and release to generate its outline. Press Esc to cancel.");
         Surface.Focus();
+    }
+
+    internal void BeginAutoStroke(string name)
+    {
+        SetMode(false);
+        autoStrokeClass = name;
+        Hint.Text = AutoStrokeHint();
+        Surface.Focus();
+    }
+
+    internal void EndAutoStroke()
+    {
+        autoStrokeClass = null;
+        if (autoStrokePoints.Count == 0) return;
+        autoStrokePoints.Clear();
+        Surface.ReleaseMouseCapture();
+        Surface.InvalidateVisual();
+    }
+
+    private string AutoStrokeHint() => T($"在“{autoStrokeClass}”内部点一下或画一小段线，松开后生成候选。按 Esc 退出。",
+        $"Click or draw a short line inside “{autoStrokeClass}” and release to suggest a label. Press Esc to exit.");
+
+    private void AddAutoStrokePoint(Point point, bool finish = false)
+    {
+        if (image is not { } target) return;
+        point = new Point(Math.Clamp(point.X, 0, target.Width - 1), Math.Clamp(point.Y, 0, target.Height - 1));
+        if (autoStrokePoints.Count > 0 && (point == autoStrokePoints[^1] ||
+            (!finish || autoStrokePoints.Count == 1) && (point - autoStrokePoints[^1]).Length * zoom < 3)) return;
+        if (autoStrokePoints.Count == 512)
+        {
+            for (int index = 1; index < 256; index++) autoStrokePoints[index] = autoStrokePoints[index * 2];
+            autoStrokePoints.RemoveRange(256, 256);
+        }
+        autoStrokePoints.Add(point);
+        Surface.InvalidateVisual();
+    }
+
+    private void DrawAutoStroke(DrawingContext context)
+    {
+        var pen = new Pen(Brushes.DeepSkyBlue, 3);
+        var previous = new Point(autoStrokePoints[0].X * zoom, autoStrokePoints[0].Y * zoom);
+        context.DrawEllipse(pen.Brush, new Pen(Brushes.White, 1), previous, 4, 4);
+        foreach (Point point in autoStrokePoints.Skip(1))
+        {
+            var next = new Point(point.X * zoom, point.Y * zoom);
+            context.DrawLine(pen, previous, next);
+            previous = next;
+        }
     }
 
     internal AutoAnnotationReview PreviewAutoAnnotations(AutoAnnotationResult result)
@@ -72,10 +124,16 @@ public partial class AnnotationView
         AutoCandidatesList.ItemsSource = autoCandidates.ToArray();
         AutoReviewPanel.Visibility = autoCandidates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCandidateCount();
-        Hint.Text = autoCandidates.Count > 0 ? T("橙色虚线为自动标注候选。取消勾选错误项，再应用并保存。",
-            "Orange dashed outlines mark auto-label suggestions. Clear any incorrect results, then apply your selection.") :
+        Hint.Text = autoCandidates.Count > 0 ? (result.IsRegion && autoStrokeClass is not null
+            ? T("橙色虚线为自动标注候选。按 Enter 应用，或在右侧丢弃候选后重划。",
+                "The orange dashed outline is the suggestion. Press Enter to apply it, or discard it in the right panel and redraw.")
+            : T("橙色虚线为自动标注候选。取消勾选错误项，再应用并保存。",
+                "Orange dashed outlines mark auto-label suggestions. Clear any incorrect results, then apply your selection.")) :
             skipped > 0 ? T("没有可应用的新候选。结果与已有标注重叠，或类别、轮廓、关键点模板不符合当前项目。",
                 "No new suggestions to apply. Results overlapped existing annotations or had incompatible classes, outlines, or keypoints.") :
+            result.IsRegion && autoStrokeClass is not null
+                ? T("没有找到目标。请换到同一目标的另一处轮廓内，点一下或画一小段线。",
+                    "No object found. Click or draw a short line in another part of the same object.") :
             T("没有找到目标。可降低置信度、换一个英文提示词或选择其他权重。",
                 "No objects found. Try a lower confidence threshold, a different English prompt, or other model weights.");
         Surface.InvalidateVisual();
@@ -153,18 +211,23 @@ public partial class AnnotationView
     private void OnDiscardAutoCandidates(object sender, RoutedEventArgs e)
     {
         ClearAutoAnnotations();
-        Hint.Text = T("已丢弃自动标注候选。", "Auto-label suggestions discarded.");
+        Hint.Text = AutoReviewHint(T("已丢弃自动标注候选。", "Auto-label suggestions discarded."));
     }
+
+    private string AutoReviewHint(string message) => autoStrokeClass is null ? message : $"{message} {AutoStrokeHint()}";
 
     private void ApplyAutoAnnotations()
     {
         if (image is not { } current || project is not { } currentProject || !ConfirmDiscardDraft()) return;
+        if (autoStrokePoints.Count > 0) return;
+        var strokeClass = autoStrokeClass;
         ResetDraft();
+        autoStrokeClass = strokeClass;
         var accepted = autoCandidates.Where(item => item.Accepted && !AlreadyLabeled(item.Name, item.Shape)).ToArray();
         if (accepted.Length == 0)
         {
             ClearAutoAnnotations();
-            Hint.Text = T("没有要保存的新候选。", "No new suggestions to save.");
+            Hint.Text = AutoReviewHint(T("没有要保存的新候选。", "No new suggestions to save."));
             return;
         }
 
@@ -196,8 +259,8 @@ public partial class AnnotationView
             return;
         }
         ClearAutoAnnotations();
-        Hint.Text = T($"已应用并保存 {shapes.Length} 个候选，按 Ctrl+Z 可撤销本次操作。",
-            $"Applied and saved {shapes.Length} suggestion(s). Press Ctrl+Z to undo.");
+        Hint.Text = AutoReviewHint(T($"已应用并保存 {shapes.Length} 个候选，按 Ctrl+Z 可撤销本次操作。",
+            $"Applied and saved {shapes.Length} suggestion(s). Press Ctrl+Z to undo."));
     }
 
     private void ClearAutoAnnotations()

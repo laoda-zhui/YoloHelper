@@ -15,6 +15,11 @@ public partial class AnnotationView
         {
             return;
         }
+        if (autoStrokePoints.Count > 0)
+        {
+            e.Handled = true;
+            return;
+        }
 
         ZoomBy(Math.Pow(1.25, e.Delta / 120.0), e.GetPosition(Viewport));
         e.Handled = true;
@@ -43,7 +48,7 @@ public partial class AnnotationView
     {
         var requested = e.ChangedButton == MouseButton.Middle
             || e.ChangedButton == MouseButton.Left && Keyboard.IsKeyDown(Key.Space);
-        if (!requested || bitmap is null || drag is not null || pan is not null)
+        if (!requested || bitmap is null || drag is not null || pan is not null || autoStrokePoints.Count > 0)
         {
             return;
         }

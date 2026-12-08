@@ -38,7 +38,7 @@ NASA provided the astronaut photo used in these screenshots. [Photo source](http
 
 1. Select **New project** to start with bounding boxes. To use instance segmentation, keypoints, or oriented boxes, choose a task under **Advanced settings**. Import images or a folder, or drag images onto the canvas.
 2. Add and select a class on the right, then draw on the canvas. Changes save automatically. The image list separates **Unlabeled** and **Labeled**, and negative samples appear under **Labeled**. Each new image starts fitted to the canvas. Ctrl+click toggles individual images and Shift+click selects a range. Use **Remove selected** and **Undo removal** to manage selected images.
-3. Select **Auto-label** to generate suggestions from YOLO weights for the project task. Detection and instance segmentation also accept text prompts. Instance segmentation can create an outline from a box drawn around the target. Review suggestions and choose **Apply selected**.
+3. Select **Auto-label**, choose **Mark an object with a stroke** and pick a class. Drag a short line inside the object and release. Detection projects get a suggested bounding box, and instance segmentation projects get a suggested outline. Review the result and choose **Apply selected**.
 4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
 
 Use **Import dataset** to merge the images and labels of a previous YoloHelper export into the current project. Review both paths before confirming. On success, the entire dataset folder moves into the project's `datasets` directory. [Dataset import instructions in Chinese](USER_GUIDE.md#导入已标注的数据集)
@@ -48,13 +48,13 @@ Bounding box detection uses one tool for drawing and editing. Select a class and
 <details>
 <summary>Show the Auto-label dialog</summary>
 
-![Auto-label dialog with text prompt and model options](docs/images/auto-label-en.png)
+![Auto-label dialog with the stroke method and object class selected](docs/images/auto-label-en.png)
 
 </details>
 
 With an annotation project open, press `Ctrl+Alt+F` to capture the monitor under the pointer or `Ctrl+Alt+S` to select a region. Both add images to the project. Change either shortcut under **Hotkeys**.
 
-Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelper installs OSAM and CPU ONNX Runtime and downloads models on first use. It processes images locally. [OSAM](https://github.com/wkentaro/osam)
+Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelper installs OSAM and CPU ONNX Runtime and downloads models on first use. It processes images locally. [OSAM](https://github.com/wkentaro/osam)
 
 ## Model training
 
@@ -110,12 +110,12 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.12.0 -ZipPath .\YoloHelper-1.12.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.13.0 -ZipPath .\YoloHelper-1.13.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 First upload the ZIP, `YoloHelper-update.json`, and `USER_GUIDE.md` to the same public GitHub release and mark it as Latest. Then run the Gitee sync command in PowerShell 7.4 or later. On Windows, run `-StoreCredential` once and enter the token at the local masked prompt. Future syncs read it from Windows Credential Manager for the same user. You can also supply `GITEE_TOKEN`. The script publishes the update manifest after verifying the public attachments on Gitee. Add `-VerifyOnly` to check the public GitHub attachments alone. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens)
 
 ```powershell
 .\scripts\Sync-GiteeRelease.ps1 -StoreCredential
-.\scripts\Sync-GiteeRelease.ps1 -Version v1.12.0 -ReleaseDirectory C:\YoloHelperRelease\v1.12.0
+.\scripts\Sync-GiteeRelease.ps1 -Version v1.13.0 -ReleaseDirectory C:\YoloHelperRelease\v1.13.0
 ```

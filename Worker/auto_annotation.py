@@ -12,6 +12,8 @@ from ultralytics.utils import ops
 DETECTOR = 'yoloworld:latest'
 SEGMENTER = 'efficientsam:10m'
 MAX_SHAPES = 100
+MAX_STROKE_POINTS = 64
+MAX_STROKE_BYTES = 16 * 1024
 CHINESE = os.environ.get('YOLOHELPER_LANGUAGE', 'zh') == 'zh'
 
 
@@ -29,6 +31,7 @@ def add_arguments(command, tasks):
     source.add_argument('--model', type=Path)
     source.add_argument('--prompt')
     source.add_argument('--box', type=float, nargs=4, metavar=('X1', 'Y1', 'X2', 'Y2'))
+    source.add_argument('--stroke', type=Path)
     command.add_argument('--label')
 
 
@@ -212,15 +215,36 @@ def osam_box(annotation, source_size, image_size):
     return rectangle((box.xmin * scale_x, box.ymin * scale_y, (box.xmax + 1) * scale_x, (box.ymax + 1) * scale_y), image_size)
 
 
+def read_stroke(path, image_size):
+    message = translate('笔迹无效。请在目标内部点击或重新涂画。',
+                        'The stroke is invalid. Click or redraw inside the object.')
+    try:
+        with path.open('rb') as file:
+            data = file.read(MAX_STROKE_BYTES + 1)
+        points = json.loads(data) if len(data) <= MAX_STROKE_BYTES else None
+    except (OSError, ValueError, RecursionError) as error:
+        raise ValueError(message) from error
+    if not isinstance(points, list) or not 1 <= len(points) <= MAX_STROKE_POINTS:
+        raise ValueError(message)
+    for point in points:
+        if not isinstance(point, list) or len(point) != 2 or any(
+            type(value) not in (int, float) or not 0 <= value <= limit
+            for value, limit in zip(point, image_size)
+        ):
+            raise ValueError(message)
+    return np.asarray(points, dtype=float)
+
+
 def segment_box(client, frame, box, original_size):
-    # OSAM returns an object mask cropped to the predicted bbox, in input-frame pixels.
     height, width = frame.shape[:2]
     scale = np.array((width / original_size[0], height / original_size[1]))
     prompt = np.clip(np.asarray(box) * scale, (0, 0), (width - 1, height - 1)).ravel()
     results = client.segment(SEGMENTER, frame, box=prompt, keep_alive=-1)
-    if not results:
-        return None
-    result = results[0]
+    return result_contour(results[0], scale) if results else None
+
+
+def result_contour(result, scale):
+    # OSAM returns a mask cropped to the predicted bounding box in frame pixels.
     if result.mask is None or result.bounding_box is None:
         return None
     contour = largest_contour(result.mask)
@@ -230,13 +254,40 @@ def segment_box(client, frame, box, original_size):
     return ((contour + offset) / scale).tolist()
 
 
+def segment_stroke(client, frame, stroke, original_size, task):
+    height, width = frame.shape[:2]
+    scale = np.array((width / original_size[0], height / original_size[1]))
+    # The canvas uses image edges. OSAM locates the first pixel center at zero.
+    points = np.clip(stroke * scale - 0.5, (0, 0), (width - 1, height - 1))
+    results = client.segment(SEGMENTER, frame, points=points, point_labels=[1] * len(points), keep_alive=-1)
+    if not results:
+        return None
+    result = results[0]
+    if result.mask is None or result.bounding_box is None:
+        return None
+    offset = np.array((result.bounding_box.xmin, result.bounding_box.ymin))
+    pixels = np.rint(points).astype(int) - offset
+    inside = ((pixels >= 0) & (pixels < result.mask.shape[::-1])).all(axis=1)
+    x, y = pixels[inside].T
+    if np.count_nonzero(result.mask[y, x]) * 2 <= len(points):
+        return None
+    if task == 'detect':
+        return osam_box(result, (width, height), original_size)
+    return result_contour(result, scale)
+
+
 def from_osam(args, image, emit):
     if args.task not in ('detect', 'segment'):
-        raise ValueError(translate('文字自动标注适用于矩形框检测和实例分割。关键点和旋转框请选择本地模型。',
-                                   'Text prompts support bounding box detection and instance segmentation. Use a local model for keypoints or oriented boxes.'))
+        raise ValueError(translate('划线和文字辅助适用于矩形框检测和实例分割。关键点和旋转框请选择本地模型。',
+                                   'Stroke and text prompts support bounding box detection and instance segmentation. Use a local model for keypoints or oriented boxes.'))
     if args.box is not None and (args.task != 'segment' or not args.label or not args.label.strip()):
         raise ValueError(translate('框选辅助需要实例分割项目和类别名称。',
                                    'Box prompts require an instance segmentation project and a class name.'))
+    stroke = None
+    if args.stroke is not None:
+        if not args.label or not args.label.strip():
+            raise ValueError(translate('笔迹辅助需要类别名称。', 'Stroke prompts require a class name.'))
+        stroke = read_stroke(args.stroke, image.size)
     try:
         import osam
     except ModuleNotFoundError as exc:
@@ -245,6 +296,12 @@ def from_osam(args, image, emit):
 
     # In-process CPU inference keeps source images on this PC and works without CUDA.
     with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
+        if stroke is not None:
+            frame = model_image(image, load_model(client, SEGMENTER, emit))
+            emit('state', message=translate('正在根据笔迹定位目标。', 'Finding the object from the stroke.'))
+            points = segment_stroke(client, frame, stroke, image.size, args.task)
+            return [] if points is None else [shape(args.label.strip(), 1, points)]
+
         if args.box is not None:
             box = rectangle(args.box, image.size)
             if box is None:
