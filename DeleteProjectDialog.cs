@@ -4,19 +4,15 @@ using System.Windows.Media;
 
 namespace YoloStudio;
 
-internal sealed class DeleteProjectDialog : Window
+internal sealed class DeleteProjectDialog : DialogWindow
 {
     public DeleteProjectDialog(string projectName, string projectPath)
     {
         Title = T("删除项目", "Delete project");
         Width = 500;
-        MaxHeight = SystemParameters.WorkArea.Height;
         SizeToContent = SizeToContent.Height;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
 
-        var layout = new DockPanel { Margin = new Thickness(24) };
+        var layout = new DockPanel { Margin = new Thickness(22) };
         Content = layout;
         var buttons = new StackPanel
         {
@@ -33,13 +29,10 @@ internal sealed class DeleteProjectDialog : Window
             IsCancel = true,
             Margin = new Thickness(0, 0, 8, 0),
         };
-        var delete = new Button
-        {
-            Content = T("永久删除", "Delete permanently"),
-            Background = Brushes.Firebrick,
-            BorderBrush = Brushes.Firebrick,
-        };
+        var delete = new Button { Content = T("永久删除", "Delete permanently") };
         delete.SetResourceReference(StyleProperty, "PrimaryButton");
+        delete.SetResourceReference(BackgroundProperty, "Danger");
+        delete.SetResourceReference(BorderBrushProperty, "Danger");
         delete.Click += (_, _) => DialogResult = true;
         buttons.Children.Add(cancel);
         buttons.Children.Add(delete);

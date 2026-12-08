@@ -7,7 +7,7 @@ using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed class UpdateDialog : Window
+internal sealed class UpdateDialog : DialogWindow
 {
     private readonly UpdateRelease release;
     private readonly Func<bool> hasUnfinishedAnnotation;
@@ -23,16 +23,13 @@ internal sealed class UpdateDialog : Window
         this.release = release;
         this.hasUnfinishedAnnotation = hasUnfinishedAnnotation;
         Title = T("YoloHelper 更新", "YoloHelper update");
-        Icon = Application.Current.MainWindow?.Icon;
         Width = 600;
-        Height = 495;
+        Height = 525;
         MinWidth = 460;
         MinHeight = 390;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "Canvas");
+        ResizeMode = ResizeMode.CanResize;
 
-        var layout = new DockPanel { Margin = new Thickness(20) };
+        var layout = new DockPanel { Margin = new Thickness(22) };
         Content = layout;
         var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
         heading.Children.Add(new TextBlock { Text = T($"发现新版 v{release.Version}", $"Version v{release.Version} available"), FontSize = 25, FontWeight = FontWeights.SemiBold });
@@ -94,8 +91,9 @@ internal sealed class UpdateDialog : Window
     {
         if (download is not null) return;
         if (hasUnfinishedAnnotation() &&
-            MessageBox.Show(this, T("还有未完成的标注或未应用的候选。要放弃草稿并继续更新吗？", "There are unfinished annotations or unapplied suggestions. Discard them and continue with the update?"), Title,
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            !MessageDialog.Confirm(this, Title,
+                T("还有未完成的标注或未应用的候选。要放弃草稿并继续更新吗？", "There are unfinished annotations or unapplied suggestions. Discard them and continue with the update?"),
+                T("放弃并更新", "Discard and update")))
             return;
 
         using var cancellation = new CancellationTokenSource();

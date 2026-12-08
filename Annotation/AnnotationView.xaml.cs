@@ -209,8 +209,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         (polygon.Count == 0 && poseDraft is null)
         || Confirm(T("当前形状尚未完成。要放弃这次标注吗？", "Discard the unfinished annotation?"));
 
-    private bool Confirm(string message) => MessageBox.Show(Window.GetWindow(this), message, T("标注工作台", "Annotation workspace"),
-        MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    private bool Confirm(string message, string? action = null) => MessageDialog.Confirm(Window.GetWindow(this),
+        T("标注工作台", "Annotation workspace"), message, action ?? T("放弃", "Discard"));
 
     private void ShowImage(ProjectImage? value, bool preserveImageSelection = false)
     {
@@ -440,7 +440,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private void OnClearObjects(object sender, RoutedEventArgs e)
     {
         if (image is null || image.Annotations.Count == 0
-            || !Confirm(T("清空当前图片的全部标注？", "Remove all annotations from this image?")))
+            || !Confirm(T("清空当前图片的全部标注？", "Remove all annotations from this image?"), T("清空标注", "Clear annotations")))
         {
             return;
         }
@@ -465,7 +465,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         }
 
         if (clear && !Confirm(T("标记为负样本会清除当前图片的全部标注。继续吗？",
-            "Marking this image as a negative sample will remove all its annotations. Continue?")))
+            "Marking this image as a negative sample will remove all its annotations. Continue?"), T("标为负样本", "Mark as negative")))
         {
             Negative.IsChecked = image.IsNegative;
             return;

@@ -127,15 +127,13 @@ public partial class MainWindow
             pendingUpdate = release;
             if (release is null && manualUpdateRequested)
             {
-                MessageBox.Show(this, T($"当前版本为 v{UpdateService.CurrentVersion}，已是最新版本。",
-                    $"YoloHelper v{UpdateService.CurrentVersion} is up to date."), title,
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.ShowNotice(this, title, T($"当前版本为 v{UpdateService.CurrentVersion}，已是最新版本。",
+                    $"YoloHelper v{UpdateService.CurrentVersion} is up to date."));
             }
             else if (release is not null && manualUpdateRequested && operation is not null)
             {
-                MessageBox.Show(this, T($"发现新版 v{release.Version}。当前操作完成后会显示更新详情。",
-                    $"Version v{release.Version} is available. Update details will appear when the current operation finishes."), title,
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.ShowNotice(this, title, T($"发现新版 v{release.Version}。当前操作完成后会显示更新详情。",
+                    $"Version v{release.Version} is available. Update details will appear when the current operation finishes."));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

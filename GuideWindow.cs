@@ -4,20 +4,18 @@ using System.Windows.Controls;
 
 namespace YoloStudio;
 
-internal sealed class GuideWindow : Window
+internal sealed class GuideWindow : DialogWindow
 {
     public GuideWindow()
     {
-        Title = T("YoloHelper · 操作说明", "YoloHelper · User guide");
+        Title = T("操作说明", "User guide");
         Width = 680;
         Height = Math.Clamp(SystemParameters.WorkArea.Height - 60, 350, 690);
         MinWidth = 440;
         MinHeight = 350;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "Canvas");
+        ResizeMode = ResizeMode.CanResize;
 
-        var layout = new DockPanel { Margin = new Thickness(20) };
+        var layout = new DockPanel { Margin = new Thickness(22) };
         Content = layout;
 
         var close = new Button
@@ -28,19 +26,9 @@ internal sealed class GuideWindow : Window
             Margin = new Thickness(0, 14, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
         };
+        close.SetResourceReference(StyleProperty, "PrimaryButton");
         DockPanel.SetDock(close, Dock.Bottom);
         layout.Children.Add(close);
-
-        var heading = new TextBlock
-        {
-            Text = T("操作说明", "User guide"),
-            FontSize = 24,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 14),
-        };
-        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
-        DockPanel.SetDock(heading, Dock.Top);
-        layout.Children.Add(heading);
 
         var sections = new StackPanel();
         var scroll = new ScrollViewer

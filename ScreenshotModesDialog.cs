@@ -2,12 +2,11 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed class ScreenshotModesDialog : Window
+internal sealed class ScreenshotModesDialog : DialogWindow
 {
     private sealed record ModifierOption(ModifierKeys Flags, string Label);
     private sealed record KeyOption(Key Key, string Label);
@@ -33,23 +32,29 @@ internal sealed class ScreenshotModesDialog : Window
         Title = T("截图快捷键", "Screenshot shortcuts");
         Width = 490;
         SizeToContent = SizeToContent.Height;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var content = new StackPanel { Margin = new Thickness(20) };
-        Content = content;
+        var layout = new DockPanel { Margin = new Thickness(22) };
+        Content = layout;
+        var content = new StackPanel();
         AddMode(content, ScreenshotMode.FullScreen, T("快速全屏截图", "Full-screen capture"), T("立即截取鼠标所在的屏幕。", "Capture the whole screen under the pointer."), fullScreen, register);
         AddMode(content, ScreenshotMode.Region, T("指定区域截图", "Region capture"), T("在鼠标所在的屏幕上拖选截图区域。", "Drag to capture a region on the screen under the pointer."), region, register);
-        var hint = new TextBlock { Text = T("字母和数字需搭配修饰键。F1–F11 可单独使用。", "Letters and numbers need a modifier. F1–F11 can be used on their own."), Margin = new Thickness(0, 0, 0, 12) };
+        var hint = new TextBlock { Text = T("字母和数字需搭配修饰键。F1–F11 可单独使用。", "Letters and numbers need a modifier. F1–F11 can be used on their own.") };
         hint.SetResourceReference(StyleProperty, "Hint");
         content.Children.Add(hint);
-        var close = new Button { Content = T("关闭", "Close"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
+        var close = new Button { Content = T("关闭", "Close"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        close.SetResourceReference(StyleProperty, "PrimaryButton");
         close.Click += (_, _) => Close();
-        content.Children.Add(close);
+        DockPanel.SetDock(close, Dock.Bottom);
+        layout.Children.Add(close);
+        layout.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
     }
 
-    private static void AddMode(Panel content, ScreenshotMode mode, string title, string detail, HotkeyBinding current,
+    private static void AddMode(Panel layout, ScreenshotMode mode, string title, string detail, HotkeyBinding current,
         Func<ScreenshotMode, HotkeyBinding, bool> register)
     {
+        var content = new StackPanel();
+        var card = new Border { Child = content, Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10) };
+        card.SetResourceReference(StyleProperty, "Card");
+        layout.Children.Add(card);
         content.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold });
         var help = new TextBlock { Text = detail, Margin = new Thickness(0, 3, 0, 7) };
         help.SetResourceReference(StyleProperty, "Hint");
@@ -69,7 +74,7 @@ internal sealed class ScreenshotModesDialog : Window
         AutomationProperties.SetName(key, T($"{title}主键", $"{title} key"));
         var status = new TextBlock
         {
-            Text = T($"已设为 {current.Display}", $"Set to {current.Display}"), Margin = new Thickness(0, 5, 0, 16), TextWrapping = TextWrapping.Wrap
+            Text = T($"已设为 {current.Display}", $"Set to {current.Display}"), Margin = new Thickness(0, 5, 0, 0), TextWrapping = TextWrapping.Wrap
         };
         status.SetResourceReference(StyleProperty, "Hint");
         var apply = new Button { Content = T("应用", "Apply") };
@@ -80,7 +85,7 @@ internal sealed class ScreenshotModesDialog : Window
             if (picked is null || !register(mode, picked))
             {
                 status.Text = picked is null ? T("请为字母或数字选择修饰键。", "Choose a modifier for letters or numbers.") : T("该组合已被占用，请选择其他组合。", "This shortcut is already in use. Choose another combination.");
-                status.Foreground = Brushes.Firebrick;
+                status.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
                 return;
             }
             status.Text = T($"已设为 {picked.Display}", $"Set to {picked.Display}");

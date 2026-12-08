@@ -182,8 +182,7 @@ public partial class MainWindow : Window
             var message = environment is { } installed
                 ? $"{(installed.IsManaged ? T("内置环境已就绪。", "The managed environment is ready.") : T("已有环境可直接使用。", "The existing environment is ready to use."))}\n\n{installed.Description}{(settings.ForceCpu ? T("\n当前设置为使用 CPU。", "\nThe app is set to use the CPU.") : "")}\n\n{installed.PythonExecutable}"
                 : T("未找到兼容的 YOLOv8 环境。\n\n点击「查找已有环境」查看 Conda 清单，或手动选择 python.exe。没有环境时可点击「一键部署环境」。", "No compatible YOLOv8 environment was found.\n\nSelect Find existing environment to list Conda environments or choose python.exe manually. Use Install environment to create one.");
-            MessageBox.Show(this, message, T("环境检测", "Check environment"), MessageBoxButton.OK,
-                environment is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            MessageDialog.ShowNotice(this, T("环境检测", "Check environment"), message, warning: environment is null);
         }
     }
 
@@ -748,8 +747,9 @@ public partial class MainWindow : Window
                 closeAfterOperation = true;
                 return;
             }
-            if (closeAfterOperation || MessageBox.Show(this, T("当前操作还在运行。停止操作并退出吗？", "An operation is still running. Stop it and exit?"), Title,
-                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (closeAfterOperation || !MessageDialog.Confirm(this, T("退出 YoloHelper", "Exit YoloHelper"),
+                    T("当前操作还在运行。停止操作并退出吗？", "An operation is still running. Stop it and exit?"),
+                    T("停止并退出", "Stop and exit"))) return;
             closeAfterOperation = true;
             operation?.Cancel();
             return;
@@ -776,5 +776,5 @@ public partial class MainWindow : Window
         catch (Exception error) { ShowError(T($"未能保存设置。{error.Message}", $"Could not save settings. {error.Message}")); }
     }
 
-    private void ShowError(string message, string title = "YoloHelper") => MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void ShowError(string message, string title = "YoloHelper") => MessageDialog.ShowNotice(this, title, message, warning: true);
 }

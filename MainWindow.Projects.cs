@@ -41,9 +41,10 @@ public partial class MainWindow
     }
 
     private bool ConfirmProjectSwitch() => !annotation.HasUnfinishedWork ||
-        MessageBox.Show(this, T("当前还有未完成的标注或未应用的候选。要放弃并切换项目吗？",
+        MessageDialog.Confirm(this, T("切换项目", "Switch project"),
+            T("当前还有未完成的标注或未应用的候选。要放弃并切换项目吗？",
                 "The current project has unfinished annotations or unapplied suggestions. Discard them and switch projects?"),
-            T("切换项目", "Switch project"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            T("放弃并切换", "Discard and switch"));
 
     private void AnnotateProject_Click(object sender, RoutedEventArgs e) => OpenManagedProject("label");
 

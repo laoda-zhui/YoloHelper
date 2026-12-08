@@ -1,14 +1,13 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Microsoft.Win32;
 using YoloStudio.Data;
 using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed class AutoAnnotationDialog : Window
+internal sealed class AutoAnnotationDialog : DialogWindow
 {
     private enum Source { Stroke, Prompt, Model, Region }
     private sealed record Mode(Source Kind, string Title);
@@ -19,7 +18,7 @@ internal sealed class AutoAnnotationDialog : Window
     private readonly ComboBox objectClass = new() { IsEditable = true, IsTextSearchEnabled = true };
     private readonly TextBox confidence = new() { Text = "0.25", Width = 78, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock fileHint = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick };
+    private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel promptFields = new();
     private readonly StackPanel modelFields = new();
     private readonly StackPanel gestureFields = new();
@@ -41,10 +40,9 @@ internal sealed class AutoAnnotationDialog : Window
         Title = T("自动标注当前图片", "Auto-label current image");
         Width = 495;
         SizeToContent = SizeToContent.Height;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var panel = new StackPanel { Margin = new Thickness(18) };
-        Content = panel;
+        var layout = new DockPanel { Margin = new Thickness(22) };
+        Content = layout;
+        var panel = new StackPanel();
         var sources = new List<Mode>();
         if (project.Task is YoloTask.Detect or YoloTask.Segment)
         {
@@ -91,13 +89,16 @@ internal sealed class AutoAnnotationDialog : Window
         AddField(thresholdFields, T("最低置信度（0.01–0.99）", "Minimum confidence (0.01–0.99)"), confidence);
         AddHint(panel, T("结果先以候选形式显示。可取消勾选个别结果，再应用到当前图片。",
             "Review the suggestions and clear any you want to skip before applying them to this image."));
+        error.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         panel.Children.Add(error);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         buttons.Children.Add(new Button { Content = T("取消", "Cancel"), IsCancel = true, Margin = new Thickness(0, 0, 8, 0) });
         start.SetResourceReference(StyleProperty, "PrimaryButton");
         start.Click += (_, _) => Accept();
         buttons.Children.Add(start);
-        panel.Children.Add(buttons);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        layout.Children.Add(buttons);
+        layout.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
         modes.SelectionChanged += (_, _) => RefreshMode();
         modes.SelectedItem = sources.FirstOrDefault(mode => mode.Kind.ToString() == previousMode) ?? sources[0];

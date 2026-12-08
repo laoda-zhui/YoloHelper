@@ -5,7 +5,7 @@ using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed class ProjectDialog : Window
+internal sealed class ProjectDialog : DialogWindow
 {
     private readonly TextBox name = new();
     private readonly ComboBox task = new() { DisplayMemberPath = nameof(TaskOption.Name) };
@@ -14,7 +14,7 @@ internal sealed class ProjectDialog : Window
     private readonly TextBlock taskSummary = new() { Margin = new Thickness(0, 0, 0, 14) };
     private readonly StackPanel poseSettings = new();
     private readonly StackPanel customPoints = new();
-    private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick };
+    private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap };
 
     public string ProjectName => name.Text.Trim();
     public YoloTask Task => (task.SelectedItem as TaskOption)?.Task ?? YoloTask.Detect;
@@ -25,10 +25,9 @@ internal sealed class ProjectDialog : Window
         Title = T("新建标注项目", "New annotation project");
         Width = 470;
         SizeToContent = SizeToContent.Height;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var panel = new StackPanel { Margin = new Thickness(24) };
-        Content = panel;
+        var layout = new DockPanel { Margin = new Thickness(22) };
+        Content = layout;
+        var panel = new StackPanel();
         AddField(panel, T("项目名称", "Project name"), name);
         taskSummary.SetResourceReference(StyleProperty, "Hint");
         panel.Children.Add(taskSummary);
@@ -47,6 +46,7 @@ internal sealed class ProjectDialog : Window
         AddField(poseSettings, T("关键点模板", "Keypoint template"), template);
         poseSettings.Children.Add(customPoints);
         AddField(customPoints, T("按固定顺序填写点名，每行一个", "Enter one keypoint name per line in the required order"), points);
+        error.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         panel.Children.Add(error);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         var cancel = new Button { Content = T("取消", "Cancel"), IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
@@ -55,7 +55,9 @@ internal sealed class ProjectDialog : Window
         create.Click += (_, _) => Accept();
         buttons.Children.Add(cancel);
         buttons.Children.Add(create);
-        panel.Children.Add(buttons);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        layout.Children.Add(buttons);
+        layout.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
         task.SelectionChanged += (_, _) => Refresh();
         template.SelectionChanged += (_, _) => Refresh();

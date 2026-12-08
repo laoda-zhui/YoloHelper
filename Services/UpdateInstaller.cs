@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Windows;
 
 namespace YoloStudio.Services;
 
@@ -121,7 +120,7 @@ internal static class UpdateInstaller
             }
 
             if (failure is not null)
-                MessageBox.Show(failure, T("YoloHelper 更新失败", "YoloHelper update failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageDialog.ShowNotice(null, T("YoloHelper 更新失败", "YoloHelper update failed"), failure, warning: true);
             if (failure is null || restartOld)
             {
                 File.WriteAllText(Path.Combine(job, "completed"), "");
@@ -131,7 +130,7 @@ internal static class UpdateInstaller
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, T("YoloHelper 更新失败", "YoloHelper update failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.ShowNotice(null, T("YoloHelper 更新失败", "YoloHelper update failed"), error.Message, warning: true);
             return 1;
         }
     }

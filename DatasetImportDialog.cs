@@ -5,20 +5,15 @@ using System.Windows.Media;
 
 namespace YoloStudio;
 
-internal sealed class DatasetImportDialog : Window
+internal sealed class DatasetImportDialog : DialogWindow
 {
     public DatasetImportDialog(string projectName, string sourcePath, string destinationPath)
     {
         Title = T("导入并移动数据集", "Import and move dataset");
         Width = 580;
-        MaxHeight = SystemParameters.WorkArea.Height;
         SizeToContent = SizeToContent.Height;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "Canvas");
 
-        var layout = new DockPanel { Margin = new Thickness(24) };
+        var layout = new DockPanel { Margin = new Thickness(22) };
         Content = layout;
         var actions = new StackPanel
         {

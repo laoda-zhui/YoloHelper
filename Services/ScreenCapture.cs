@@ -128,7 +128,7 @@ internal sealed class RegionCapture : Window
     private readonly Canvas overlay = new() { IsHitTestVisible = false };
     private readonly Rectangle selection = new()
     {
-        Stroke = Brushes.DeepSkyBlue, StrokeThickness = 2, Fill = new SolidColorBrush(Color.FromArgb(35, 0, 164, 255)),
+        StrokeThickness = 2, Fill = new SolidColorBrush(Color.FromArgb(35, 65, 91, 213)),
         Visibility = Visibility.Collapsed
     };
     private Point? origin;
@@ -149,16 +149,18 @@ internal sealed class RegionCapture : Window
         surface.Children.Add(new Image { Source = snapshot, Stretch = Stretch.Fill });
         surface.Children.Add(overlay);
         overlay.Children.Add(selection);
-        surface.Children.Add(new Border
+        selection.SetResourceReference(Shape.StrokeProperty, "Accent");
+        var tip = new Border
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(13, 8, 13, 8),
-            Background = new SolidColorBrush(Color.FromArgb(235, 24, 32, 49)), CornerRadius = new CornerRadius(5),
             IsHitTestVisible = false,
             Child = new TextBlock { Text = T(
                 "拖选截图区域，松开鼠标加入项目 · Esc 取消",
-                "Drag to select an area, then release to add it to the project · Esc to cancel"), Foreground = Brushes.White }
-        });
+                "Drag to select an area, then release to add it to the project · Esc to cancel") }
+        };
+        tip.SetResourceReference(StyleProperty, "Card");
+        surface.Children.Add(tip);
         SourceInitialized += (_, _) => PositionWindow();
         Loaded += (_, _) => { PositionWindow(); Activate(); Focus(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };

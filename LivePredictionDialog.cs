@@ -9,7 +9,7 @@ namespace YoloStudio;
 
 internal sealed record LiveOptions(LiveWindow Window, double Confidence, LiveAction Action, string Label, Key Key, int? RepeatMilliseconds);
 
-internal sealed class LivePredictionDialog : Window
+internal sealed class LivePredictionDialog : DialogWindow
 {
     private readonly ComboBox windows = new() { DisplayMemberPath = nameof(LiveWindow.Title) };
     private readonly TextBox confidence = new() { Text = 0.4.ToString(CultureInfo.CurrentCulture) };
@@ -24,16 +24,11 @@ internal sealed class LivePredictionDialog : Window
     public LivePredictionDialog()
     {
         Title = T("窗口实时识别", "Live window prediction");
-        Icon = Application.Current.MainWindow?.Icon;
         Width = 520;
         SizeToContent = SizeToContent.Height;
-        MaxHeight = SystemParameters.WorkArea.Height - 12;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "Canvas");
-        var panel = new StackPanel { Margin = new Thickness(18) };
-        Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var layout = new DockPanel { Margin = new Thickness(22) };
+        Content = layout;
+        var panel = new StackPanel();
 
         var refresh = new Button { Content = T("刷新", "Refresh"), Margin = new Thickness(8, 0, 0, 0) };
         var targetRow = new DockPanel();
@@ -113,15 +108,17 @@ internal sealed class LivePredictionDialog : Window
         };
         hint.SetResourceReference(StyleProperty, "Hint");
         panel.Children.Add(hint);
-        error.Foreground = System.Windows.Media.Brushes.Firebrick;
+        error.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         panel.Children.Add(error);
-        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         footer.Children.Add(new Button { Content = T("取消", "Cancel"), IsCancel = true, Margin = new Thickness(0, 0, 8, 0) });
         var start = new Button { Content = T("开始", "Start"), IsDefault = true };
         start.SetResourceReference(StyleProperty, "PrimaryButton");
         start.Click += (_, _) => Confirm();
         footer.Children.Add(start);
-        panel.Children.Add(footer);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        layout.Children.Add(footer);
+        layout.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
     }
 
     private void RefreshWindows()
