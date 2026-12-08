@@ -68,10 +68,15 @@
                         <StackPanel><TextBlock Text="&#xE721;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="识别" /></StackPanel>
                     </Button>
                 </StackPanel>
-                <Button DockPanel.Dock="Bottom" Style="{StaticResource WorkbenchNav}" ToolTip="操作说明"
-                        AutomationProperties.Name="操作说明" Click="Guide_Click">
-                    <StackPanel><TextBlock Text="&#xE897;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="说明" /></StackPanel>
-                </Button>
+                <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
+                    <Button x:Name="CheckUpdatesButton" Style="{StaticResource WorkbenchNav}" ToolTip="检查更新"
+                            AutomationProperties.Name="检查更新" Click="CheckUpdates_Click">
+                        <StackPanel><TextBlock Text="&#xE72C;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="检查更新" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource WorkbenchNav}" ToolTip="操作说明" AutomationProperties.Name="操作说明" Click="Guide_Click">
+                        <StackPanel><TextBlock Text="&#xE897;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="说明" /></StackPanel>
+                    </Button>
+                </StackPanel>
                 <Border />
             </DockPanel>
         </Border>

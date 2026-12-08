@@ -189,6 +189,9 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         CurrentImageChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    internal bool HasUnfinishedWork => polygon.Count > 0 || poseDraft is not null || drag is not null ||
+        placingPosePoint || autoRegionClass is not null || autoCandidates.Count > 0;
+
     private bool ConfirmDiscardDraft() =>
         (polygon.Count == 0 && poseDraft is null)
         || Confirm("当前形状尚未完成。要放弃这次标注吗？");

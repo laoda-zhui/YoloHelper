@@ -55,6 +55,12 @@ public partial class MainWindow : Window
         };
         Loaded += InitializeAsync;
         Closing += OnClosing;
+        Activated += (_, _) => ScheduleUpdatePrompt();
+        Closed += (_, _) =>
+        {
+            windowClosed = true;
+            updateCheck?.Cancel();
+        };
         Navigate("deploy");
     }
 
@@ -64,6 +70,7 @@ public partial class MainWindow : Window
         ready = true;
         if (!StudioSettings.TryPrepare(settings.Root, out _)) settings.Root = StudioSettings.DefaultRoot();
         LoadRoot();
+        if (!App.SuppressAutomaticUpdateCheck) _ = CheckForUpdatesAsync(manual: false);
         if (settings.Root.Length > 0) await VerifyAsync();
     }
 
@@ -288,7 +295,11 @@ public partial class MainWindow : Window
         var window = new ScreenshotModesDialog(settings.Screenshot, settings.FullScreenScreenshot, RegisterScreenshotHotkey) { Owner = this };
         capturing = true;
         try { window.ShowDialog(); }
-        finally { capturing = false; }
+        finally
+        {
+            capturing = false;
+            ScheduleUpdatePrompt();
+        }
     }
 
     private bool RegisterScreenshotHotkey(ScreenshotMode mode, HotkeyBinding binding)
@@ -326,7 +337,7 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation) || !IsEnabled) return;
+        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation) || !IsEnabled) return;
         if (project is null)
         {
             Navigate("label");
@@ -360,6 +371,7 @@ public partial class MainWindow : Window
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
             capturing = false;
+            ScheduleUpdatePrompt();
         }
     }
 
@@ -557,6 +569,7 @@ public partial class MainWindow : Window
             operation = null;
             RefreshControls();
             if (closeAfterOperation) Close();
+            else ScheduleUpdatePrompt();
         }
     }
 

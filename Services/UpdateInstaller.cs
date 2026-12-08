@@ -1,0 +1,317 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows;
+
+namespace YoloStudio.Services;
+
+internal static class UpdateInstaller
+{
+    internal const string ApplyArgument = "--apply-update";
+    internal const string RestartArgument = "--finish-update";
+    private const string ProductFile = "YoloHelper.exe";
+    private const string JobPrefix = "YoloHelper-install-";
+    private const string InstallLock = ".yolohelper-update.lock";
+
+    private sealed record UpdateFile(string Name, string Sha256);
+    private sealed record UpdatePlan(string InstallDirectory, int ProcessId, long ProcessStartUtc, string CurrentVersion,
+        UpdateFile[] Files);
+    private sealed record AppliedFile(string Destination, string? Backup);
+
+    public static Task StartAsync(string stagedAppDirectory, CancellationToken ct) => Task.Run(() =>
+    {
+        var install = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        var app = Path.Combine(install, ProductFile);
+        if (Path.GetPathRoot(install)?.Length != 3 ||
+            !string.Equals(Environment.ProcessPath, app, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(Path.Combine(install, "coreclr.dll")))
+            throw new InvalidOperationException("请从本机磁盘上的完整 Windows 便携包启动 YoloHelper 后再安装更新。");
+
+        EnsurePlainPath(install);
+        EnsurePlainPath(stagedAppDirectory);
+        using (OpenInstallLock(install)) { }
+
+        var job = Path.Combine(Path.GetTempPath(), JobPrefix + Guid.NewGuid().ToString("N"));
+        EnsurePlainPath(job);
+        Directory.CreateDirectory(job);
+        try
+        {
+            var incoming = Path.Combine(job, "incoming");
+            Directory.Move(stagedAppDirectory, incoming);
+            var helper = Directory.CreateDirectory(Path.Combine(job, "helper")).FullName;
+            var entries = new List<UpdateFile>();
+            foreach (var file in Directory.EnumerateFiles(incoming, "*", new EnumerationOptions
+                { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                ct.ThrowIfCancellationRequested();
+                var name = Path.GetRelativePath(incoming, file).Replace('\\', '/');
+                if (!UpdateService.IsApplicationFile(name)) throw new InvalidDataException($"更新包文件路径无效。{name}");
+                entries.Add(new UpdateFile(name, HashFile(file)));
+            }
+            ValidateFiles(entries);
+
+            // The helper uses the running version and stays outside the directory being updated.
+            foreach (var file in Directory.EnumerateFiles(install))
+            {
+                ct.ThrowIfCancellationRequested();
+                var name = Path.GetFileName(file);
+                if (!UpdateService.IsApplicationFile(name)) continue;
+                EnsurePlainPath(file);
+                File.Copy(file, Path.Combine(helper, name));
+            }
+
+            using var current = Process.GetCurrentProcess();
+            var plan = new UpdatePlan(install, current.Id, current.StartTime.ToUniversalTime().Ticks,
+                ReadVersion(app).ToString(), entries.ToArray());
+            File.WriteAllText(Path.Combine(job, "plan.json"), JsonSerializer.Serialize(plan));
+            ct.ThrowIfCancellationRequested();
+            StartProcess(Path.Combine(helper, ProductFile), helper, ApplyArgument, job);
+        }
+        catch
+        {
+            TryDeleteJob(job);
+            throw;
+        }
+    }, ct);
+
+    internal static async Task<int> RunHelperAsync(string[] arguments)
+    {
+        try
+        {
+            if (arguments is not [ApplyArgument, var job] || !IsJobDirectory(job) ||
+                !string.Equals(Environment.ProcessPath, Path.Combine(job, "helper", ProductFile), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("无效的更新任务。");
+
+            UpdatePlan plan = ReadPlan(job);
+            var app = Path.Combine(plan.InstallDirectory, ProductFile);
+            string? failure = null;
+            bool restartOld = true;
+            using (OpenInstallLock(plan.InstallDirectory))
+            {
+                if (!await WaitForOriginalAsync(plan, app))
+                    throw new InvalidOperationException("原程序仍在运行，已取消更新。请关闭其它 YoloHelper 窗口后重试。");
+
+                try
+                {
+                    var oldVersion = ReadVersion(app);
+                    var incomingVersion = ReadVersion(Path.Combine(job, "incoming", ProductFile));
+                    if (oldVersion.ToString() != plan.CurrentVersion || incomingVersion <= oldVersion)
+                        throw new InvalidDataException("程序版本已变化，请重新检查更新。");
+
+                    failure = await Task.Run(() => ApplyFiles(job, plan));
+                }
+                catch (AggregateException error)
+                {
+                    failure = $"部分文件未能恢复。原文件备份位于：\n{Path.Combine(job, "backup")}\n\n{error.Message}";
+                    restartOld = false;
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+                {
+                    failure = error.Message;
+                }
+            }
+
+            if (failure is not null)
+                MessageBox.Show(failure, "YoloHelper 更新失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (failure is null || restartOld)
+            {
+                File.WriteAllText(Path.Combine(job, "completed"), "");
+                StartProcess(app, plan.InstallDirectory, RestartArgument, job, failure is null ? "updated" : "failed");
+            }
+            return failure is null ? 0 : 1;
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show(error.Message, "YoloHelper 更新失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return 1;
+        }
+    }
+
+    private static string? ApplyFiles(string job, UpdatePlan plan)
+    {
+        var changes = new List<AppliedFile>();
+        string? pendingFile = null;
+        try
+        {
+            foreach (var file in plan.Files)
+            {
+                var source = Path.Combine(job, "incoming", file.Name);
+                var destination = Path.Combine(plan.InstallDirectory, file.Name);
+                EnsurePlainPath(source);
+                EnsurePlainPath(destination);
+                if (HashFile(source) != file.Sha256) throw new InvalidDataException($"更新文件校验失败。{file.Name}");
+                if (File.Exists(destination) && HashFile(destination) == file.Sha256) continue;
+
+                string? backup = null;
+                if (File.Exists(destination))
+                {
+                    backup = Path.Combine(job, "backup", file.Name);
+                    Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+                    File.Copy(destination, backup);
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                pendingFile = TemporarySibling(destination);
+                File.Copy(source, pendingFile);
+                File.Move(pendingFile, destination, overwrite: true);
+                changes.Add(new AppliedFile(destination, backup));
+                pendingFile = null;
+            }
+            return null;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            if (pendingFile is not null) TryDeleteFile(pendingFile);
+            var rollbackErrors = new List<Exception>();
+            foreach (var change in changes.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    EnsurePlainPath(change.Destination);
+                    if (change.Backup is null) File.Delete(change.Destination);
+                    else ReplaceFromBackup(change.Backup, change.Destination);
+                }
+                catch (Exception rollbackError) when (rollbackError is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    rollbackErrors.Add(rollbackError);
+                }
+            }
+            if (rollbackErrors.Count > 0)
+                throw new AggregateException("恢复旧版本时发生错误。", rollbackErrors.Prepend(error));
+            return $"更新未完成，已保留原版本。\n\n{error.Message}";
+        }
+    }
+
+    private static UpdatePlan ReadPlan(string job)
+    {
+        EnsurePlainPath(job);
+        var planFile = Path.Combine(job, "plan.json");
+        EnsurePlainPath(planFile);
+        using var input = File.OpenRead(planFile);
+        if (input.Length > 1_000_000 || JsonSerializer.Deserialize<UpdatePlan>(input) is not { } plan ||
+            !Path.IsPathFullyQualified(plan.InstallDirectory) || Path.GetPathRoot(plan.InstallDirectory)?.Length != 3 ||
+            !Directory.Exists(plan.InstallDirectory) || plan.Files is null)
+            throw new InvalidDataException("更新任务内容无效。");
+
+        EnsurePlainPath(plan.InstallDirectory);
+        EnsurePlainPath(Path.Combine(plan.InstallDirectory, ProductFile));
+        ValidateFiles(plan.Files);
+        return plan;
+    }
+
+    private static void ValidateFiles(IReadOnlyCollection<UpdateFile> files)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (files.Count is < 4 or > 1000 || files.Any(file => file is null ||
+            !UpdateService.IsApplicationFile(file.Name) || !names.Add(file.Name) ||
+            file.Sha256 is not { Length: 64 } || !file.Sha256.All(Uri.IsHexDigit)) ||
+            !names.IsSupersetOf([ProductFile, "YoloHelper.dll", "YoloHelper.deps.json", "coreclr.dll"]))
+            throw new InvalidDataException("更新包缺少必要的程序文件，或包含无效路径。");
+    }
+
+    private static async Task<bool> WaitForOriginalAsync(UpdatePlan plan, string executable)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(plan.ProcessId);
+            if (process.StartTime.ToUniversalTime().Ticks != plan.ProcessStartUtc) return true;
+            if (!string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("更新任务与当前程序不匹配。");
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
+        catch (OperationCanceledException) { return false; }
+        return true;
+    }
+
+    private static FileStream OpenInstallLock(string install)
+    {
+        var path = Path.Combine(install, InstallLock);
+        EnsurePlainPath(path);
+        try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("无法锁定程序目录。请关闭其它 YoloHelper 进程，或将便携包解压到可写目录。", error);
+        }
+    }
+
+    private static void EnsurePlainPath(string path)
+    {
+        for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
+        {
+            try
+            {
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("更新目录不能经过链接或重解析目录，请手动解压新版。");
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+    }
+
+    private static string TemporarySibling(string destination) =>
+        Path.Combine(Path.GetDirectoryName(destination)!, $".yolohelper-{Guid.NewGuid():N}.tmp");
+
+    private static void ReplaceFromBackup(string backup, string destination)
+    {
+        var temporary = TemporarySibling(destination);
+        try
+        {
+            File.Copy(backup, temporary);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        finally { TryDeleteFile(temporary); }
+    }
+
+    private static Version ReadVersion(string executable)
+    {
+        var version = FileVersionInfo.GetVersionInfo(executable);
+        return new Version(version.FileMajorPart, version.FileMinorPart, version.FileBuildPart, version.FilePrivatePart);
+    }
+
+    private static string HashFile(string file)
+    {
+        using var input = File.OpenRead(file);
+        return Convert.ToHexString(SHA256.HashData(input));
+    }
+
+    private static void StartProcess(string executable, string workingDirectory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = workingDirectory };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动 YoloHelper 更新进程。");
+    }
+
+    private static bool IsJobDirectory(string path) => Path.IsPathFullyQualified(path) &&
+        string.Equals(Path.GetDirectoryName(path), Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())), StringComparison.OrdinalIgnoreCase) &&
+        Path.GetFileName(path) is { Length: > 32 } name && name.StartsWith(JobPrefix, StringComparison.Ordinal) &&
+        Guid.TryParseExact(name[JobPrefix.Length..], "N", out _);
+
+    internal static async Task CleanCompletedJobAsync(string job)
+    {
+        if (!IsJobDirectory(job)) return;
+        try
+        {
+            EnsurePlainPath(job);
+            if (!File.Exists(Path.Combine(job, "completed"))) return;
+            for (int retry = 0; retry < 15 && !TryDeleteJob(job); retry++) await Task.Delay(350);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { }
+    }
+
+    private static bool TryDeleteJob(string job)
+    {
+        try { Directory.Delete(job, recursive: true); return true; }
+        catch (DirectoryNotFoundException) { return true; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static void TryDeleteFile(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+}
