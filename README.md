@@ -15,7 +15,7 @@ dotnet build .\YOLOStudio.csproj -c Release
 dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -o .\publish\YoloHelper
 ```
 
-解压后运行 `YoloHelper\YoloHelper.exe`。保留完整应用目录。与应用目录并列的 `ultralytics-8.4.230.zip` 可用于部署。Miniconda 和普通 pip 包优先使用清华镜像，可回退官方源。PyTorch CPU/CUDA 专用轮子由 PyTorch 官方提供。首次部署和首次下载权重需联网。
+解压后运行 `YoloHelper\YoloHelper.exe`。保留完整应用目录。与应用目录并列的 `ultralytics-8.4.230.zip` 可用于部署。Miniconda 安装包、创建环境用的 conda-forge 和普通 pip 包都优先使用清华镜像，可回退各自的官方源。PyTorch CPU/CUDA 专用轮子由 PyTorch 官方提供。首次部署和首次下载权重需联网。
 
 「环境检测」支持离线检查本机已有环境。点「查找已有环境」可从 Conda 清单选择任意名称的候选，检测通过后即可用于训练和识别。也可以手动指定 `python.exe`。在 Miniconda Prompt 中运行 `conda env list` 可以自行查看清单。
 

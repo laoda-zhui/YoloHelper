@@ -25,6 +25,7 @@ public sealed partial class EnvironmentService
     private const string InstallerName = "Miniconda3-py311_26.9.4-1-Windows-x86_64.exe";
     private const string InstallerHash = "a51545474b9d04e0f2a6fcc519cddc9fbfec406e08d3ffeb6242a0de006e1543";
     private const string CondaChannel = "https://conda.anaconda.org/conda-forge";
+    private const string TsinghuaCondaChannel = "https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge";
     private const string TsinghuaPyPi = "https://pypi.tuna.tsinghua.edu.cn/simple";
     private const string PyPi = "https://pypi.org/simple";
     private const string OsamVersion = "0.12.1";
@@ -532,26 +533,38 @@ public sealed partial class EnvironmentService
             log($"正在修复 yolov8 环境中的 Python · {error.Message}");
         }
 
-        bool existing = File.Exists(Path.Combine(_prefix, "conda-meta", "history"));
-        if (!existing)
-            PreservePartialDirectory(_prefix);
         log("正在准备 yolov8 虚拟环境 · Python 3.11");
         string condaMetadata = Path.Combine(BaseFromExecutable(conda), "conda-meta");
         bool hasLibmamba = Directory.Exists(condaMetadata) &&
             Directory.EnumerateFiles(condaMetadata, "conda-libmamba-solver-*.json").Any();
+
+        log($"正在使用清华 conda-forge 镜像 · {TsinghuaCondaChannel}");
+        if (await CreateOrRepairPythonAsync(conda, TsinghuaCondaChannel, hasLibmamba, log, ct) == 0)
+            return;
+
+        ct.ThrowIfCancellationRequested();
+        log($"清华 conda-forge 镜像安装失败，正在使用官方源重试 · {CondaChannel}");
+        if (await CreateOrRepairPythonAsync(conda, CondaChannel, hasLibmamba, log, ct) != 0)
+            throw new InvalidOperationException("创建 yolov8 虚拟环境失败。清华镜像和 conda-forge 官方源均未完成安装，请查看部署日志中的具体错误。");
+    }
+
+    private Task<int> CreateOrRepairPythonAsync(string conda, string channel, bool hasLibmamba, Action<string> log, CancellationToken ct)
+    {
+        bool existing = File.Exists(Path.Combine(_prefix, "conda-meta", "history"));
+        if (!existing)
+            PreservePartialDirectory(_prefix);
         var arguments = new List<string>();
         if (!hasLibmamba)
             arguments.Add("--no-plugins");
         arguments.AddRange(
         [
             existing ? "install" : "create", "--yes", "--quiet", "--prefix", _prefix,
-            "--solver", hasLibmamba ? "libmamba" : "classic", "--override-channels", "--channel", CondaChannel,
+            "--solver", hasLibmamba ? "libmamba" : "classic", "--override-channels", "--channel", channel,
             "python=3.11", "pip", "vc14_runtime",
         ]);
         if (existing)
             arguments.Add("--force-reinstall");
-        if (await RunAsync(CreateCondaStartInfo(conda, arguments), log, ct) != 0)
-            throw new InvalidOperationException("创建 yolov8 虚拟环境失败。请检查日志中的 Conda 错误后重试。");
+        return RunAsync(CreateCondaStartInfo(conda, arguments), log, ct);
     }
 
     private ProcessStartInfo CreateCondaStartInfo(string executable, IEnumerable<string> arguments)

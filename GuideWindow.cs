@@ -54,7 +54,7 @@ internal sealed class GuideWindow : Window
 
         AddSection(sections, "部署和检查环境",
             "在「环境部署」点「环境检测」离线检查本机。可通过「查找已有环境」查看 Conda 清单，或手动选择环境里的 python.exe。通过验证后可用于训练和识别。",
-            "需要新装时，确认可写的英文工作目录（默认 C:\\YoloHelper），再点「一键部署环境」。安装需要联网。Miniconda 和普通 Python 依赖优先从清华镜像下载，PyTorch 从官方渠道获取。安装进度与失败原因会显示在部署日志中。");
+            "需要新装时，确认可写的英文工作目录（默认 C:\\YoloHelper），再点「一键部署环境」。安装需要联网。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像，失败后尝试各自的官方源。PyTorch 从官方渠道获取。安装进度与失败原因会显示在部署日志中。");
 
         AddSection(sections, "标注图片",
             "点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。",
