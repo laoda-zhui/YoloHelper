@@ -29,7 +29,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 截图中的航天员照片由 NASA 提供。[图片来源](https://flic.kr/p/r9qvLn)
 
 1. 点击「新建项目」默认使用矩形框。「高级设置」中可以选择实例分割、关键点或旋转框。选择图片、文件夹，或把图片拖到画布。
-2. 在右侧添加并选中类别，再在画布上标注。修改会自动保存。图片列表支持 Ctrl+单击增减单张、Shift+单击多选连续范围。用「移除所选」批量移出图片，点「撤回移除」恢复。
+2. 在右侧添加并选中类别，再在画布上标注。修改会自动保存。图片按「待标注」和「已标注」分组，负样本归入「已标注」。切图时画布自动恢复「适应」缩放。图片列表支持 Ctrl+单击增减单张、Shift+单击选中连续范围，并可批量移除和撤回。
 3. 点击「自动标注」，用同任务的 YOLO 权重生成候选。矩形框与实例分割也支持文字提示词，实例分割支持框选目标生成轮廓。检查候选后点「应用所选」。[自动标注方式](USER_GUIDE.md#自动标注)
 4. 点「导出 YOLO」导出图片、标签和 `data.yaml`，也可以直接在「训练模型」中选用项目。
 
@@ -96,7 +96,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.9.0 -ZipPath .\YoloHelper-1.9.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.9.1 -ZipPath .\YoloHelper-1.9.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。

@@ -29,7 +29,7 @@ Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip d
 NASA provided the astronaut photo used in these screenshots. [Photo source](https://flic.kr/p/r9qvLn)
 
 1. Select **New project** to start with bounding boxes. To use instance segmentation, keypoints, or oriented boxes, choose a task under **Advanced settings**. Import images or a folder, or drag images onto the canvas.
-2. Add and select a class on the right, then draw on the canvas. Changes save automatically. In the image list, Ctrl+click toggles individual images and Shift+click selects a range. Use **Remove selected** to take images out of the project and **Undo removal** to restore them.
+2. Add and select a class on the right, then draw on the canvas. Changes save automatically. The image list separates **Unlabeled** and **Labeled**, and negative samples appear under **Labeled**. Each new image starts fitted to the canvas. Ctrl+click toggles individual images and Shift+click selects a range. Use **Remove selected** and **Undo removal** to manage selected images.
 3. Select **Auto-label** to generate suggestions from YOLO weights for the project task. Detection and instance segmentation also accept text prompts. Instance segmentation can create an outline from a box drawn around the target. Review suggestions and choose **Apply selected**.
 4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
 
@@ -98,7 +98,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.9.0 -ZipPath .\YoloHelper-1.9.0-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.9.1 -ZipPath .\YoloHelper-1.9.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

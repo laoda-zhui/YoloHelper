@@ -262,13 +262,40 @@
                         <Button x:Name="UndoRemoveImagesButton" Style="{StaticResource CommandButton}" Content="{l:Text Zh='撤回移除', En='Undo removal'}" Click="OnUndoRemoveImages"
                                 ToolTip="{l:Text Zh='恢复本次打开项目期间最近移除的一批图片及标注。', En='Restore the last batch of images and annotations removed while the project is open.'}" IsEnabled="False"/>
                     </WrapPanel>
-                    <ListBox x:Name="ImageList" MaxHeight="170" SelectionChanged="OnImageSelected" SelectionMode="Extended" Style="{StaticResource InspectorList}"
+                    <ListBox x:Name="ImageList" MaxHeight="200" SelectionChanged="OnImageSelected" SelectionMode="Extended" Style="{StaticResource InspectorList}"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                              PreviewMouseLeftButtonUp="OnImageClick"
                              ToolTip="{l:Text Zh='Ctrl+单击增减单张图片，Shift+单击选中连续范围。', En='Ctrl+click to toggle one image. Shift+click to select a range.'}">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#EDF2FA" CornerRadius="4" Margin="0,3,1,2" Padding="6,4">
+                                            <DockPanel TextBlock.Foreground="{DynamicResource Muted}" TextBlock.FontWeight="SemiBold">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ItemCount}" Margin="6,0,0,0"/>
+                                                <TextBlock Text="{Binding Name}"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Status}" MinWidth="47" Margin="0,0,5,0" Foreground="{DynamicResource Muted}" FontSize="11"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{l:Text Zh='负样本', En='Negative'}"
+                                               Margin="6,0,0,0" Foreground="{DynamicResource Muted}" FontSize="11" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsNegative}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                                 </DockPanel>
                             </DataTemplate>

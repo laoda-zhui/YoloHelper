@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using YoloStudio.Data;
 
@@ -8,20 +9,35 @@ namespace YoloStudio.Annotation;
 
 public partial class AnnotationView
 {
-    private sealed class ImageRow(ProjectImage image) : INotifyPropertyChanged
+    private static string PendingImages => T("待标注", "Unlabeled");
+    private static string CompletedImages => T("已标注", "Labeled");
+
+    private sealed class ImageRow : INotifyPropertyChanged
     {
-        public ProjectImage Image { get; } = image;
+        public ImageRow(ProjectImage image)
+        {
+            Image = image;
+            Section = "";
+            RefreshStatus();
+        }
+
+        public ProjectImage Image { get; }
         public string Name => Image.OriginalName;
-        public string Status { get; private set; } = "";
+        public string Section { get; private set; }
+        public bool IsNegative { get; private set; }
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        public void RefreshStatus()
+        public bool RefreshStatus()
         {
-            var status = Image.IsNegative ? T("负样本", "Negative") :
-                Image.Annotations.Count > 0 ? T("已标注", "Labeled") : T("待标注", "Unlabeled");
-            if (Status == status) return;
-            Status = status;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+            if (IsNegative != Image.IsNegative)
+            {
+                IsNegative = Image.IsNegative;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsNegative)));
+            }
+            var section = IsNegative || Image.Annotations.Count > 0 ? CompletedImages : PendingImages;
+            if (Section == section) return false;
+            Section = section;
+            return true;
         }
     }
 
@@ -33,26 +49,43 @@ public partial class AnnotationView
     private void RefreshImageList(bool preserveSelection)
     {
         IReadOnlyList<ProjectImage> images = project?.Images ?? [];
-        var rows = ImageList.ItemsSource as List<ImageRow> ?? [];
-        if (!rows.Select(row => row.Image).SequenceEqual(images))
+        var view = ImageList.ItemsSource as ListCollectionView;
+        var rows = view?.SourceCollection as List<ImageRow>;
+        var selectedImages = preserveSelection
+            ? ImageList.SelectedItems.OfType<ImageRow>().Select(row => row.Image).ToHashSet()
+            : null;
+        bool restoreSelection;
+        if (rows is null || !rows.Select(row => row.Image).SequenceEqual(images))
         {
-            var selectedImages = ImageList.SelectedItems.OfType<ImageRow>().Select(row => row.Image).ToHashSet();
             rows = images.Select(item => new ImageRow(item)).ToList();
-            ImageList.ItemsSource = rows;
-            if (preserveSelection)
+            var sections = new PropertyGroupDescription(nameof(ImageRow.Section));
+            sections.GroupNames.Add(PendingImages);
+            sections.GroupNames.Add(CompletedImages);
+            view = new ListCollectionView(rows);
+            view.GroupDescriptions.Add(sections);
+            ImageList.ItemsSource = view;
+            restoreSelection = true;
+        }
+        else
+        {
+            bool moved = false;
+            foreach (var row in rows) moved |= row.RefreshStatus();
+            restoreSelection = moved;
+            if (moved) view!.Refresh();
+        }
+
+        if (restoreSelection || !preserveSelection)
+        {
+            ImageList.SelectedItems.Clear();
+            if (selectedImages is not null)
             {
                 foreach (var row in rows.Where(row => selectedImages.Contains(row.Image))) ImageList.SelectedItems.Add(row);
             }
+            else
+            {
+                ImageList.SelectedItem = rows.FirstOrDefault(row => ReferenceEquals(row.Image, image));
+            }
         }
-
-        if (!preserveSelection)
-        {
-            ImageList.SelectedItems.Clear();
-            var current = rows.FirstOrDefault(row => ReferenceEquals(row.Image, image));
-            if (current is not null) ImageList.SelectedItem = current;
-        }
-
-        foreach (var row in rows) row.RefreshStatus();
         UpdateImageActions();
     }
 

@@ -54,9 +54,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         PoseTools.Visibility = value?.Task == YoloTask.Pose ? Visibility.Visible : Visibility.Collapsed;
         PosePointSelection.ItemsSource = value?.KeypointNames;
         ClassName.Clear();
-        fitImage = true;
         SetMode(false);
-        LoadImage(project?.Images.FirstOrDefault());
+        LoadImage(project?.Images.FirstOrDefault(), resetViewport: true);
     }
 
     public int ImportFiles(IEnumerable<string> files)
@@ -144,8 +143,9 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private static IEnumerable<string> ImageDropPaths(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) is string[] paths ? paths.Where(ProjectImageFile.IsSupported) : [];
 
-    private void LoadImage(ProjectImage? value, bool preserveImageSelection = false)
+    private void LoadImage(ProjectImage? value, bool preserveImageSelection = false, bool resetViewport = false)
     {
+        resetViewport |= !ReferenceEquals(image, value);
         ResetDraft();
         ClearAutoAnnotations();
         selected = null;
@@ -181,12 +181,11 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             Hint.Text = project is null ? "" : T("支持 JPG、PNG 和 BMP 图片。", "Supports JPG, PNG, and BMP images.");
         }
 
-        UpdateZoom();
+        if (resetViewport) FitImage();
+        else UpdateZoom();
         RefreshLists(preserveImageSelection);
         if (!preserveImageSelection && ImageList.SelectedItem is { } selectedImage)
             ImageList.ScrollIntoView(selectedImage);
-        Viewport.ScrollToTop();
-        Viewport.ScrollToLeftEnd();
         if (!preserveImageSelection && bitmap is not null && IsVisible)
         {
             Surface.Focus();
@@ -629,8 +628,10 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
     private void FitImage()
     {
+        if (pan is not null) Viewport.ReleaseMouseCapture();
         fitImage = true;
         UpdateZoom();
+        Viewport.ScrollToHome();
     }
 
     private void OnActualSize(object sender, RoutedEventArgs e)
