@@ -2,8 +2,23 @@
 
 [简体中文](README.zh-CN.md) · [English](README.en.md)
 
-YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型和运行图片识别。界面默认跟随 Windows 显示语言，中文环境使用简体中文，其余环境使用英文。可在「设置」的「语言」中手动切换。
+YoloHelper 是一个 Windows 桌面工具，可以部署 YOLOv8 环境、标注图片、导出数据集、训练模型和识别图片。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
-YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, and running image inference. By default, the app uses Simplified Chinese when the Windows display language is Chinese and English otherwise. You can change it under Settings → Language.
+YoloHelper is a desktop app for setting up YOLOv8, labeling images, exporting datasets, training models, and running predictions. It supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
 [下载 Windows x64 便携包 / Download for Windows x64](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [使用说明 / Chinese user guide](USER_GUIDE.md)
+
+## 界面图解 / Illustrated walkthrough
+
+| 简体中文 | English |
+| --- | --- |
+| [环境部署](README.zh-CN.md#环境部署) | [Environment setup](README.en.md#environment-setup) |
+| [数据标注](README.zh-CN.md#数据标注) | [Annotation](README.en.md#annotation) |
+| [训练模型](README.zh-CN.md#训练模型) | [Model training](README.en.md#model-training) |
+| [图片识别](README.zh-CN.md#图片识别) | [Image prediction](README.en.md#image-prediction) |
+| [设置](README.zh-CN.md#设置) | [Settings](README.en.md#settings) |
+| [应用内操作说明](README.zh-CN.md#应用内操作说明) | [In-app user guide](README.en.md#in-app-user-guide) |
+
+[应用内更新连不上](USER_GUIDE.md#应用内更新连不上) · [Updating when GitHub is unreachable](README.en.md#updating-when-github-is-unreachable)
+
+![YoloHelper 数据标注工作台 / Annotation workspace](docs/images/annotation-zh.png)

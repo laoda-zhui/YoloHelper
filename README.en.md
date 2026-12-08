@@ -8,25 +8,77 @@ YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, ex
 
 ## Getting started
 
-Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Setup can use an `ultralytics-8.4.230.zip` file placed next to the application folder. Upgrades keep your existing workspace and settings.
+Extract the complete portable package and run `YoloHelper\YoloHelper.exe`. Keep `ultralytics-8.4.230.zip` next to the application folder so setup can use it. Upgrades keep your workspace and settings.
 
-Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects matching PyTorch and torchvision wheels for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. After SHA-256 verification, it installs them with pip in the Conda `yolov8` environment. Setup indicates CPU fallback and offers **Open wheel folder** to supply matching wheels before trying again.
+[Environment setup](#environment-setup) · [Annotation](#annotation) · [Model training](#model-training) · [Image prediction](#image-prediction) · [Settings](#settings) · [In-app user guide](#in-app-user-guide)
 
-Use the environment check to verify an existing YOLO installation offline. Choose any registered Conda environment, or select its `python.exe` manually. Once the check passes, you can use that environment for training and inference. Run `conda env list` in Miniconda Prompt to see registered environments.
+## Environment setup
 
-## Annotation and screenshots
+![Environment setup with install and check buttons, workspace, CPU option, and setup log](docs/images/setup-en.png)
 
-Automatic annotation lets you preview suggestions for the current image, select individual results, and apply them together. Bounding-box detection, instance segmentation, keypoints, and oriented bounding boxes can all use YOLO weights for the matching task. Detection and instance segmentation also support text prompts through the local OSAM 0.12.1 engine used by Labelme 7.11.1. Instance segmentation can generate an outline from a box around the object. OSAM and the CPU build of ONNX Runtime install on first use. OSAM manages its own model cache. [OSAM](https://github.com/wkentaro/osam)
+1. Choose a writable workspace with an ASCII path. A new installation tries `C:\YoloHelper` first. Your projects, models, and training outputs are stored in the workspace.
+2. If YOLO is already installed, select **Check environment** to verify it offline. Use **Find existing environment** to choose a registered Conda environment or browse for `python.exe`. Run `conda env list` in Miniconda Prompt to see the list yourself.
+3. For a new installation, select **Install environment**. Watch the setup stages, download progress, and log on this page. Once setup finishes, check the detected device. Select **Use CPU for training and prediction** to run on CPU.
 
-From an open annotation project, press `Ctrl+Alt+F` to capture the display under the pointer or `Ctrl+Alt+S` to select a region. The two shortcuts can be configured separately. Open **Guide** at the lower left for instructions inside the app.
+Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolov8` environment. The setup page reports CPU fallback. Choose **Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
 
-## Language and updates
+## Annotation
 
-Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Language changes are saved immediately and applied on the next launch.
+![Annotation workspace with a person bounding box on the astronaut photo and lists for classes, annotations, and images](docs/images/annotation-en.png)
 
-YoloHelper checks GitHub Releases at startup. To check manually, choose **Check for updates** in the gear menu or open **Updates** on the settings page. Review the release notes before choosing whether to download and restart. Installing an update requires write access to the application folder.
+NASA provided the astronaut photo used in these screenshots. [Photo source](https://flic.kr/p/r9qvLn)
 
-Open **About** on the settings page for the installed version and the GitHub project link.
+1. Select **New project** to start with bounding boxes. To use instance segmentation, keypoints, or oriented boxes, choose a task under **Advanced settings**. Import images or a folder, or drag images onto the canvas.
+2. Add and select a class on the right, then draw on the canvas. Changes save automatically. In the image list, Ctrl+click toggles individual images and Shift+click selects a range. Use **Remove selected** to take images out of the project and **Undo removal** to restore them.
+3. Select **Auto-label** to generate suggestions from YOLO weights for the project task. Detection and instance segmentation also accept text prompts. Instance segmentation can create an outline from a box drawn around the target. Review suggestions and choose **Apply selected**.
+4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
+
+<details>
+<summary>Show the Auto-label dialog</summary>
+
+![Auto-label dialog with text prompt and model options](docs/images/auto-label-en.png)
+
+</details>
+
+With an annotation project open, press `Ctrl+Alt+F` to capture the monitor under the pointer or `Ctrl+Alt+S` to select a region. Both add images to the project. Change either shortcut under **Hotkeys**.
+
+Text and box prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelper installs OSAM and CPU ONNX Runtime and downloads models on first use. It processes images locally. [OSAM](https://github.com/wkentaro/osam)
+
+## Model training
+
+![Model training with project, model size, epoch, image size, and batch size controls](docs/images/training-en.png)
+
+1. Choose a labeled project. Include at least two images with labeled objects for training and validation. The training split needs examples of every class.
+2. Choose a model size. Try `n` for a first run, `s` for lightweight use, `m` for general GPU training, or `l` and `x` when GPU memory and training time are available. Set the epochs, image size, and batch size, then select **Start training**.
+3. Follow the **Training log**. Select **Open latest results** after completion to find `trained\weights\best.pt`, or choose the run directly from the prediction history.
+
+## Image prediction
+
+![Image prediction showing one person detected by YOLOv8n on CPU](docs/images/prediction-en.png)
+
+1. Select a trained model from **Model history** or choose **Browse for .pt** to load existing weights.
+2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
+3. Use **Save result image** to save a copy with the predictions drawn on it.
+
+## Settings
+
+![Gear menu with Settings, Check for updates, GitHub project page, and the installed version](docs/images/settings-flyout-en.png)
+
+![Settings with General, Updates, and About on the left and the app language control on the right](docs/images/settings-en.png)
+
+- Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Your choice saves immediately and takes effect on the next launch.
+- YoloHelper checks GitHub Releases at startup. To check manually, choose **Check for updates** from the gear menu or under **Updates** on the settings page. If a release is available, review its version and release notes before choosing **Download and restart** or **Later**. Installing an update requires write access to the application folder.
+- **About** shows the installed version and GitHub project link.
+
+### Updating when GitHub is unreachable
+
+On a computer that can reach GitHub, download the entire Windows x64 portable ZIP from the official release page. Transfer it to the target computer and extract it into a new folder. Run `YoloHelper.exe` from the new folder and keep using the same workspace. [Official releases](https://github.com/laoda-zhui/YoloHelper/releases/latest)
+
+## In-app user guide
+
+![In-app user guide with environment setup and language and update instructions](docs/images/guide-en.png)
+
+Select the question mark labeled **Guide** at the bottom of the sidebar for setup, annotation, screenshot, training, and prediction instructions and shortcuts.
 
 ## Building from source
 

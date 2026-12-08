@@ -35,6 +35,14 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 在设置页的「关于」可以查看当前版本并打开 GitHub 项目主页。
 
+#### 应用内更新连不上
+
+应用会先读取 GitHub 的更新清单，再下载便携包。GitHub 发布页即使能打开，安装包使用的 `release-assets.githubusercontent.com` 仍可能连不上。
+
+1. 在一台能访问 GitHub 的电脑下载最新版的 `YoloHelper-…-win-x64.zip`。可以通过 U 盘或局域网把 ZIP 发给机房电脑。[最新正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
+2. 关闭旧版，将 ZIP 完整解压到一个新目录，运行里面的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
+3. 确认新版「环境部署」显示原工作目录，再运行「环境检测」。新版可以继续使用原有项目、模型和 YOLO 环境。
+
 ## 标注图片
 
 1. 打开「数据标注」，点击「新建项目」。默认用矩形框。实例分割、关键点和旋转框可在新建时从「高级设置」选择。项目的任务决定标注工具、训练方式和导出格式。
