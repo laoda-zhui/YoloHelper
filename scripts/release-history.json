@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.15.1",
+    "notes": "- 划线和框选标注新增「加载模型」。组件和模型准备成功后，才可开始划线或框选。\n- 弹窗显示准备日志和实际下载进度，支持取消或重试。已有模型会先验证缓存。",
+    "notes_en": "- Stroke and box annotation now have a Load model button. Start becomes available after the components and model are ready.\n- The dialog shows preparation logs and real download progress, with cancellation and retry. Cached model files are verified before use."
+  },
+  {
     "version": "v1.15.0",
     "notes": "- 热更新直接下载可获取的最新版本，并按版本顺序显示本机尚未安装的各版更新日志。\n- 新增一键发布脚本，打包后依次发布 GitHub 和 Gitee。中断后重跑可复用本地文件，续传未完成的步骤。",
     "notes_en": "- Download the newest available version directly and show the release notes for each version since the installed one.\n- Publish to GitHub and Gitee from one script. Rerun after an interruption to reuse the local build and resume unfinished steps."

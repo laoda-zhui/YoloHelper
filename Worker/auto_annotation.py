@@ -33,6 +33,7 @@ def add_arguments(command, tasks):
     source.add_argument('--box', type=float, nargs=4, metavar=('X1', 'Y1', 'X2', 'Y2'))
     source.add_argument('--stroke', type=Path)
     command.add_argument('--label')
+    command.add_argument('--offline-model', action='store_true')
 
 
 def prompt_classes(value):
@@ -169,34 +170,60 @@ def from_yolo(args, image):
     return shapes
 
 
-def load_model(client, model, emit):
+def pull_model(client, model, total, emit):
+    completed = {}
+    previous_stage = None
+
+    def report(progress):
+        nonlocal previous_stage
+        filename = progress['status'].removeprefix('pulling ')
+        completed[filename] = progress['completed']
+        percent = min(100, sum(completed.values()) * 100 // total) if total else None
+        stage = (filename, percent if percent is None else percent // 5 * 5)
+        if previous_stage != stage:
+            previous_stage = stage
+            suffix = '' if percent is None else f' · {percent}%'
+            emit('state', message=translate(f'正在下载 {model} · {filename}{suffix}',
+                                            f'Downloading {model} · {filename}{suffix}'))
+            emit('progress', percent=percent)
+
+    client.pull(model, progress=report)
+
+
+def load_model(client, model, emit, *, prepare=False, offline=False):
+    from osam.types import NotPulledError
+
     info = client.show(model)
-    if info.size is None:
-        total = ''
-        if info.download_size is not None:
-            megabytes = round(info.download_size / 1_000_000)
-            total = translate(f'（约 {megabytes} MB）', f' (about {megabytes} MB)')
-        emit('state', message=translate(f'正在下载自动标注模型 {model}{total}，仅首次使用需要联网。',
-                                        f'Downloading auto-labeling model {model}{total}. Only the first use requires internet access.'))
-        prior = None
-
-        def report(progress):
-            nonlocal prior
-            full = progress.get('total')
-            if not full:
-                return
-            percent = min(100, int(progress['completed'] * 100 / full)) // 10 * 10
-            stage = (progress['status'], percent)
-            if stage != prior:
-                prior = stage
-                status = stage[0].removeprefix('pulling ')
-                emit('state', message=translate(f'正在下载 {model} · {status} · {percent}%',
-                                                f'Downloading {model} · {status} · {percent}%'))
-
-        client.pull(model, progress=report)
+    if not offline and (prepare or info.size is None):
+        emit('progress', percent=None)
+        if info.size is None:
+            total = ''
+            if info.download_size is not None:
+                megabytes = round(info.download_size / (1024 * 1024))
+                total = f' · {megabytes} MiB'
+            emit('state', message=translate(f'正在下载自动标注模型 {model}{total}。',
+                                            f'Downloading auto-labeling model {model}{total}.'))
+        else:
+            emit('state', message=translate(f'正在校验模型缓存 {model}…', f'Checking the cached model {model}…'))
+        pull_model(client, model, info.download_size, emit)
+        emit('progress', percent=None)
     emit('state', message=translate(f'正在加载自动标注模型 {model}（CPU）', f'Loading auto-labeling model {model} (CPU)'))
-    client.load(model, keep_alive=-1)
+    try:
+        client.load(model, keep_alive=-1)
+    except NotPulledError as error:
+        if not offline:
+            raise
+        raise RuntimeError(translate('划线模型文件缺失或损坏，请打开「自动标注」并重新加载模型。',
+                                     'The stroke model is missing or damaged. Open Auto-label and load the model again.')) from error
     return info
+
+
+def prepare_annotation(emit):
+    import osam
+
+    with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
+        load_model(client, SEGMENTER, emit, prepare=True)
+    emit('complete')
 
 
 def model_image(image, info):
@@ -297,7 +324,7 @@ def from_osam(args, image, emit):
     # In-process CPU inference keeps source images on this PC and works without CUDA.
     with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
         if stroke is not None:
-            frame = model_image(image, load_model(client, SEGMENTER, emit))
+            frame = model_image(image, load_model(client, SEGMENTER, emit, offline=args.offline_model))
             emit('state', message=translate('正在根据笔迹定位目标。', 'Finding the object from the stroke.'))
             points = segment_stroke(client, frame, stroke, image.size, args.task)
             return [] if points is None else [shape(args.label.strip(), 1, points)]
@@ -306,7 +333,7 @@ def from_osam(args, image, emit):
             box = rectangle(args.box, image.size)
             if box is None:
                 raise ValueError(translate('框选范围太小，请重新框选目标。', 'The selected area is too small. Draw a new box around the object.'))
-            frame = model_image(image, load_model(client, SEGMENTER, emit))
+            frame = model_image(image, load_model(client, SEGMENTER, emit, offline=args.offline_model))
             contour = segment_box(client, frame, box, image.size)
             return [] if contour is None else [shape(args.label.strip(), 1, contour)]
 

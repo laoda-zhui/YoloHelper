@@ -38,7 +38,7 @@ NASA provided the astronaut photo used in these screenshots. [Photo source](http
 
 1. Select **New project** to start with bounding boxes. To use instance segmentation, keypoints, or oriented boxes, choose a task under **Advanced settings**. Import images or a folder, or drag images onto the canvas.
 2. Add and select a class on the right, then draw on the canvas. Changes save automatically. The image list separates **Unlabeled** and **Labeled**, and negative samples appear under **Labeled**. Each new image starts fitted to the canvas. Ctrl+click toggles individual images and Shift+click selects a range. Use **Remove selected** and **Undo removal** to manage selected images.
-3. Select **Auto-label**, choose **Mark an object with a stroke** and pick a class. Drag a short line inside the object and release. Detection projects get a suggested bounding box, and instance segmentation projects get a suggested outline. Review the result and choose **Apply selected**.
+3. Select **Auto-label**, choose **Mark an object with a stroke**, and pick a class. Select **Load model**. Once ready, select **Start marking objects**, then drag a short line inside the object and release. Detection projects get a suggested bounding box, and instance segmentation projects get a suggested outline. Review the result and choose **Apply selected**.
 4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
 
 Use **Import dataset** to merge the images and labels of a previous YoloHelper export into the current project. Review both paths before confirming. On success, the entire dataset folder moves into the project's `datasets` directory. [Dataset import instructions in Chinese](USER_GUIDE.md#导入已标注的数据集)
@@ -54,7 +54,7 @@ Bounding box detection uses one tool for drawing and editing. Select a class and
 
 With an annotation project open, press `Ctrl+Alt+F` to capture the monitor under the pointer or `Ctrl+Alt+S` to select a region. Both add images to the project. Change either shortcut under **Hotkeys**.
 
-Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. YoloHelper installs missing components and downloads models on first use. When using an existing Python environment, it installs any missing components under `auto-label` in the workspace. It processes images locally. [OSAM](https://github.com/wkentaro/osam)
+Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1. Stroke and box prompts share a model of about 40 MiB. Select **Load model** to install missing components, see download progress and logs, and verify any cached files. When using an existing Python environment, missing components are installed under `auto-label` in the workspace. Images are processed locally. [OSAM](https://github.com/wkentaro/osam)
 
 ## Model training
 

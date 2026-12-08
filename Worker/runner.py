@@ -15,6 +15,7 @@ from ultralytics import YOLO, settings
 from ultralytics.nn import tasks
 
 from auto_annotation import add_arguments as add_annotation_arguments
+from auto_annotation import prepare_annotation
 from auto_annotation import run as annotate
 from auto_annotation import translate
 
@@ -202,6 +203,7 @@ def main():
     classes = commands.add_parser('classes')
     classes.add_argument('--model', type=Path, required=True)
     add_annotation_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
+    commands.add_parser('prepare-annotation')
     realtime = commands.add_parser('live')
     realtime.add_argument('--model', type=Path, required=True)
     realtime.add_argument('--image', type=Path, required=True)
@@ -223,6 +225,8 @@ def main():
         live(args)
     elif args.command == 'export-onnx':
         export_onnx(args)
+    elif args.command == 'prepare-annotation':
+        prepare_annotation(emit)
     else:
         annotate(args, emit)
 

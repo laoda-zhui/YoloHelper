@@ -34,6 +34,7 @@ internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotatio
 }
 internal sealed record AutoAnnotationRegion(string Label, System.Windows.Rect Bounds);
 internal sealed record AutoAnnotationStroke(string Label, IReadOnlyList<System.Windows.Point> Points);
+internal sealed record PreparedGestureModel(EnvironmentStatus Environment, string? PackagesDirectory);
 
 internal static partial class YoloRunner
 {
@@ -147,9 +148,32 @@ internal static partial class YoloRunner
         }
     }
 
+    public static async Task<PreparedGestureModel> PrepareGestureModelAsync(EnvironmentStatus environment,
+        Action<string> log, Action<int?> progress, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(15));
+        try
+        {
+            progress(null);
+            log(T("正在检查自动标注组件…", "Checking auto-labeling components…"));
+            var packages = await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, timeout.Token)
+                .ConfigureAwait(false);
+            log(T("标注组件已就绪，正在准备 EfficientSAM 模型…", "Components are ready. Preparing the EfficientSAM model…"));
+            await RunAsync(environment, ["prepare-annotation"], log, null, null, timeout.Token, packages, progress)
+                .ConfigureAwait(false);
+            timeout.Token.ThrowIfCancellationRequested();
+            return new PreparedGestureModel(environment, packages);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException(T("自动标注模型准备超时。请查看日志并重试。", "Model preparation timed out. Check the log and try again."));
+        }
+    }
+
     public static async Task<AutoAnnotationResult> AnnotateAsync(EnvironmentStatus environment, string device, YoloTask task,
         string image, string? model, string? prompt, double confidence, Action<string> log, CancellationToken ct,
-        AutoAnnotationRegion? region = null, AutoAnnotationStroke? stroke = null)
+        AutoAnnotationRegion? region = null, AutoAnnotationStroke? stroke = null, PreparedGestureModel? preparedGesture = null)
     {
         var job = Path.Combine(environment.Root, "temp", "annotate-" + NewId());
         Directory.CreateDirectory(job);
@@ -162,9 +186,16 @@ internal static partial class YoloRunner
                 "--confidence", confidence.ToString(CultureInfo.InvariantCulture), "--device", device
             };
             string? packagesDirectory = null;
-            if (model is null && (prompt is not null || region is not null || stroke is not null))
+            if (model is null && prompt is not null)
                 packagesDirectory = await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, ct)
                     .ConfigureAwait(false);
+            else if (model is null && (region is not null || stroke is not null))
+            {
+                if (preparedGesture?.Environment != environment)
+                    throw new InvalidOperationException(T("请先在「自动标注」窗口点击「加载模型」。", "Select Load model in the Auto-label dialog first."));
+                packagesDirectory = preparedGesture.PackagesDirectory;
+                arguments.Add("--offline-model");
+            }
             if (model is not null)
             {
                 var modelCopy = Path.Combine(job, "model.pt");
@@ -218,7 +249,8 @@ internal static partial class YoloRunner
     }
 
     private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IEnumerable<string> arguments,
-        Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null)
+        Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null,
+        Action<int?>? downloadProgress = null)
     {
         ct.ThrowIfCancellationRequested();
         var script = Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py");
@@ -253,6 +285,10 @@ internal static partial class YoloRunner
                     {
                         case "complete": result = message.Clone(); break;
                         case "epoch": progress?.Invoke(message.GetProperty("done").GetInt32(), message.GetProperty("total").GetInt32()); break;
+                        case "progress" when downloadProgress is not null:
+                            downloadProgress(message.TryGetProperty("percent", out var value) && value.ValueKind == JsonValueKind.Number
+                                && value.TryGetInt32(out int percent) && percent is >= 0 and <= 100 ? percent : null);
+                            break;
                         case "state": log(message.GetProperty("message").GetString()!); break;
                     }
                     continue;

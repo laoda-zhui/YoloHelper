@@ -81,6 +81,7 @@ public partial class MainWindow : Window
     {
         RootPath.Text = settings.Root;
         environment = null;
+        preparedGestureModel = null;
         picturePath = resultPath = modelPath = null;
         PredictionImage.Source = null;
         NoPrediction.Visibility = Visibility.Visible;
@@ -163,6 +164,7 @@ public partial class MainWindow : Window
         var completed = false;
         await DoAsync(Activity.Verify, async ct =>
         {
+            preparedGestureModel = null;
             if (candidate is null) environment = null;
             environment = await new EnvironmentService(settings.Root).VerifyAsync(LogDeploy, ct, candidate ?? settings.ExistingPython,
                 searchRegistered: showResult);
@@ -233,6 +235,7 @@ public partial class MainWindow : Window
         DeployLog.Clear();
         await DoAsync(Activity.Deploy, async ct =>
         {
+            preparedGestureModel = null;
             var progress = new Progress<DeploymentProgress>(step =>
             {
                 if (operation?.Token == ct && !ct.IsCancellationRequested)

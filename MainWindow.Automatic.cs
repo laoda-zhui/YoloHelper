@@ -10,21 +10,35 @@ public partial class MainWindow
     private string? lastAutoMode;
     private string? lastAutoClass;
     private string? lastAutoClassProject;
+    private PreparedGestureModel? preparedGestureModel;
 
     private async void AutoAnnotation_Click(object sender, RoutedEventArgs e)
     {
-        if (environment is null)
+        if (environment is not { } installed)
         {
             Navigate("deploy");
             StatusLine.Text = T("自动标注需要先完成环境部署。", "Set up the environment before using auto-labeling.");
             return;
         }
-        if (operation is not null || project is not { } current || annotation.CurrentImage is null) return;
+        if (operation is not null || capturing || project is not { } current || annotation.CurrentImage is null) return;
 
         var history = trainingRuns.Where(run => run.Task == current.Task).ToArray();
         var previousClass = lastAutoClassProject == current.DirectoryPath ? lastAutoClass : annotation.CurrentClassName;
-        var dialog = new AutoAnnotationDialog(current, history, lastAutoPrompt, lastAutoModel, lastAutoMode, previousClass) { Owner = this };
-        if (dialog.ShowDialog() != true || !annotation.PrepareAutoAnnotation()) return;
+        var dialog = new AutoAnnotationDialog(current, history, lastAutoPrompt, lastAutoModel, lastAutoMode, previousClass,
+            async (log, progress, ct) =>
+            {
+                preparedGestureModel = null;
+                preparedGestureModel = await YoloRunner.PrepareGestureModelAsync(installed, log, progress, ct);
+            }, preparedGestureModel?.Environment == installed) { Owner = this };
+        capturing = true;
+        bool accepted;
+        try { accepted = dialog.ShowDialog() == true; }
+        finally
+        {
+            capturing = false;
+            ScheduleUpdatePrompt();
+        }
+        if (!accepted || !annotation.PrepareAutoAnnotation()) return;
         lastAutoMode = dialog.ModeName;
         if (dialog.GestureLabel is { } label)
         {
@@ -54,11 +68,21 @@ public partial class MainWindow
         var device = CurrentDevice;
         await DoAsync(Activity.AutoAnnotation, async ct =>
         {
-            var result = await YoloRunner.AnnotateAsync(installed, device, current.Task, current.GetImagePath(image), model, prompt,
-                confidence, message => _ = Dispatcher.InvokeAsync(() =>
-                {
-                    if (activity == Activity.AutoAnnotation && !string.IsNullOrWhiteSpace(message)) StatusLine.Text = message;
-                }), ct, region, stroke);
+            AutoAnnotationResult result;
+            try
+            {
+                result = await YoloRunner.AnnotateAsync(installed, device, current.Task, current.GetImagePath(image), model, prompt,
+                    confidence, message => _ = Dispatcher.InvokeAsync(() =>
+                    {
+                        if (activity == Activity.AutoAnnotation && !string.IsNullOrWhiteSpace(message)) StatusLine.Text = message;
+                    }), ct, region, stroke, preparedGestureModel);
+            }
+            catch (Exception error) when ((region is not null || stroke is not null) && error is not OperationCanceledException)
+            {
+                preparedGestureModel = null;
+                annotation.CancelAutoGesture();
+                throw;
+            }
             ct.ThrowIfCancellationRequested();
             var review = annotation.PreviewAutoAnnotations(result);
             if (review.Proposed > 0)

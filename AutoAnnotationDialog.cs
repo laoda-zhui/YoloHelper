@@ -7,7 +7,7 @@ using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed class AutoAnnotationDialog : DialogWindow
+internal sealed partial class AutoAnnotationDialog : DialogWindow
 {
     private enum Source { Stroke, Prompt, Model, Region }
     private sealed record Mode(Source Kind, string Title);
@@ -35,8 +35,11 @@ internal sealed class AutoAnnotationDialog : DialogWindow
     public string ModeName => CurrentMode.ToString();
 
     public AutoAnnotationDialog(AnnotationProject project, IReadOnlyList<TrainingRun> runs, string? previousPrompt,
-        string? previousModel, string? previousMode, string? previousClass)
+        string? previousModel, string? previousMode, string? previousClass,
+        Func<Action<string>, Action<int?>, CancellationToken, Task> prepareGestureModel, bool gestureModelReady = false)
     {
+        this.prepareGestureModel = prepareGestureModel;
+        this.gestureModelReady = gestureModelReady;
         Title = T("自动标注当前图片", "Auto-label current image");
         Width = 495;
         SizeToContent = SizeToContent.Height;
@@ -67,6 +70,7 @@ internal sealed class AutoAnnotationDialog : DialogWindow
         AddField(gestureFields, T("目标类别", "Object class"), objectClass);
         gestureHint.SetResourceReference(StyleProperty, "Hint");
         gestureFields.Children.Add(gestureHint);
+        AddModelPreparationControls();
 
         panel.Children.Add(modelFields);
         history.ItemsSource = runs;
@@ -120,16 +124,17 @@ internal sealed class AutoAnnotationDialog : DialogWindow
         gestureFields.Visibility = usesGesture ? Visibility.Visible : Visibility.Collapsed;
         thresholdFields.Visibility = usesGesture ? Visibility.Collapsed : Visibility.Visible;
         gestureHint.Text = CurrentMode == Source.Stroke ? T(
-            "在目标表面划一小段，松开鼠标就生成标注候选。线尽量留在物体内部。首次使用需联网下载约 40 MiB。",
-            "Draw a short stroke inside the object and release to generate a label suggestion. The first use downloads about 40 MiB.") : T(
-            "在画布上将单个目标框住，自动生成可调整的多边形。首次需联网下载约 40 MiB。",
-            "Draw a box around one object on the canvas to get an editable polygon. First use downloads about 40 MiB.");
+            "在目标表面划一小段，松开鼠标就生成标注候选。线尽量留在物体内部。",
+            "Draw a short stroke inside the object and release to generate a label suggestion.") : T(
+            "在画布上将单个目标框住，自动生成可调整的多边形。",
+            "Draw a box around one object on the canvas to get an editable polygon.");
         start.Content = CurrentMode switch
         {
             Source.Stroke => T("开始划线", "Start marking objects"),
             Source.Region => T("开始框选", "Draw selection box"),
             _ => T("生成候选", "Suggest labels")
         };
+        start.IsEnabled = preparation is null && (!usesGesture || gestureModelReady);
         error.Text = "";
     }
 
@@ -153,6 +158,7 @@ internal sealed class AutoAnnotationDialog : DialogWindow
 
     private void Accept()
     {
+        if (!start.IsEnabled) return;
         Prompt = Model = GestureLabel = null;
         if (CurrentMode is Source.Stroke or Source.Region)
         {

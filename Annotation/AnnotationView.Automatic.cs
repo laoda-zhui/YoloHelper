@@ -61,6 +61,12 @@ public partial class AnnotationView
         Surface.Focus();
     }
 
+    internal void CancelAutoGesture()
+    {
+        ResetDraft();
+        Hint.Text = T("请打开「自动标注」并重新加载模型。", "Open Auto-label and load the model again.");
+    }
+
     internal void EndAutoStroke()
     {
         autoStrokeClass = null;
