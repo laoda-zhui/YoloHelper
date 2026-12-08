@@ -58,9 +58,10 @@ internal sealed class GuideWindow : Window
                 "For a new installation, choose a writable ASCII workspace (default C:\\YoloHelper), then select Install environment. Miniconda, conda-forge, and standard pip packages use Tsinghua mirrors first. The app verifies PyTorch downloads and installs them with pip in yolov8. It tries CPU if CUDA is unavailable. Watch installation stages, download progress, and the setup log."));
 
         AddSection(sections, T("语言和更新", "Language and updates"),
-            T("在「设置 → 语言」可选跟随 Windows、简体中文或 English。保存后重启生效。「关于 YoloHelper」可打开项目主页。",
-                "Under Settings → Language, choose Follow Windows, Simplified Chinese, or English. Save and restart. Use About YoloHelper to open the project page."),
-            T("启动时会从 GitHub 检查新版本。也可点左下角「设置」中的「检查更新」手动检查。发现新版时会显示更新日志，选择「下载并重启更新」后才安装。更新需要对程序文件夹有写入权限。", "YoloHelper checks GitHub at startup. You can also select Settings → Check for updates. If a new version is available, review the release notes and select Download and restart to install it. You need write access to the application folder."));
+            T("点击左下角「设置」打开右侧菜单。在「语言」中选择跟随 Windows、简体中文或 English，选择后自动保存，下次启动时生效。点击「GitHub 项目主页」可打开项目仓库。",
+                "Select Settings at the lower left to open the menu on its right. Under Language, choose Follow Windows, 简体中文, or English. Your choice is saved immediately and takes effect the next time you start YoloHelper. Select GitHub project page to open the repository."),
+            T("设置菜单显示当前版本。启动时会从 GitHub 检查新版本，也可点「设置 → 检查更新」手动检查。发现新版时会显示更新日志，选择「下载并重启更新」后才安装。更新需要对程序文件夹有写入权限。",
+                "The Settings menu shows the installed version. YoloHelper checks GitHub at startup. Select Settings → Check for updates to check manually. If a new release is available, review the notes and select Download and restart to install it. You need write access to the application folder."));
 
         AddSection(sections, T("标注图片", "Annotate images"),
             T("点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。", "Select New project and enter a name to start with bounding boxes. Choose instance segmentation, keypoints, or rotated boxes in Advanced settings when creating the project. The task determines the export and training format. Add categories within the project."),

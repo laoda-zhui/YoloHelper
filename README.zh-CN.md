@@ -22,11 +22,11 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 
 ## 界面语言和更新
 
-打开左下角「设置」的「语言」，选择「跟随 Windows」「简体中文」或「English」，点击「保存」并重启 YoloHelper。默认跟随 Windows 显示语言，中文环境使用简体中文，其余环境使用英文。
+点击左下角「设置」打开右侧菜单。展开「语言」可选择「跟随 Windows」「简体中文」或「English」。选择后自动保存，下次启动 YoloHelper 时生效。默认跟随 Windows 显示语言，中文环境使用简体中文，其余环境使用英文。
 
-YoloHelper 启动时检查公开的 GitHub Releases，也可在「设置」的「软件更新」中查看当前版本和检查更新。发现新版时会显示版本号和更新日志，确认后才下载安装并重启。自动安装需要当前账户有权写入程序文件夹。
+设置菜单显示当前版本。YoloHelper 启动时会检查公开的 GitHub Releases，也可点击「设置 → 检查更新」手动检查。发现新版时会显示版本号和更新日志，确认后才下载安装并重启。自动安装需要当前账户有权写入程序文件夹。
 
-在「设置」的「关于 YoloHelper」中可打开 GitHub 项目主页。
+点击「设置 → GitHub 项目主页」可打开项目仓库。
 
 ## 构建与运行
 
@@ -44,7 +44,7 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 完成便携 ZIP 后，用实际发布的 ZIP 和 UTF-8 编码的中英文发布说明生成更新清单。版本号需与项目版本、Release 标签及 ZIP 文件名一致。
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.7.1 -ZipPath .\YoloHelper-1.7.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.7.2 -ZipPath .\YoloHelper-1.7.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 将生成的 `YoloHelper-update.json` 和 ZIP 上传至同一个公开的 GitHub Release，并设为 Latest。

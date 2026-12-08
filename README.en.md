@@ -22,11 +22,11 @@ From an open annotation project, press `Ctrl+Alt+F` to capture the display under
 
 ## Language and updates
 
-Open **Settings** at the lower left. Under **Language**, choose **Follow Windows**, **简体中文**, or **English**, select **Save**, and restart YoloHelper. The default uses Simplified Chinese when the Windows display language is Chinese and English otherwise.
+Select **Settings** at the lower left to open the menu on its right. Under **Language**, choose **Follow Windows**, **简体中文**, or **English**. Your choice is saved immediately and takes effect the next time you start YoloHelper. The default uses Simplified Chinese when the Windows display language is Chinese and English otherwise.
 
-YoloHelper checks public GitHub Releases at startup. To see the installed version or check manually, open **Settings → Software updates**. When a release is available, the app shows its version and release notes. Confirm to download, install, and restart. Your account needs write access to the application folder to install an update.
+The Settings menu shows the installed version. YoloHelper checks public GitHub Releases at startup. Select **Settings → Check for updates** to check manually. When a release is available, the app shows its version and release notes. Confirm to download, install, and restart. Your account needs write access to the application folder to install an update.
 
-**Settings → About YoloHelper** links to the GitHub project page.
+Select **Settings → GitHub project page** to open the repository.
 
 ## Building from source
 
@@ -44,7 +44,7 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 Generate the update manifest from the final portable ZIP and the Chinese and English release notes saved as UTF-8. Use the same version in the project, the release tag, and the ZIP file name.
 
 ```powershell
-.\scripts\New-UpdateManifest.ps1 -Version v1.7.1 -ZipPath .\YoloHelper-1.7.1-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
+.\scripts\New-UpdateManifest.ps1 -Version v1.7.2 -ZipPath .\YoloHelper-1.7.2-win-x64.zip -ReleaseNotesPath .\release-notes.zh-CN.md -EnglishReleaseNotesPath .\release-notes.en.md
 ```
 
 Upload `YoloHelper-update.json` and the ZIP to the same public GitHub release and mark it as Latest.

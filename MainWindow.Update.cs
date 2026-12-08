@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using YoloStudio.Services;
 
@@ -12,16 +14,59 @@ public partial class MainWindow
     private bool windowClosed;
 
     private bool manualUpdateRequested;
-    private bool settingsOpen;
 
-    private async void Settings_Click(object sender, RoutedEventArgs e)
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsDialog(settings) { Owner = this };
-        settingsOpen = true;
-        try { dialog.ShowDialog(); }
-        finally { settingsOpen = false; }
-        if (dialog.CheckUpdates) await CheckForUpdatesAsync(manual: true);
-        ScheduleUpdatePrompt();
+        SettingsMenu.PlacementTarget = SettingsButton;
+        SettingsMenu.IsOpen = true;
+    }
+
+    private void SettingsMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        InstalledVersionItem.Header = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
+        var preference = Enum.IsDefined(settings.Language) ? settings.Language : UiLanguage.Windows;
+        foreach (MenuItem item in LanguageMenu.Items)
+            item.IsChecked = (UiLanguage)item.Tag == preference;
+    }
+
+    private void SettingsMenu_Closed(object sender, RoutedEventArgs e) => ScheduleUpdatePrompt();
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        await CheckForUpdatesAsync(manual: true);
+    }
+
+    private void Language_Click(object sender, RoutedEventArgs e)
+    {
+        var preference = (UiLanguage)((MenuItem)sender).Tag;
+        var previous = settings.Language;
+        if (preference == previous) return;
+
+        settings.Language = preference;
+        try
+        {
+            settings.Save();
+            StatusLine.Text = T("语言偏好已保存，重启 YoloHelper 后生效。",
+                "Language preference saved. Restart YoloHelper to apply it.");
+        }
+        catch (Exception error)
+        {
+            settings.Language = previous;
+            ShowError(T($"未能保存语言偏好。{error.Message}", $"Could not save your language preference. {error.Message}"));
+        }
+    }
+
+    private void ProjectPage_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            using var browser = Process.Start(new ProcessStartInfo("https://github.com/laoda-zhui/YoloHelper") { UseShellExecute = true });
+        }
+        catch (Exception error)
+        {
+            ShowError(T($"无法打开项目主页。{error.Message}", $"Could not open the project page. {error.Message}"));
+        }
     }
 
     private async Task CheckForUpdatesAsync(bool manual)
@@ -87,7 +132,7 @@ public partial class MainWindow
 
     private void ShowUpdatePrompt()
     {
-        if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || settingsOpen ||
+        if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || SettingsMenu.IsOpen ||
             operation is not null || updateDialogOpen) return;
 
         pendingUpdate = null;

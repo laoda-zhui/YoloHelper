@@ -71,6 +71,22 @@
                 <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
                     <Button x:Name="SettingsButton" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='设置', En='Settings'}"
                             AutomationProperties.Name="{l:Text Zh='设置', En='Settings'}" Click="Settings_Click">
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="SettingsMenu" Placement="Right" HorizontalOffset="4" MinWidth="178"
+                                         Opened="SettingsMenu_Opened" Closed="SettingsMenu_Closed">
+                                <MenuItem x:Name="CheckUpdatesItem" Header="{l:Text Zh='检查更新', En='Check for updates'}" Click="CheckUpdates_Click" />
+                                <MenuItem x:Name="LanguageMenu" Header="{l:Text Zh='语言', En='Language'}">
+                                    <MenuItem Header="{l:Text Zh='跟随 Windows', En='Follow Windows'}"
+                                              IsCheckable="True" Tag="{x:Static l:UiLanguage.Windows}" Click="Language_Click" />
+                                    <MenuItem Header="简体中文" IsCheckable="True" Tag="{x:Static l:UiLanguage.Chinese}" Click="Language_Click" />
+                                    <MenuItem Header="English" IsCheckable="True" Tag="{x:Static l:UiLanguage.English}" Click="Language_Click" />
+                                </MenuItem>
+                                <MenuItem x:Name="ProjectPageItem" Header="{l:Text Zh='GitHub 项目主页', En='GitHub project page'}"
+                                          Click="ProjectPage_Click" />
+                                <Separator />
+                                <MenuItem x:Name="InstalledVersionItem" IsEnabled="False" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
                         <StackPanel><TextBlock Text="&#xE713;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='设置', En='Settings'}" /></StackPanel>
                     </Button>
                     <Button Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='操作说明', En='User guide'}" AutomationProperties.Name="{l:Text Zh='操作说明', En='User guide'}" Click="Guide_Click">

@@ -1,4 +1,4 @@
-# YoloHelper v1.7.1 使用说明
+# YoloHelper v1.7.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载 `YoloHelper-1.7.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.7.1/YoloHelper-1.7.1-win-x64.zip)
+1. 下载 `YoloHelper-1.7.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[下载 Windows x64 便携包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.7.2/YoloHelper-1.7.2-win-x64.zip)
 2. 打开「环境部署」。新用户默认使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级用户可以继续使用原工作目录和已有项目。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -18,13 +18,13 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ### 界面语言
 
-打开左下角「设置」，在「语言」中选择「跟随 Windows」「简体中文」或「English」，点击「保存」并重启 YoloHelper。默认跟随 Windows 显示语言，中文环境使用简体中文，其余环境使用英文。
+点击左下角「设置」打开右侧菜单。在「语言」中选择「跟随 Windows」「简体中文」或「English」，选择后自动保存，下次启动 YoloHelper 时生效。默认跟随 Windows 显示语言，中文环境使用简体中文，其余环境使用英文。
 
 ### 软件更新
 
-启动时会自动检查 GitHub Releases。打开「设置」的「软件更新」可查看当前版本，也可点击「检查更新」。发现新版后，窗口会显示版本号和更新日志。点「下载并重启更新」才会安装，也可以选「稍后」。更新需要对程序文件夹有写入权限，项目、模型和部署环境会保留。v1.5.5 及更早版本需先手动下载新版。
+启动时会自动检查 GitHub Releases。设置菜单显示当前版本，点击「设置 → 检查更新」可手动检查。发现新版后，窗口会显示版本号和更新日志。点「下载并重启更新」才会安装，也可以选「稍后」。更新需要对程序文件夹有写入权限，项目、模型和部署环境会保留。v1.5.5 及更早版本需先手动下载新版。
 
-在「设置」的「关于 YoloHelper」中可打开 GitHub 项目主页。
+点击「设置 → GitHub 项目主页」可打开项目仓库。
 
 ## 标注图片
 
@@ -69,4 +69,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 3. 训练完成后，点击「打开最近训练结果」。训练输出的模型在 `trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
 4. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。识别完成后可保存结果图。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.7.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.7.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.7.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.7.2)
