@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using YoloStudio.Services;
 using Forms = System.Windows.Forms;
 
@@ -62,7 +63,16 @@ internal sealed partial class LivePredictionDialog
         }
         picker.SourceInitialized += (_, _) => PositionPicker();
         picker.Loaded += (_, _) => PositionPicker();
-        picker.Deactivated += (_, _) => { if (ReferenceEquals(windowPicker, picker)) EndWindowPick(); };
+        picker.Deactivated += (_, _) => _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (ReferenceEquals(windowPicker, picker)) EndWindowPick();
+        }, DispatcherPriority.Input);
+        picker.Closed += (_, _) =>
+        {
+            if (!ReferenceEquals(windowPicker, picker)) return;
+            windowPicker = null;
+            RestorePickerHint();
+        };
         picker.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
