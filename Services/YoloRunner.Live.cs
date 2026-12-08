@@ -6,11 +6,11 @@ using YoloStudio.Data;
 
 namespace YoloStudio.Services;
 
-internal sealed record LiveHit(string Name, double Score, double X, double Y);
+internal sealed record LiveHit(string? Name, double Score, double X, double Y);
 internal sealed record LiveFrame(BitmapSource Image, LiveHit[] Hits, long CapturedAt)
 {
     public LiveHit? FindTriggerHit(string? triggerClass) => Hits
-        .Where(hit => triggerClass is null || string.Equals(hit.Name, triggerClass, StringComparison.OrdinalIgnoreCase))
+        .Where(hit => triggerClass is null || string.Equals(hit.Name, triggerClass, StringComparison.Ordinal))
         .MaxBy(hit => hit.Score);
 }
 
@@ -39,7 +39,7 @@ internal static partial class YoloRunner
     private static string[] ReadClasses(JsonElement payload) =>
         payload.GetProperty("names").Deserialize<string[]>(LiveJson)?
             .Where(name => !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+            .Distinct(StringComparer.Ordinal).ToArray() ?? [];
 
     public static async Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window,
         double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
@@ -94,7 +94,7 @@ internal static partial class YoloRunner
             {
                 status(T("正在加载模型…", "Loading the model…"));
                 var ready = await ReadEventAsync("ready").ConfigureAwait(false);
-                if (triggerClass is not null && !ReadClasses(ready).Contains(triggerClass, StringComparer.OrdinalIgnoreCase))
+                if (triggerClass is not null && !ReadClasses(ready).Contains(triggerClass, StringComparer.Ordinal))
                     throw new InvalidOperationException(T("所选类别已不在当前模型里。请重新选择类别。", "The selected class is no longer in this model. Choose a class again."));
                 bool? wasCapturing = null;
                 while (window.IsAvailable)

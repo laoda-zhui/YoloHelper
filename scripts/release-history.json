@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.15.3",
+    "notes": "- 窗口实时识别的单个触发类别和预览名称直接使用当前 .pt 权重保存的名称，保留原大小写。\n- 权重未保存类别名称时，列表只提供「所有类别」。",
+    "notes_en": "- Live window prediction uses the class names saved in the selected .pt weights for its trigger list and preview, preserving their case.\n- Models without saved class names show only the All classes trigger option."
+  },
+  {
     "version": "v1.15.2",
     "notes": "- 窗口实时识别从所选 .pt 权重读取完整类别列表，直接导入的模型也可选择触发类别。\n- 新增「所有类别」触发选项。任一类别达到置信度阈值即可执行动作，鼠标动作选择匹配目标中置信度最高的一项。",
     "notes_en": "- Live window prediction reads the complete class list from the selected .pt weights, including imported models.\n- Select All classes to trigger on any detection above the confidence threshold. Mouse actions use the highest-confidence matching detection."

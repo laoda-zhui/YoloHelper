@@ -122,8 +122,8 @@ internal sealed partial class LivePredictionDialog : DialogWindow
                 foreach (string name in modelClasses) label.Items.Add(new TriggerClassOption(name, name));
                 if (modelClasses.Length == 1 && label.SelectedIndex < 0) label.SelectedIndex = 1;
                 classesRead = true;
-                classStatus.Text = modelClasses.Length == 0 ? T("此权重未提供类别名称。", "This model did not provide class names.") :
-                    T("类别名称来自所选 .pt 权重。", "Class names come from the selected .pt weights.");
+                classStatus.Text = modelClasses.Length == 0 ? T("此权重未保存可用的类别名称。可选择「所有类别」。", "This model has no saved class names. You can choose All classes.") :
+                    T($"已读取当前权重中的 {modelClasses.Length} 个类别。", $"Read {modelClasses.Length} classes from the selected weights.");
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception failure)

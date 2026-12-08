@@ -74,10 +74,11 @@ def get_font(size):
     return ImageFont.load_default()
 
 
-def render(result, image, model):
+def render(result, image, model, class_names=None):
     draw = ImageDraw.Draw(image)
     line_width = max(2, round(min(image.size) / 270))
     font = get_font(max(12, line_width * 4))
+    class_names = result.names if class_names is None else class_names
 
     def draw_label(anchor, value, color):
         box = draw.textbbox((0, 0), value, font=font)
@@ -87,12 +88,16 @@ def render(result, image, model):
         draw.rectangle((x, y, x + width, y + height), fill=color)
         draw.text((x + 4 - box[0], y + 3 - box[1]), value, fill='#111827', font=font)
 
+    def draw_class_label(anchor, class_id, score, color):
+        if (name := class_names.get(int(class_id))) is not None:
+            draw_label(anchor, f'{name} {score:.2f}', color)
+
     if result.obb is not None:
         for points, score, class_id in zip(result.obb.xyxyxyxy.tolist(), result.obb.conf.tolist(), result.obb.cls.tolist()):
             corners = [tuple(point) for point in points]
             color = COLORS[int(class_id) % len(COLORS)]
             draw.line(corners + [corners[0]], fill=color, width=line_width, joint='curve')
-            draw_label(min(corners, key=lambda point: point[1]), f'{result.names[int(class_id)]} {score:.2f}', color)
+            draw_class_label(min(corners, key=lambda point: point[1]), class_id, score, color)
         return len(result.obb)
 
     if result.boxes is None:
@@ -109,7 +114,7 @@ def render(result, image, model):
             draw.line(polygon + [polygon[0]], fill=color, width=line_width, joint='curve')
         else:
             draw.rectangle(box, outline=color, width=line_width)
-        draw_label(box[:2], f'{result.names[int(class_id)]} {score:.2f}', color)
+        draw_class_label(box[:2], class_id, score, color)
         if points is not None:
             names = keypoint_names.get(int(class_id), keypoint_names.get(str(int(class_id)), [])) if isinstance(keypoint_names, dict) else keypoint_names
             for number, (x, y) in enumerate(points[index]):
@@ -133,6 +138,30 @@ def load_model(path):
     return model
 
 
+def checkpoint_class_names(model):
+    # YOLO.names can create fallback labels through AutoBackend when metadata is missing.
+    module = getattr(model.model, 'module', model.model)
+    layers = getattr(module, 'model', None)
+    count = None
+    if isinstance(layers, (torch.nn.Sequential, torch.nn.ModuleList)) and len(layers):
+        count = getattr(layers[-1], 'nc', None)
+    count = count if isinstance(count, int) and count > 0 else None
+    names = getattr(module, 'names', None)
+    if isinstance(names, (list, tuple)):
+        names = dict(enumerate(names))
+    if not isinstance(names, dict):
+        return {}, count
+    by_id = {}
+    for key, name in names.items():
+        index = str(key)
+        if not isinstance(name, str) or not name.strip() or not index.isascii() or not index.isdecimal():
+            continue
+        class_id = int(index)
+        if count is None or class_id < count:
+            by_id[class_id] = name
+    return dict(sorted(by_id.items())), count
+
+
 def predict(args):
     model = load_model(args.model)
     with Image.open(args.image) as source:
@@ -147,7 +176,12 @@ def live(args):
     if not 0 <= args.confidence <= 1:
         raise ValueError(translate('置信度必须在 0 到 1 之间。', 'Confidence must be between 0 and 1.'))
     model = load_model(args.model)
-    emit('ready', names=list(model.names.values()))
+    names, count = checkpoint_class_names(model)
+    if count is not None:
+        # The backend needs one entry per output class for postprocessing. Keep these names internal.
+        module = getattr(model.model, 'module', model.model)
+        module.names = {index: names.get(index, str(index)) for index in range(count)}
+    emit('ready', names=list(names.values()))
     for request in sys.stdin:
         if request.strip() != 'frame':
             break
@@ -160,9 +194,9 @@ def live(args):
         if objects is not None:
             centers = objects.xywhr[:, :2] if result.obb is not None else objects.xywh[:, :2]
             for (x, y), score, class_id in zip(centers.tolist(), objects.conf.tolist(), objects.cls.tolist()):
-                hits.append({'name': str(result.names[int(class_id)]), 'score': score,
+                hits.append({'name': names.get(int(class_id)), 'score': score,
                              'x': x / image.width, 'y': y / image.height})
-        render(result, image, model)
+        render(result, image, model, names)
         image.save(args.output, 'JPEG', quality=85)
         emit('frame', hits=hits)
 
@@ -220,7 +254,8 @@ def main():
     elif args.command == 'predict':
         predict(args)
     elif args.command == 'classes':
-        emit('complete', names=list(load_model(args.model).names.values()))
+        names, _ = checkpoint_class_names(load_model(args.model))
+        emit('complete', names=list(names.values()))
     elif args.command == 'live':
         live(args)
     elif args.command == 'export-onnx':
