@@ -752,8 +752,8 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
-            <Border x:Name="SuccessToast" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    MaxWidth="360" Margin="0,0,12,12" Padding="12,9" Visibility="Collapsed" IsHitTestVisible="False"
+            <Border x:Name="SuccessToast" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    MaxWidth="360" Padding="12,9" Visibility="Collapsed" IsHitTestVisible="False"
                     Background="#F1FAF5" BorderBrush="#B2D9C2" BorderThickness="1" CornerRadius="8" Panel.ZIndex="1">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="#28754B"

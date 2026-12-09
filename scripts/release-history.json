@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.19.5",
+    "notes": "- 所有成功提示统一在主界面中央显示，约 4 秒后自动消失，期间可以继续操作。",
+    "notes_en": "- All success notifications appear in the center of the main view and dismiss themselves after about 4 seconds. You can keep working while they are visible."
+  },
+  {
     "version": "v1.19.4",
     "notes": "- 数据集导出成功提示在主界面中央显示，约 4 秒后自动消失。",
     "notes_en": "- The dataset export success notification appears in the center of the main view and dismisses itself after about 4 seconds."

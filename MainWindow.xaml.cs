@@ -326,7 +326,7 @@ public partial class MainWindow : Window
         {
             var dataset = await Task.Run(() => DatasetExporter.Export(selected, path, ct), ct);
             StatusLine.Text = T($"已导出训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张。目录为 {path}", $"Exported {dataset.TrainCount} training images and {dataset.ValidationCount} validation images to {path}");
-            ShowSuccess(T("数据集导出成功", "Dataset exported"), centered: true);
+            ShowSuccess(T("数据集导出成功", "Dataset exported"));
         });
     }
 
@@ -817,15 +817,10 @@ public partial class MainWindow : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();
 
-    private void ShowSuccess(string message, bool centered = false)
+    private void ShowSuccess(string message)
     {
         if (windowClosed || closeAfterOperation) return;
         successToastTimer.Stop();
-        Grid.SetRow(SuccessToast, centered ? 0 : 1);
-        Grid.SetRowSpan(SuccessToast, centered ? 3 : 1);
-        SuccessToast.HorizontalAlignment = centered ? HorizontalAlignment.Center : HorizontalAlignment.Right;
-        SuccessToast.VerticalAlignment = centered ? VerticalAlignment.Center : VerticalAlignment.Bottom;
-        SuccessToast.Margin = centered ? new Thickness(0) : new Thickness(0, 0, 12, 12);
         SuccessToastText.Text = message;
         SuccessToast.Visibility = Visibility.Visible;
         if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
