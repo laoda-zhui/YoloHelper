@@ -92,7 +92,12 @@ public partial class MainWindow
 
     private async void DeleteHistoryRun_Click(object sender, RoutedEventArgs e)
     {
-        if (operation is not null || trainingReportOpen || History.SelectedItem is not TrainingRun run) return;
+        if (History.SelectedItem is TrainingRun run) await DeleteTrainingRunAsync(run);
+    }
+
+    private async Task DeleteTrainingRunAsync(TrainingRun run)
+    {
+        if (operation is not null || trainingReportOpen) return;
         string runDirectory;
         try { runDirectory = Path.GetFullPath(run.OutputDirectory); }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)

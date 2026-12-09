@@ -261,10 +261,12 @@ public partial class MainWindow : Window
         ProjectManagerList.ItemsSource = projects;
         synchronizing = false;
         SelectProject(selected);
+        RefreshProjectModels();
     }
 
     private void SelectProject(AnnotationProject? selected)
     {
+        bool managerSelectionChanged = !ReferenceEquals(ProjectManagerList.SelectedItem, selected);
         synchronizing = true;
         LabelProjects.SelectedItem = selected;
         TrainProjects.SelectedItem = selected;
@@ -278,6 +280,7 @@ public partial class MainWindow : Window
         NoProject.Visibility = project is null ? Visibility.Visible : Visibility.Collapsed;
         AnnotationHost.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         HeaderProject.Text = project is null ? "" : $"{project.Name} · {TrainingRun.TaskName(project.Task)}";
+        if (managerSelectionChanged) RefreshProjectModels();
         RefreshControls();
     }
 
@@ -517,6 +520,7 @@ public partial class MainWindow : Window
             (modelPath is null && selectNewestIfMissing ? trainingRuns.FirstOrDefault() : null);
         synchronizing = false;
         if (History.SelectedItem is TrainingRun selected) SetModel(selected.WeightPath, selected.DisplayName);
+        RefreshProjectModels(preserveSelection: true);
     }
 
     private void History_Changed(object sender, SelectionChangedEventArgs e)
@@ -568,6 +572,9 @@ public partial class MainWindow : Window
         LatestTrainingReportButton.IsEnabled = canShow && RecentRun(project) is not null;
         HistoryTrainingReportButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
         DeleteHistoryRunButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
+        bool hasProjectModel = ProjectModelsList.SelectedItem is TrainingRun;
+        ProjectModelReportButton.IsEnabled = DeleteProjectModelButton.IsEnabled = canShow && hasProjectModel;
+        UseProjectModelButton.IsEnabled = OpenProjectModelFolderButton.IsEnabled = operation is null && hasProjectModel;
     }
 
     private void OpenLastRun_Click(object sender, RoutedEventArgs e)
@@ -757,6 +764,7 @@ public partial class MainWindow : Window
         ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
+        ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = idle;
         StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx;
         bool predictionCanStop = activity is Activity.Predict or Activity.LivePredict;
         StopPredict.Content = predictionCanStop || lastLiveOptions is null

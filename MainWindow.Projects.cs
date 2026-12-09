@@ -13,6 +13,32 @@ public partial class MainWindow
 
     private void ProjectManager_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (ready && !synchronizing) RefreshProjectModels();
+    }
+
+    private void RefreshProjectModels(bool preserveSelection = false)
+    {
+        var previous = preserveSelection ? ProjectModelsList.SelectedItem as TrainingRun : null;
+        var selected = ProjectManagerList.SelectedItem as AnnotationProject;
+        var models = selected is null ? [] : trainingRuns.Where(run =>
+            string.Equals(run.ProjectDirectory, selected.DirectoryPath, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var wasSynchronizing = synchronizing;
+        synchronizing = true;
+        ProjectModelsList.ItemsSource = models;
+        ProjectModelsList.SelectedItem = previous is null ? null : models.FirstOrDefault(run =>
+            string.Equals(run.WeightPath, previous.WeightPath, StringComparison.OrdinalIgnoreCase));
+        synchronizing = wasSynchronizing;
+        ProjectModelCount.Text = selected is null ? "" : T($"{selected.Name} · {models.Length} 个模型",
+            $"{selected.Name} · {models.Length} {(models.Length == 1 ? "model" : "models")}");
+        ProjectModelsEmpty.Text = selected is null
+            ? T("从左侧选择一个项目。", "Select a project on the left.")
+            : T("该项目还没有训练好的模型。", "This project has no trained models yet.");
+        ProjectModelsEmpty.Visibility = models.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshProjectManagement();
+    }
+
+    private void ProjectModels_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
         if (ready && !synchronizing) RefreshProjectManagement();
     }
 
@@ -20,15 +46,26 @@ public partial class MainWindow
     {
         if (ProjectsPage.Visibility != Visibility.Visible) return;
         var selected = ProjectManagerList.SelectedItem as AnnotationProject;
+        var run = ProjectModelsList.SelectedItem as TrainingRun;
         var hasProject = selected is not null;
         var hasWorkspace = settings.Root.Length > 0;
+        ProjectDetails.Visibility = hasProject && run is null ? Visibility.Visible : Visibility.Collapsed;
+        ProjectModelDetails.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
+        if (run is not null)
+        {
+            ProjectModelName.Text = $"YOLOv8{run.Size}";
+            ProjectModelSummary.Text = $"{selected?.Name} · {TrainingRun.TaskName(run.Task)} · {run.FinishedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss}";
+            ProjectModelPath.Text = run.WeightPath;
+        }
         ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && operation is null;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
-            ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled = hasProject && activity != Activity.DeleteProject;
+            ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled =
+                hasProject && activity is not (Activity.DeleteProject or Activity.DeleteTrainingRun);
         ManagerNewProjectButton.IsEnabled = hasWorkspace && operation is null;
         ProjectsRootButton.IsEnabled = hasWorkspace;
         ProjectManagerName.Text = selected?.Name ?? "";
         ProjectManagerPath.Text = selected?.DirectoryPath ?? "";
+        RefreshTrainingReportButtons();
         if (selected is null)
         {
             ProjectManagerSummary.Text = "";
@@ -38,6 +75,35 @@ public partial class MainWindow
         string task = TrainingRun.TaskName(selected.Task);
         ProjectManagerSummary.Text = T($"{task} · {selected.Images.Count} 张图片 · {labeled} 张已标注或负样本",
             $"{task} · {selected.Images.Count} images · {labeled} labeled or negative");
+    }
+
+    private void BackToProject_Click(object sender, RoutedEventArgs e) => ProjectModelsList.SelectedIndex = -1;
+
+    private void UseProjectModel_Click(object sender, RoutedEventArgs e)
+    {
+        if (operation is not null || ProjectModelsList.SelectedItem is not TrainingRun run) return;
+        if (!File.Exists(run.WeightPath))
+        {
+            ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
+            return;
+        }
+        History.SelectedItem = run;
+        Navigate("predict");
+    }
+
+    private async void ProjectModelReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProjectModelsList.SelectedItem is TrainingRun run) await ShowTrainingReportAsync(run);
+    }
+
+    private void OpenProjectModelFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (operation is null && ProjectModelsList.SelectedItem is TrainingRun run) OpenInWindows(run.OutputDirectory);
+    }
+
+    private async void DeleteProjectModel_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProjectModelsList.SelectedItem is TrainingRun run) await DeleteTrainingRunAsync(run);
     }
 
     private bool ConfirmProjectSwitch() => !annotation.HasUnfinishedWork ||

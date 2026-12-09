@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.19.0",
+    "notes": "- 项目页采用三列布局。选择项目后，中间列显示该项目的已训练模型数量和列表。\n- 选择模型可查看详情、用于识别、查看训练报告、打开训练目录或删除该次训练记录。",
+    "notes_en": "- The Projects page uses three columns. Select a project to see its trained model count and list in the middle column.\n- Select a model to see its details, use it for prediction, view its training report, open its training folder, or delete its training run."
+  },
+  {
     "version": "v1.18.2",
     "notes": "- 窗口实时识别的「停止」和「继续」共用同一按键位置，根据运行状态切换。\n- 图片识别的历史模型新增删除选项，可确认后删除该次训练的权重、报告、日志和数据集副本。项目原始图片和标注保留。",
     "notes_en": "- Live window prediction uses one button that switches between Stop and Resume based on the current state.\n- Model history now offers deletion for a selected training run. After confirmation, its weights, report, log, and dataset copy are removed. Source project images and annotations are kept."

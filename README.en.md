@@ -29,6 +29,8 @@ Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip d
 
 Select **Projects** in the sidebar to see project names and full paths. You can create a project, open an existing one for annotation or training, or open `project.json`, the project folder, and its image, training, and prediction folders. New project folders are stored under the workspace's `projects` folder. Chinese project names use Pinyin for the folder name and keep the original name in the app. Characters with multiple pronunciations use the default reading. Existing projects keep their folders. [Project files and output paths in Chinese](USER_GUIDE.md#项目管理)
 
+Select a project in the left column to see its trained model count and list in the middle. Select a model to see its details, use it for prediction, view its training report, open its training folder, or delete its training run.
+
 To remove a project, select it and click **Delete project**. Check its name and path, then click **Delete permanently** to remove the entire project folder and its files.
 
 ## Annotation
