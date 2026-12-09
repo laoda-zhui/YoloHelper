@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.19.3",
+    "notes": "- 标注页的导出按钮改名为「导出数据集」，导出格式为 YOLO。\n- 导入或导出数据集、新建项目、完成训练、导出 ONNX 和保存识别结果后，显示自动消失的成功提示。数据集数量和目录可在窗口底部查看。",
+    "notes_en": "- The annotation toolbar now labels the YOLO-format export button Export dataset.\n- Brief notifications confirm successful dataset imports and exports, project creation, completed training, ONNX export, and saved prediction results. Dataset counts and paths are available at the bottom of the window."
+  },
+  {
     "version": "v1.19.2",
     "notes": "- 窗口实时识别选择自动左键或右键后，可勾选「避免鼠标冲突」。移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别会继续运行，点击「继续」会沿用该设置，默认不勾选。",
     "notes_en": "- Choose an automatic left or right click in Live window prediction to see the optional Avoid mouse conflicts checkbox, which is off by default. Automatic clicks pause while you move the mouse, scroll, or hold a mouse button, and resume after about 350 ms of idle time. Detection continues, and Resume reuses the setting."

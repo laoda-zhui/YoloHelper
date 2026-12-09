@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using YoloStudio.Annotation;
 using YoloStudio.Data;
@@ -18,6 +20,7 @@ public partial class MainWindow : Window
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
+    private readonly DispatcherTimer successToastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private IReadOnlyList<AnnotationProject> projects = [];
     private AnnotationProject? project;
     private EnvironmentStatus? environment;
@@ -39,6 +42,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        successToastTimer.Tick += (_, _) => HideSuccess();
         SettingsMenu.Tag = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
         SettingsVersion.Text = $"v{UpdateService.CurrentVersion}";
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
@@ -63,6 +67,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             windowClosed = true;
+            successToastTimer.Stop();
             updateCheck?.Cancel();
         };
         Navigate("deploy");
@@ -306,6 +311,7 @@ public partial class MainWindow : Window
             BindProjects(created);
             RefreshHistory();
             StatusLine.Text = T("项目已创建。可以添加图片、文件夹或截图。", "Project created. Add images, folders, or screenshots.");
+            ShowSuccess(T("项目已创建", "Project created"));
         }
         catch (Exception error) { ShowError(error.Message); }
     }
@@ -320,6 +326,7 @@ public partial class MainWindow : Window
         {
             var dataset = await Task.Run(() => DatasetExporter.Export(selected, path, ct), ct);
             StatusLine.Text = T($"已导出训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张。目录为 {path}", $"Exported {dataset.TrainCount} training images and {dataset.ValidationCount} validation images to {path}");
+            ShowSuccess(T("数据集导出成功", "Dataset exported"));
         });
     }
 
@@ -506,6 +513,7 @@ public partial class MainWindow : Window
             TrainDetails.Text = T("训练完成。点击「查看训练报告」可查看验证指标。", "Training complete. Select View training report to see validation metrics.");
             StatusLine.Text = T($"模型已保存至 {run.WeightPath}", $"Model saved to {run.WeightPath}");
             RefreshHistory(run.WeightPath);
+            ShowSuccess(T("模型训练完成", "Model training complete"));
         });
     }
 
@@ -661,6 +669,7 @@ public partial class MainWindow : Window
         {
             if (!string.Equals(path, picker.FileName, StringComparison.OrdinalIgnoreCase)) File.Copy(path, picker.FileName, overwrite: true);
             StatusLine.Text = T($"识别结果已保存到 {picker.FileName}", $"Prediction saved to {picker.FileName}");
+            ShowSuccess(T("识别结果已保存", "Prediction saved"));
         }
         catch (Exception error) { ShowError(error.Message); }
     }
@@ -676,6 +685,7 @@ public partial class MainWindow : Window
     private async Task DoAsync(Activity current, Func<CancellationToken, Task> perform, bool showError = true)
     {
         if (operation is not null) return;
+        HideSuccess();
         using var cancellation = new CancellationTokenSource();
         operation = cancellation;
         activity = current;
@@ -806,6 +816,23 @@ public partial class MainWindow : Window
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();
+
+    private void ShowSuccess(string message)
+    {
+        if (windowClosed || closeAfterOperation) return;
+        successToastTimer.Stop();
+        SuccessToastText.Text = message;
+        SuccessToast.Visibility = Visibility.Visible;
+        if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+            UIElementAutomationPeer.CreatePeerForElement(SuccessToastText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        successToastTimer.Start();
+    }
+
+    private void HideSuccess()
+    {
+        successToastTimer.Stop();
+        SuccessToast.Visibility = Visibility.Collapsed;
+    }
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {

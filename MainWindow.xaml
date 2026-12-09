@@ -463,7 +463,7 @@
                         <Button x:Name="HotkeyButton" Content="{l:Text Zh='截图热键', En='Hotkeys'}" Margin="5,0,0,0" Click="Hotkey_Click" />
                         <Button x:Name="ImportDatasetButton" Content="{l:Text Zh='导入数据集', En='Import dataset'}" Margin="12,0,0,0" Click="ImportDataset_Click"
                                 IsEnabled="False" ToolTip="{l:Text Zh='将已有 YOLO 数据集导入当前项目', En='Import an existing YOLO dataset into the selected project'}" />
-                        <Button x:Name="ExportButton" Content="{l:Text Zh='导出 YOLO', En='Export YOLO'}" Margin="6,0,0,0" Click="Export_Click" ToolTip="{l:Text Zh='导出 YOLO 数据集', En='Export YOLO dataset'}" />
+                        <Button x:Name="ExportButton" Content="{l:Text Zh='导出数据集', En='Export dataset'}" Margin="6,0,0,0" Click="Export_Click" ToolTip="{l:Text Zh='导出为 YOLO 格式', En='Export in YOLO format'}" />
                         <Button x:Name="StopAutoAnnotation" Content="{l:Text Zh='停止', En='Stop'}" Margin="6,0,0,0" Click="Cancel_Click" Visibility="Collapsed" />
                         <Button x:Name="AutoAnnotationButton" Content="{l:Text Zh='自动标注', En='Auto-label'}" Margin="6,0,0,0" Click="AutoAnnotation_Click" Style="{StaticResource PrimaryButton}" />
                     </StackPanel>
@@ -752,6 +752,16 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+            <Border x:Name="SuccessToast" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    MaxWidth="360" Margin="0,0,12,12" Padding="12,9" Visibility="Collapsed" IsHitTestVisible="False"
+                    Background="#F1FAF5" BorderBrush="#B2D9C2" BorderThickness="1" CornerRadius="8" Panel.ZIndex="1">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="#28754B"
+                               VerticalAlignment="Center" Margin="0,0,9,0" />
+                    <TextBlock x:Name="SuccessToastText" Foreground="#205139" FontWeight="SemiBold"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Window>

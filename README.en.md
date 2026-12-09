@@ -42,9 +42,11 @@ NASA provided the astronaut photo used in these screenshots. [Photo source](http
 1. Select **New project** to start with bounding boxes. To use instance segmentation, keypoints, or oriented boxes, choose a task under **Advanced settings**. Import images or a folder, or drag images onto the canvas.
 2. Add and select a class on the right, then draw on the canvas. Changes save automatically. The image list separates **Unlabeled** and **Labeled**, and negative samples appear under **Labeled**. Each new image starts fitted to the canvas. Ctrl+click toggles individual images and Shift+click selects a range. Use **Remove selected** and **Undo removal** to manage selected images.
 3. Select **Auto-label**, choose **Mark an object with a stroke**, and pick a class. Select **Load model**. Once ready, select **Start marking objects**, then drag a short line inside the object and release. Detection projects get a suggested bounding box, and instance segmentation projects get a suggested outline. Review the result and choose **Apply selected**.
-4. Use **Export YOLO** to export images, labels, and `data.yaml`, or choose the project directly on the training page.
+4. Use **Export dataset** to export images, labels, and `data.yaml` in YOLO format, or choose the project directly on the training page.
 
 Use **Import dataset** to merge the images and labels of a previous YoloHelper export into the current project. Review both paths before confirming. On success, the entire dataset folder moves into the project's `datasets` directory. [Dataset import instructions in Chinese](USER_GUIDE.md#导入已标注的数据集)
+
+A brief, non-blocking notification confirms a successful import or export and dismisses itself. See image counts and paths at the bottom of the window.
 
 Bounding box detection uses one tool for drawing and editing. Select a class and drag from an unmarked area of the image to draw a box. Click an existing box or its entry in the annotation list to show its handles. Drag inside the box to move it, or drag a handle to resize it. Hold `Shift` to start a new box inside an existing one. In instance segmentation, keypoint, and oriented box projects, press `W` / `V` to switch between drawing and editing.
 

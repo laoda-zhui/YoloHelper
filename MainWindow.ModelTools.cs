@@ -37,6 +37,7 @@ public partial class MainWindow
                 await YoloRunner.ExportOnnxAsync(installed, weights.FileName, output.FileName, LogTrain, ct);
                 TrainDetails.Text = T($"已保存 ONNX · {output.FileName}", $"ONNX saved · {output.FileName}");
                 StatusLine.Text = T("ONNX 导出完成。", "ONNX export complete.");
+                ShowSuccess(T("ONNX 导出成功", "ONNX model exported"));
             });
         }
         finally { TrainProgress.IsIndeterminate = false; }

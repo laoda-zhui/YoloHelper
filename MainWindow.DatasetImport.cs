@@ -48,6 +48,7 @@ public partial class MainWindow
                 StatusLine.Text += $"\n{warning}";
                 if (!closeAfterOperation) ShowError(warning);
             }
+            else ShowSuccess(T("数据集导入成功", "Dataset imported"));
         });
     }
 }
