@@ -315,7 +315,8 @@
                                    Style="{StaticResource PanelTitle}" Margin="1,0,0,6" />
                         <TextBlock x:Name="ProjectModelCount" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="1,0,0,10" />
                         <Grid>
-                            <ListBox x:Name="ProjectModelsList" SelectionChanged="ProjectModels_SelectionChanged"
+                            <ListBox x:Name="ProjectModelsList" PreviewMouseLeftButtonDown="ProjectModels_PreviewMouseLeftButtonDown"
+                                     SelectionChanged="ProjectModels_SelectionChanged"
                                      ItemContainerStyle="{StaticResource SettingsSectionItem}" Background="Transparent" BorderThickness="0" Padding="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      AutomationProperties.Name="{l:Text Zh='项目训练模型', En='Project trained models'}">

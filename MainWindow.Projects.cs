@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using YoloStudio.Data;
 using YoloStudio.Services;
 
@@ -40,6 +41,15 @@ public partial class MainWindow
     private void ProjectModels_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ready && !synchronizing) RefreshProjectManagement();
+    }
+
+    private void ProjectModels_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(ProjectModelsList, source) is not ListBoxItem { IsSelected: true }) return;
+
+        ProjectModelsList.SelectedIndex = -1;
+        e.Handled = true;
     }
 
     private void RefreshProjectManagement()

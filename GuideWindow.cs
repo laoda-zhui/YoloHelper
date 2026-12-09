@@ -54,8 +54,8 @@ internal sealed class GuideWindow : DialogWindow
         AddSection(sections, T("项目管理", "Manage projects"),
             T("点击左侧「项目」，可新建项目、查看完整路径、进入标注或训练，或直接打开项目文件和图片、训练、识别目录。新项目的中文名称会转换为拼音目录，界面保留原名称。",
                 "Select Projects in the sidebar to create a project, view its path, open annotation or training, and browse its files, images, and results. New folders use Pinyin for Chinese project names. The app displays the original names."),
-            T("在左栏选中项目，中间列会显示该项目的已训练模型数量和列表。选中模型后，可在右侧查看详情、用于识别、查看训练报告、打开训练目录或删除该次训练记录。",
-                "Select a project on the left to see its trained model count and list in the middle. Select a model to see its details, use it for prediction, view its report, open its training folder, or delete its training run."),
+            T("在左栏选中项目，中间列会显示该项目的已训练模型数量和列表。选中模型后，可在右侧查看详情、用于识别、查看训练报告、打开训练目录或删除该次训练记录。再次点击当前模型可返回项目详情。",
+                "Select a project on the left to see its trained model count and list in the middle. Select a model to see its details, use it for prediction, view its report, open its training folder, or delete its training run. Select the current model again to return to project details."),
             T("选中项目后点击「删除项目」。核对弹窗中的项目名称和路径，再点击「永久删除」。项目目录里的标注、图片副本和输出会一并删除。",
                 "To delete a project, select it and click Delete project. Check its name and path, then click Delete permanently to remove the project folder and its contents."));
 

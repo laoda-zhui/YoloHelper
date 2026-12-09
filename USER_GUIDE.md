@@ -1,4 +1,4 @@
-# YoloHelper v1.19.0 使用说明
+# YoloHelper v1.19.1 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.19.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.19.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.0) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载并运行 `YoloHelper-1.19.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.19.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.1) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和卸载安装版都会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -49,7 +49,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 点击左侧「项目」，可新建项目，或在列表中查看已有项目及其完整路径。选中某项可直接进入标注或训练、打开 `project.json`，或者在资源管理器中打开项目目录、图片目录、训练目录和识别目录。
 
-在左栏选择项目，中间列会列出该项目的已训练模型和数量。点选一个模型，右侧可查看模型详情、用所选模型进入图片识别、查看该次训练报告，或打开训练目录。点击「删除模型」并确认后，会删除这次训练的权重、报告、日志和数据集副本。
+在左栏选择项目，中间列会列出该项目的已训练模型和数量。点选一个模型，右侧可查看模型详情、用所选模型进入图片识别、查看该次训练报告，或打开训练目录。再次点当前选中的模型会取消选择并返回项目详情。点击「删除模型」并确认后，会删除这次训练的权重、报告、日志和数据集副本。
 
 新项目保存在工作目录的 `projects` 下。界面显示原项目名称，中文名称对应的文件夹会使用拼音。多音字采用字表默认读音，重名文件夹会加上数字后缀。项目文件夹内的 `project.json` 保存项目与标注信息，`images` 保存导入图片副本，`runs` 保存新训练结果，`predictions` 保存调用该项目历史模型后的单图识别结果。
 
@@ -138,4 +138,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 4. 在「检测后动作」中选择左键点击、右键点击或按指定按键，再打开「标签类别」。选择「所有类别」时，当前模型检测到的任一目标达到置信度阈值即可触发。同一帧有多个匹配目标时，最多执行一次动作。鼠标点击会短暂定位到检测中心并执行点击，随后立即把指针恢复到原位置。选「按指定按键」时，点录入按钮后直接按下单键或组合键，例如 `Ctrl+Shift+A`。冲突时会提示重新录入。触发方式可设为「出现时执行一次」，或「持续出现时重复」并设置 200–10000 毫秒的间隔。
 5. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。实时识别停止后，同一位置的按钮会变为「继续」。点击后沿用原来的模型、目标窗口、识别区域、置信度和动作设置。若要更改设置，点「窗口实时识别」重新配置。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.19.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.0)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.19.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.1)
