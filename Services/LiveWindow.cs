@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using YoloStudio.Data;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
@@ -45,14 +48,31 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
         return windows.OrderBy(window => window.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
-    public bool TryCaptureJpeg(Stream output)
+    public bool TryCaptureJpeg(Stream output, Rect? region, out LiveCaptureArea area)
     {
         capturedClient = null;
-        if (!TryGetCaptureBounds(out var bounds)) return false;
+        if (!TryCaptureJpegCore(output, region, out area)) return false;
+        capturedClient = area.Client;
+        return true;
+    }
 
-        double scale = Math.Min(1d, MaxFrameDimension / (double)Math.Max(bounds.Width, bounds.Height));
-        int width = Math.Max(1, (int)Math.Round(bounds.Width * scale));
-        int height = Math.Max(1, (int)Math.Round(bounds.Height * scale));
+    public BitmapSource? TryCapturePreview()
+    {
+        using var output = new MemoryStream();
+        if (!TryCaptureJpegCore(output, null, out _)) return null;
+        output.Position = 0;
+        return ProjectImageFile.Decode(output);
+    }
+
+    private bool TryCaptureJpegCore(Stream output, Rect? region, out LiveCaptureArea area)
+    {
+        area = default;
+        if (!TryGetCaptureBounds(out var bounds) || !LiveCaptureArea.TryCreate(bounds, region, out var capture)) return false;
+
+        var source = capture.Source;
+        double scale = Math.Min(1d, MaxFrameDimension / (double)Math.Max(source.Width, source.Height));
+        int width = Math.Max(1, (int)Math.Round(source.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(source.Height * scale));
         using var frame = new Drawing.Bitmap(width, height, Drawing.Imaging.PixelFormat.Format24bppRgb);
         using (var graphics = Drawing.Graphics.FromImage(frame))
         {
@@ -65,7 +85,7 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
                 try
                 {
                     SetStretchBltMode(canvas, 3);
-                    if (!StretchBlt(canvas, 0, 0, width, height, screen, bounds.Left, bounds.Top, bounds.Width, bounds.Height, SourceCopy))
+                    if (!StretchBlt(canvas, 0, 0, width, height, screen, source.Left, source.Top, source.Width, source.Height, SourceCopy))
                         throw new InvalidOperationException(T("无法采集窗口图像。", "Could not capture the window image."));
                 }
                 finally { graphics.ReleaseHdc(canvas); }
@@ -75,7 +95,7 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
 
         if (!TryGetCaptureBounds(out var actual) || actual != bounds) return false;
         frame.Save(output, Drawing.Imaging.ImageFormat.Jpeg);
-        capturedClient = bounds;
+        area = capture;
         return true;
     }
 

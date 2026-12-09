@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Media.Imaging;
 using YoloStudio.Data;
 
@@ -45,7 +46,7 @@ internal static partial class YoloRunner
             .Where(name => !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl))
             .Distinct(StringComparer.Ordinal).ToArray() ?? [];
 
-    public static async Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window,
+    public static async Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window, Rect? region,
         double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
     {
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "live-" + NewId())).FullName;
@@ -106,11 +107,12 @@ internal static partial class YoloRunner
                     ct.ThrowIfCancellationRequested();
                     if (worker.HasExited) await ReadEventAsync("frame").ConfigureAwait(false);
                     bool captured = false;
+                    LiveCaptureArea area = default;
                     long capturedAt = Environment.TickCount64;
                     if (window.IsForeground)
                     {
                         using var stream = File.Create(source);
-                        captured = window.TryCaptureJpeg(stream);
+                        captured = window.TryCaptureJpeg(stream, region, out area);
                     }
                     if (captured != wasCapturing)
                     {
@@ -125,6 +127,8 @@ internal static partial class YoloRunner
                         var data = await ReadEventAsync("frame").ConfigureAwait(false);
                         var hits = data.GetProperty("hits").Deserialize<LiveHit[]>(LiveJson)
                             ?? throw new InvalidDataException(T("实时识别结果无效。", "Invalid live prediction results."));
+                        if (region is not null)
+                            hits = hits.Select(area.ToClient).Where(hit => double.IsFinite(hit.X) && double.IsFinite(hit.Y)).ToArray();
                         using var image = File.OpenRead(output);
                         var frame = new LiveFrame(ProjectImageFile.Decode(image), hits, capturedAt);
                         ct.ThrowIfCancellationRequested();

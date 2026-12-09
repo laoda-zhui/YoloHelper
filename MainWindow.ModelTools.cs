@@ -79,7 +79,7 @@ public partial class MainWindow
         {
             await DoAsync(Activity.LivePredict, async ct =>
             {
-                await YoloRunner.RunLiveAsync(installed, device, model, options.Window, options.Confidence, options.TriggerClass, status =>
+                await YoloRunner.RunLiveAsync(installed, device, model, options.Window, options.Region, options.Confidence, options.TriggerClass, status =>
                 {
                     _ = Dispatcher.InvokeAsync(() =>
                     {

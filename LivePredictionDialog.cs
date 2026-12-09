@@ -6,7 +6,8 @@ using YoloStudio.Services;
 
 namespace YoloStudio;
 
-internal sealed record LiveOptions(LiveWindow Window, double Confidence, LiveAction Action, string? TriggerClass, LiveKeyBinding KeyBinding, int? RepeatMilliseconds);
+internal sealed record LiveOptions(LiveWindow Window, Rect? Region, double Confidence, LiveAction Action, string? TriggerClass,
+    LiveKeyBinding KeyBinding, int? RepeatMilliseconds);
 
 internal sealed partial class LivePredictionDialog : DialogWindow
 {
@@ -22,6 +23,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
     private readonly TextBox interval = new() { Text = "750" };
     private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap };
     private CancellationTokenSource? classLoad;
+    private bool refreshingWindows;
     public LiveOptions? Options { get; private set; }
 
     public LivePredictionDialog(string modelPath, Func<CancellationToken, Task<ModelClassInfo>> readModelClasses,
@@ -49,6 +51,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         Field(panel, T("目标窗口", "Target window"), targetRow);
         AutomationProperties.SetName(windows, T("目标窗口", "Target window"));
         panel.Children.Add(windowPickerHint);
+        panel.Children.Add(CreateRegionControls());
         RefreshWindows();
         windows.DropDownOpened += (_, _) => RefreshWindows();
 
@@ -191,10 +194,21 @@ internal sealed partial class LivePredictionDialog : DialogWindow
     private void RefreshWindows()
     {
         var previous = windows.SelectedItem as LiveWindow;
-        windows.ItemsSource = LiveWindow.List();
-        windows.SelectedItem = previous is null ? null :
-            windows.Items.OfType<LiveWindow>().FirstOrDefault(window => window.SameWindow(previous));
-        if (windows.SelectedItem is null && windows.Items.Count == 1) windows.SelectedIndex = 0;
+        var available = LiveWindow.List();
+        var selected = previous is null ? null : available.FirstOrDefault(previous.SameWindow);
+        SetWindowChoices(available, selected ?? (available.Count == 1 ? available[0] : null));
+    }
+
+    private void SetWindowChoices(IReadOnlyList<LiveWindow> available, LiveWindow? selected)
+    {
+        refreshingWindows = true;
+        try
+        {
+            windows.ItemsSource = available;
+            windows.SelectedItem = selected;
+        }
+        finally { refreshingWindows = false; }
+        UpdateRegionTarget();
     }
 
     private void Confirm()
@@ -234,7 +248,8 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             }
             repeat = milliseconds;
         }
-        Options = new LiveOptions(window, minimum, action, action == LiveAction.None ? null : selectedClass?.Name, binding, repeat);
+        Options = new LiveOptions(window, selectedRegion, minimum, action,
+            action == LiveAction.None ? null : selectedClass?.Name, binding, repeat);
         DialogResult = true;
     }
 

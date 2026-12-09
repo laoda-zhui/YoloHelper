@@ -73,7 +73,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 1. Select a trained model from **Model history** or choose **Browse for .pt** to load existing weights.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
 3. If the selected history model belongs to a project, the result is stored in that project's `predictions` folder. Selecting local weights stores the result in the workspace's `predictions` folder. Use **Save result image** to save a copy anywhere.
-4. Open **Live window prediction** and use the mouse icon to pick a target on the screen. Set the confidence threshold from 0 to 1. For detection actions, choose a class from the selected `.pt` weights or choose **All classes**. Prediction runs while the target window is visible in the foreground. Press `Ctrl+Alt+F12` to stop. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
+4. Open **Live window prediction** and use the mouse icon to pick a target on the screen. Use **Select region** to draw a box around the part of the window you want to detect. Set the confidence threshold from 0 to 1. Prediction runs while the full target window is visible in the foreground. Press `Ctrl+Alt+F12` to stop. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
 
 ## Settings
 

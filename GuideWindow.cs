@@ -82,8 +82,10 @@ internal sealed class GuideWindow : DialogWindow
             T("训练完成后点击「查看训练报告」看验证指标和逐轮曲线。在「图片识别」选中历史模型后也可以打开该次训练报告。", "After training, select View training report to see validation metrics and per-epoch curves. On the Image prediction page, you can open the report for a model selected from history."),
             T("点「导出 ONNX」选择训练结果或本地 .pt 权重，保存 640 × 640 输入的 ONNX 文件。", "Select Export ONNX to save a training result or local .pt weights as an ONNX file with a 640 × 640 input."),
             T("在「图片识别」从训练历史载入模型，或选本地 .pt 权重。打开待识别图片，开始识别后可保存结果图。", "On the Image prediction page, choose a model from training history or browse for local .pt weights. Open an image, run prediction, and save the result image."),
-            T("打开「窗口实时识别」，点「目标窗口」旁的鼠标图标在屏幕上选窗口。设置动作时，从所选权重的类别中选择，或选「所有类别」。点「录入按键」可直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",
-                "In Live window prediction, use the mouse icon to pick a target on the screen. Choose a class from the selected weights or All classes. Use Record keys to enter a key or combination. After starting, keep the target visible in the foreground. Press Ctrl+Alt+F12 to stop."));
+            T("打开「窗口实时识别」，点「目标窗口」旁的鼠标图标在屏幕上选窗口。点「选择识别区域」后，将目标切到前台，再在预览中框选要识别的部分。",
+                "In Live window prediction, use the mouse icon to pick a target. To limit recognition to part of it, choose Select region, bring the target to the foreground, and draw a box in the preview."),
+            T("设置动作时，从所选权重的类别中选择，或选「所有类别」。点「录入按键」可直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",
+                "Choose a class from the selected weights or All classes. Use Record keys to enter a key or combination. After starting, keep the target visible in the foreground. Press Ctrl+Alt+F12 to stop."));
     }
 
     private static void AddSection(Panel parent, string title, params string[] paragraphs)

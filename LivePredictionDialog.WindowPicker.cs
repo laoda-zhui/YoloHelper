@@ -99,8 +99,7 @@ internal sealed partial class LivePredictionDialog
                 return;
             }
 
-            windows.ItemsSource = available;
-            windows.SelectedItem = selected;
+            SetWindowChoices(available, selected);
             windows.Focus();
         };
         error.Text = "";

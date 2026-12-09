@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.18.0",
+    "notes": "- 窗口实时识别支持在选定的窗口内框选识别区域。预览和识别仅使用框选部分，可随时恢复整窗。\n- 识别区域随窗口大小按比例调整。切换目标窗口时会清除原区域。",
+    "notes_en": "- Select a region within the target window for live prediction. The preview and model use only the selected region. You can return to full-window capture.\n- The region scales with the window and resets when you select another target."
+  },
+  {
     "version": "v1.17.4",
     "notes": "- 窗口实时识别在权重缺少可用类名或读取失败时用红字提示「未知标签类别」。下拉框只保留「所有类别」。",
     "notes_en": "- Live window prediction shows an Unknown label classes warning in red when saved names are missing or unreadable. The dropdown offers All classes only."
