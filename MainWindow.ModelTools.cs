@@ -142,6 +142,15 @@ public partial class MainWindow
 
     private async Task RunLivePredictionAsync(EnvironmentStatus installed, string model, LiveOptions options)
     {
+        using var mouseActivity = options.AvoidMouseConflicts && options.Action is (LiveAction.LeftClick or LiveAction.RightClick)
+            ? new LiveMouseActivity() : null;
+        if (mouseActivity is { IsMonitoring: false })
+        {
+            ShowError(T("无法检测鼠标活动。请重试，或取消勾选「避免鼠标冲突」后再开始。",
+                "Could not monitor mouse activity. Try again or clear Avoid mouse conflicts before starting."));
+            return;
+        }
+
         bool stopRegistered = hotkey?.TryRegisterLiveStop(() => operation?.Cancel()) == true;
         if (!stopRegistered && options.Action != LiveAction.None)
         {
@@ -177,6 +186,7 @@ public partial class MainWindow
                     PredictionImage.Source = frame.Image;
                     NoPrediction.Visibility = Visibility.Collapsed;
                     bool blocked = false;
+                    bool mouseBusy = false;
                     if (options.Action != LiveAction.None)
                     {
                         var match = frame.FindTriggerHit(options.TriggerClass);
@@ -193,7 +203,8 @@ public partial class MainWindow
                                 : !fired;
                             if (due && now - frame.CapturedAt <= 1200)
                             {
-                                if (options.Window.TrySend(options.Action, options.KeyBinding, match.X, match.Y))
+                                mouseBusy = mouseActivity?.IsBusy == true;
+                                if (!mouseBusy && options.Window.TrySend(options.Action, options.KeyBinding, match.X, match.Y))
                                 {
                                     fired = true;
                                     lastAction = now;
@@ -206,7 +217,8 @@ public partial class MainWindow
                     PredictDetails.Text = T(
                         $"实时 · {DeviceName(device)} · {frame.Hits.Length} 个目标 · 动作 {actionsSent} 次",
                         $"Live · {DeviceName(device)} · {frame.Hits.Length} detections · {actionsSent} actions");
-                    if (blocked) PredictDetails.Text += T(" · 动作已跳过", " · Action skipped");
+                    if (mouseBusy) PredictDetails.Text += T(" · 鼠标使用中，已跳过点击", " · Mouse in use, click skipped");
+                    else if (blocked) PredictDetails.Text += T(" · 动作已跳过", " · Action skipped");
                     StatusLine.Text = stopRegistered
                         ? T("Ctrl+Alt+F12 停止实时识别。", "Press Ctrl+Alt+F12 to stop live prediction.")
                         : T("返回 YoloHelper，点击「停止」。", "Return to YoloHelper and select Stop.");

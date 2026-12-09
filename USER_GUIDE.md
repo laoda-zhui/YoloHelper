@@ -1,4 +1,4 @@
-# YoloHelper v1.19.1 使用说明
+# YoloHelper v1.19.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.19.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.19.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.1) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载并运行 `YoloHelper-1.19.2-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.19.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.2) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和卸载安装版都会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -136,6 +136,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 2. 想只识别窗口的一部分时，点「选择识别区域」，把目标切到前台并保持完整可见。约一秒后切回 YoloHelper，在预览中拖出矩形并点「使用此区域」。窗口大小变化时，区域按比例跟随。点「恢复整窗」可清除选区。更换目标窗口后可以重新框选。
 3. 点「开始」后切换到目标窗口，保持其内容完整可见。YoloHelper 的预览区会显示识别结果。切到其他窗口时暂停，切回后继续。
 4. 在「检测后动作」中选择左键点击、右键点击或按指定按键，再打开「标签类别」。选择「所有类别」时，当前模型检测到的任一目标达到置信度阈值即可触发。同一帧有多个匹配目标时，最多执行一次动作。鼠标点击会短暂定位到检测中心并执行点击，随后立即把指针恢复到原位置。选「按指定按键」时，点录入按钮后直接按下单键或组合键，例如 `Ctrl+Shift+A`。冲突时会提示重新录入。触发方式可设为「出现时执行一次」，或「持续出现时重复」并设置 200–10000 毫秒的间隔。
-5. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。实时识别停止后，同一位置的按钮会变为「继续」。点击后沿用原来的模型、目标窗口、识别区域、置信度和动作设置。若要更改设置，点「窗口实时识别」重新配置。
+5. 选择自动左键或右键点击后，动作区底部会显示「避免鼠标冲突」，默认不勾选。勾选后，移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别预览会继续更新。
+6. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。实时识别停止后，同一位置的按钮会变为「继续」。点击后沿用原来的模型、目标窗口、识别区域、置信度和动作设置，包括「避免鼠标冲突」。若要更改设置，点「窗口实时识别」重新配置。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.19.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.19.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.19.2)

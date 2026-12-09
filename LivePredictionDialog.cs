@@ -7,7 +7,10 @@ using YoloStudio.Services;
 namespace YoloStudio;
 
 internal sealed record LiveOptions(LiveWindow Window, Rect? Region, double Confidence, LiveAction Action, string? TriggerClass,
-    LiveKeyBinding KeyBinding, int? RepeatMilliseconds);
+    LiveKeyBinding KeyBinding, int? RepeatMilliseconds)
+{
+    public bool AvoidMouseConflicts { get; init; }
+}
 
 internal sealed partial class LivePredictionDialog : DialogWindow
 {
@@ -21,6 +24,13 @@ internal sealed partial class LivePredictionDialog : DialogWindow
     private readonly TextBlock classStatus = new() { Margin = new Thickness(0, -4, 0, 10) };
     private readonly ComboBox timing = new() { ItemsSource = new[] { T("出现时执行一次", "Once per appearance"), T("持续出现时重复", "Repeat while detected") }, SelectedIndex = 0 };
     private readonly TextBox interval = new() { Text = "750" };
+    private readonly CheckBox avoidMouseConflicts = new()
+    {
+        Content = T("避免鼠标冲突", "Avoid mouse conflicts"),
+        ToolTip = T("移动鼠标、滚动或按住鼠标键时跳过自动点击。鼠标空闲约 350 毫秒后可继续触发。",
+            "Skip automatic clicks while the mouse moves, scrolls, or a button is held. Clicks can resume after about 350 ms of mouse inactivity."),
+        Margin = new Thickness(0, 0, 0, 10)
+    };
     private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap };
     private CancellationTokenSource? classLoad;
     private bool refreshingWindows;
@@ -108,11 +118,14 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         var keyRow = Field(rule, T("按键或组合键", "Key or key combination"), keys);
         Field(rule, T("触发方式", "Trigger"), timing);
         var intervalRow = Field(rule, T("重复间隔（毫秒，200–10000）", "Repeat interval (ms, 200–10000)"), interval);
+        rule.Children.Add(avoidMouseConflicts);
         void RefreshRule()
         {
             rule.Visibility = actions.SelectedValue is LiveAction.None ? Visibility.Collapsed : Visibility.Visible;
             keyRow.Visibility = actions.SelectedValue is LiveAction.KeyPress ? Visibility.Visible : Visibility.Collapsed;
             intervalRow.Visibility = timing.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+            avoidMouseConflicts.Visibility = actions.SelectedValue is LiveAction.LeftClick or LiveAction.RightClick
+                ? Visibility.Visible : Visibility.Collapsed;
         }
         bool classesRead = false;
         async Task LoadClassesAsync()
@@ -249,7 +262,10 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             repeat = milliseconds;
         }
         Options = new LiveOptions(window, selectedRegion, minimum, action,
-            action == LiveAction.None ? null : selectedClass?.Name, binding, repeat);
+            action == LiveAction.None ? null : selectedClass?.Name, binding, repeat)
+        {
+            AvoidMouseConflicts = action is (LiveAction.LeftClick or LiveAction.RightClick) && avoidMouseConflicts.IsChecked == true
+        };
         DialogResult = true;
     }
 

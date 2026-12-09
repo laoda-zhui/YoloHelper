@@ -88,7 +88,9 @@ internal sealed class GuideWindow : DialogWindow
                 "In Live window prediction, use the mouse icon to pick a target. To limit recognition to part of it, choose Select region, bring the target to the foreground, and draw a box in the preview."),
             T("设置动作时，从所选权重的类别中选择，或选「所有类别」。鼠标点击会短暂移到检测中心，然后立即恢复到原位置。点「录入按键」可直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",
                 "Choose a class from the selected weights or All classes. A mouse click briefly moves to the detection center, then immediately restores the original pointer position. Use Record keys to enter a key or combination. After starting, keep the target visible in the foreground. Press Ctrl+Alt+F12 to stop."),
-            T("窗口实时识别的「停止」和「继续」共用一个按键位置，会随状态切换。停止后点「继续」可沿用本次设置。", "Live window prediction uses one button that switches between Stop and Resume. After stopping, select Resume to reuse the current settings."));
+            T("选择自动左键或右键点击后，可勾选默认关闭的「避免鼠标冲突」。移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别预览会继续更新。",
+                "Choose an automatic left or right click to see the optional Avoid mouse conflicts checkbox. It is off by default. When enabled, automatic clicks pause while you move the mouse, scroll, or hold a mouse button. They can trigger again after about 350 ms of idle time. The detection preview continues to update."),
+            T("窗口实时识别的「停止」和「继续」共用一个按键位置，会随状态切换。停止后点「继续」可沿用本次设置，包括「避免鼠标冲突」。", "Live window prediction uses one button that switches between Stop and Resume. After stopping, select Resume to reuse the current settings, including Avoid mouse conflicts."));
     }
 
     private static void AddSection(Panel parent, string title, params string[] paragraphs)

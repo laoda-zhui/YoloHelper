@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.19.2",
+    "notes": "- 窗口实时识别选择自动左键或右键后，可勾选「避免鼠标冲突」。移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别会继续运行，点击「继续」会沿用该设置，默认不勾选。",
+    "notes_en": "- Choose an automatic left or right click in Live window prediction to see the optional Avoid mouse conflicts checkbox, which is off by default. Automatic clicks pause while you move the mouse, scroll, or hold a mouse button, and resume after about 350 ms of idle time. Detection continues, and Resume reuses the setting."
+  },
+  {
     "version": "v1.19.1",
     "notes": "- 项目模型详情页中再次点击当前选中的模型，会取消选中并返回项目详情。",
     "notes_en": "- On the Projects page, click the selected model again to clear the selection and return to project details."
