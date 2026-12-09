@@ -209,7 +209,7 @@ internal static partial class YoloRunner
             Directory.CreateDirectory(outputDirectory);
             var output = Path.Combine(outputDirectory, Path.GetFileName(job) + ".png");
             var result = await RunAsync(environment, ["predict", "--model", modelCopy, "--image", imageCopy, "--device", device,
-                "--output", output], log, null, null, ct).ConfigureAwait(false);
+                "--output", output], log, null, null, ct, predictionDirectory: job).ConfigureAwait(false);
             if (!File.Exists(output)) throw new InvalidOperationException(T("识别结束后未找到结果图。", "Prediction finished without producing a result image."));
             return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32());
         }
@@ -322,11 +322,12 @@ internal static partial class YoloRunner
 
     private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IEnumerable<string> arguments,
         Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null,
-        Action<int?>? downloadProgress = null)
+        Action<int?>? downloadProgress = null, string? predictionDirectory = null)
     {
         ct.ThrowIfCancellationRequested();
         var script = Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py");
         var start = EnvironmentService.CreatePythonStartInfo(environment, ["-u", script, .. arguments]);
+        if (predictionDirectory is not null) start.Environment["YOLO_CONFIG_DIR"] = Path.Combine(predictionDirectory, "ultralytics-settings");
         if (packagesDirectory is not null) start.Environment["PYTHONPATH"] = packagesDirectory;
         start.StandardOutputEncoding = Encoding.UTF8;
         start.StandardErrorEncoding = Encoding.UTF8;

@@ -30,6 +30,9 @@ public partial class MainWindow : Window
     private bool fullScreenHotkeyRegistered;
     private CancellationTokenSource? operation;
     private Activity activity;
+    private CancellationTokenSource? predictionOperation;
+    private Activity predictionActivity;
+    private bool predictionUsesGpu;
     private string? modelPath;
     private string? picturePath;
     private string? resultPath;
@@ -124,7 +127,8 @@ public partial class MainWindow : Window
     private void Navigate(string page)
     {
         var workbench = page == "label";
-        if (workbench && LabelPage.Visibility == Visibility.Collapsed && activity is Activity.None or Activity.Verify)
+        if (workbench && LabelPage.Visibility == Visibility.Collapsed && predictionOperation is null &&
+            activity is (Activity.None or Activity.Verify))
             StatusLine.Text = "";
         PageHeading.Visibility = workbench || page == "settings" ? Visibility.Collapsed : Visibility.Visible;
         HeaderProject.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
@@ -165,6 +169,12 @@ public partial class MainWindow : Window
     }
 
     private string CurrentDevice => settings.ForceCpu ? "cpu" : environment?.Device ?? "cpu";
+    private string PredictionDevice => activity == Activity.Train ? "cpu" : CurrentDevice;
+    private bool IsBusy => operation is not null || predictionOperation is not null;
+    private bool CanStartPrediction => !closeAfterOperation && predictionOperation is null &&
+        (operation is null || activity == Activity.Train);
+    private bool GpuPredictionBlocksTraining => predictionOperation is not null && predictionUsesGpu && CurrentDevice != "cpu";
+    private bool CanStartTraining => !closeAfterOperation && operation is null && !GpuPredictionBlocksTraining;
 
     private async Task VerifyAsync(bool showResult = false, string? candidate = null)
     {
@@ -301,7 +311,7 @@ public partial class MainWindow : Window
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
     {
-        if (operation is not null || settings.Root.Length == 0 || !ConfirmProjectSwitch()) return;
+        if (IsBusy || settings.Root.Length == 0 || !ConfirmProjectSwitch()) return;
         var dialog = new ProjectDialog { Owner = this };
         if (dialog.ShowDialog() != true) return;
         try
@@ -339,7 +349,7 @@ public partial class MainWindow : Window
 
     private void Hotkey_Click(object sender, RoutedEventArgs e)
     {
-        if (activity == Activity.LivePredict) return;
+        if (predictionActivity == Activity.LivePredict) return;
         var window = new ScreenshotModesDialog(settings.Screenshot, settings.FullScreenScreenshot, RegisterScreenshotHotkey) { Owner = this };
         capturing = true;
         try { window.ShowDialog(); }
@@ -385,7 +395,8 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset) || !IsEnabled) return;
+        if (capturing || updateDialogOpen || predictionActivity == Activity.LivePredict ||
+            activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset || !IsEnabled) return;
         if (project is null)
         {
             Navigate("label");
@@ -486,7 +497,7 @@ public partial class MainWindow : Window
 
     private async void Train_Click(object sender, RoutedEventArgs e)
     {
-        if (project is not { } selected || environment is not { } installed) return;
+        if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
         if (!int.TryParse(Epochs.Text, out var epochs) || epochs < 1 ||
             !int.TryParse(ImageSize.Text, out var size) || size < 32 || size % 32 != 0 ||
             !int.TryParse(Batch.Text, out var batch) || batch < 1)
@@ -496,6 +507,7 @@ public partial class MainWindow : Window
         }
         var variant = (string)ModelSize.SelectedItem;
         var device = CurrentDevice;
+        var modelAtTrainingStart = modelPath;
         TrainLog.Clear();
         TrainProgress.Maximum = epochs;
         TrainProgress.Value = 0;
@@ -506,13 +518,17 @@ public partial class MainWindow : Window
             {
                 _ = Dispatcher.InvokeAsync(() =>
                 {
+                    if (operation?.Token != ct || ct.IsCancellationRequested) return;
                     TrainProgress.Value = Math.Min(done, total);
                     TrainDetails.Text = T($"{DeviceName(device)} · 已完成 {Math.Min(done, total)} / {total} 轮", $"{DeviceName(device)} · {Math.Min(done, total)} / {total} epochs complete");
                 });
             }, ct);
             TrainDetails.Text = T("训练完成。点击「查看训练报告」可查看验证指标。", "Training complete. Select View training report to see validation metrics.");
             StatusLine.Text = T($"模型已保存至 {run.WeightPath}", $"Model saved to {run.WeightPath}");
-            RefreshHistory(run.WeightPath);
+            bool keepPredictionModel = predictionOperation is not null || capturing || PredictPage.Visibility == Visibility.Visible ||
+                lastLiveOptions is not null || resultPath is not null ||
+                !string.Equals(modelPath, modelAtTrainingStart, StringComparison.OrdinalIgnoreCase);
+            RefreshHistory(keepPredictionModel ? modelPath : run.WeightPath, selectNewestIfMissing: !keepPredictionModel);
             ShowSuccess(T("模型训练完成", "Model training complete"));
         });
     }
@@ -550,13 +566,13 @@ public partial class MainWindow : Window
 
     private async Task ShowTrainingReportAsync(TrainingRun run)
     {
-        if (trainingReportOpen || operation is not null || capturing || updateDialogOpen) return;
+        if (trainingReportOpen || IsBusy || capturing || updateDialogOpen) return;
         trainingReportOpen = true;
         RefreshTrainingReportButtons();
         try
         {
             var metrics = await Task.Run(() => TrainingMetrics.Load(run));
-            if (windowClosed || operation is not null || capturing || !IsEnabled) return;
+            if (windowClosed || IsBusy || capturing || !IsEnabled) return;
             new TrainingReportDialog(run, metrics) { Owner = this }.ShowDialog();
         }
         catch (Exception error)
@@ -576,13 +592,14 @@ public partial class MainWindow : Window
 
     private void RefreshTrainingReportButtons()
     {
-        var canShow = operation is null && !trainingReportOpen;
+        var canShow = !IsBusy && !trainingReportOpen;
         LatestTrainingReportButton.IsEnabled = canShow && RecentRun(project) is not null;
         HistoryTrainingReportButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
         DeleteHistoryRunButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
         bool hasProjectModel = ProjectModelsList.SelectedItem is TrainingRun;
         ProjectModelReportButton.IsEnabled = DeleteProjectModelButton.IsEnabled = canShow && hasProjectModel;
-        UseProjectModelButton.IsEnabled = OpenProjectModelFolderButton.IsEnabled = operation is null && hasProjectModel;
+        UseProjectModelButton.IsEnabled = CanStartPrediction && hasProjectModel;
+        OpenProjectModelFolderButton.IsEnabled = !IsBusy && hasProjectModel;
     }
 
     private void OpenLastRun_Click(object sender, RoutedEventArgs e)
@@ -642,21 +659,22 @@ public partial class MainWindow : Window
 
     private async void Predict_Click(object sender, RoutedEventArgs e)
     {
-        if (environment is not { } installed || modelPath is not { } model || picturePath is not { } image) return;
+        if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model || picturePath is not { } image) return;
         if (!File.Exists(model) || !File.Exists(image)) { ShowError(T("模型或图片文件已移动，请重新选择。", "The model or image file has moved. Please select it again.")); return; }
         resultPath = null;
-        var device = CurrentDevice;
+        var device = PredictionDevice;
+        var projectDirectory = (History.SelectedItem as TrainingRun)?.ProjectDirectory;
         PredictDetails.Text = T($"正在使用 {DeviceName(device)} 识别。", $"Running prediction on {DeviceName(device)}.");
         await DoAsync(Activity.Predict, async ct =>
         {
             var prediction = await YoloRunner.PredictAsync(installed, device, model, image, _ => { }, ct,
-                (History.SelectedItem as TrainingRun)?.ProjectDirectory);
+                projectDirectory);
             using var input = File.OpenRead(prediction.Output);
             PredictionImage.Source = ProjectImageFile.Decode(input);
             resultPath = prediction.Output;
             var task = Enum.Parse<YoloTask>(prediction.Task, ignoreCase: true);
             PredictDetails.Text = T($"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标", $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · {prediction.Count} detections");
-            StatusLine.Text = T("识别完成。", "Prediction complete.");
+            if (operation is null) StatusLine.Text = T("识别完成。", "Prediction complete.");
         });
     }
 
@@ -684,20 +702,38 @@ public partial class MainWindow : Window
 
     private async Task DoAsync(Activity current, Func<CancellationToken, Task> perform, bool showError = true)
     {
-        if (operation is not null) return;
+        bool prediction = current is Activity.Predict or Activity.LivePredict;
+        bool canStart = current switch
+        {
+            Activity.Predict or Activity.LivePredict => CanStartPrediction,
+            Activity.Train => CanStartTraining,
+            _ => !IsBusy
+        };
+        if (!canStart || closeAfterOperation) return;
         HideSuccess();
         using var cancellation = new CancellationTokenSource();
-        operation = cancellation;
-        activity = current;
-        StatusLine.Text = current switch
+        if (prediction)
         {
-            Activity.Deploy or Activity.Verify => "",
+            predictionOperation = cancellation;
+            predictionActivity = current;
+            predictionUsesGpu = PredictionDevice != "cpu";
+            if (current == Activity.LivePredict)
+                PredictDetails.Text = T($"正在用 {DeviceName(PredictionDevice)} 准备窗口实时识别。",
+                    $"Preparing live window prediction on {DeviceName(PredictionDevice)}.");
+        }
+        else
+        {
+            operation = cancellation;
+            activity = current;
+        }
+        if (!prediction || operation is null) StatusLine.Text = current switch
+        {
+            Activity.Deploy or Activity.Verify or Activity.LivePredict => "",
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
             Activity.ImportDataset => T("正在导入数据集。", "Importing the dataset."),
             Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
             Activity.Train => T("正在训练模型。", "Training the model."),
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
-            Activity.LivePredict => T("正在准备窗口实时识别。", "Preparing live window prediction."),
             Activity.DeleteProject => T("正在删除项目文件…", "Deleting project files…"),
             Activity.DeleteTrainingRun => T("正在删除训练模型…", "Deleting the trained model…"),
             _ => T("正在运行图片识别。", "Running image prediction.")
@@ -712,19 +748,19 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            StatusLine.Text = T("操作已取消。", "Operation canceled.");
+            if (!prediction || operation is null) StatusLine.Text = T("操作已取消。", "Operation canceled.");
             if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署已取消", "Installation canceled"), (int)DeployProgress.Value);
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测已取消", "Check canceled"), showBar: false);
             if (current == Activity.Train) TrainDetails.Text = T("训练已停止。", "Training stopped.");
             if (current == Activity.Predict) PredictDetails.Text = T("识别已停止。", "Prediction stopped.");
             if (current == Activity.ExportOnnx) TrainDetails.Text = T("ONNX 导出已取消。", "ONNX export canceled.");
             if (current == Activity.LivePredict)
-                PredictDetails.Text = T("实时识别已停止。可点击「继续实时识别」沿用本次设置。",
-                    "Live prediction stopped. Select Resume live prediction to reuse these settings.");
+                PredictDetails.Text = T("实时识别已停止。可点击「继续」沿用本次设置。",
+                    "Live prediction stopped. Select Resume to reuse these settings.");
         }
         catch (Exception error)
         {
-            StatusLine.Text = T("操作失败。", "Operation failed.");
+            if (!prediction || operation is null) StatusLine.Text = T("操作失败。", "Operation failed.");
             if (current is Activity.Deploy or Activity.Verify) LogDeploy(error.Message);
             if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署失败，请查看日志", "Installation failed. Check the log."), (int)DeployProgress.Value);
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测失败，请查看日志", "Check failed. See the log."), showBar: false);
@@ -736,11 +772,23 @@ public partial class MainWindow : Window
         }
         finally
         {
-            activity = Activity.None;
-            operation = null;
+            if (prediction)
+            {
+                predictionActivity = Activity.None;
+                predictionOperation = null;
+                predictionUsesGpu = false;
+            }
+            else
+            {
+                activity = Activity.None;
+                operation = null;
+            }
             RefreshControls();
-            if (closeAfterOperation) Close();
-            else ScheduleUpdatePrompt();
+            if (!IsBusy)
+            {
+                if (closeAfterOperation) Close();
+                else ScheduleUpdatePrompt();
+            }
         }
     }
 
@@ -760,7 +808,8 @@ public partial class MainWindow : Window
     private void RefreshControls()
     {
         if (!ready) return;
-        var idle = operation is null;
+        var idle = !IsBusy;
+        var predictionReady = CanStartPrediction;
         var rooted = settings.Root.Length > 0;
         var installed = environment is not null;
         var hasProject = project is not null;
@@ -774,30 +823,33 @@ public partial class MainWindow : Window
         ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
-        ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = idle;
+        ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = predictionReady;
         StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx;
-        bool predictionCanStop = activity is Activity.Predict or Activity.LivePredict;
+        bool predictionCanStop = predictionOperation is not null;
         StopPredict.Content = predictionCanStop || lastLiveOptions is null
             ? T("停止", "Stop")
             : T("继续", "Resume");
-        StopPredict.IsEnabled = predictionCanStop || idle && lastLiveOptions is not null;
+        StopPredict.IsEnabled = predictionCanStop || predictionReady && installed && modelPath is not null && lastLiveOptions is not null;
         CpuCheck.IsEnabled = idle;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
-        HotkeyButton.IsEnabled = activity != Activity.LivePredict;
+        HotkeyButton.IsEnabled = predictionActivity != Activity.LivePredict;
         AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
         ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
-        TrainButton.IsEnabled = idle && installed && hasProject;
+        TrainButton.IsEnabled = CanStartTraining && installed && hasProject;
+        TrainButton.ToolTip = GpuPredictionBlocksTraining
+            ? T("请先停止正在使用显卡的识别，再开始训练。", "Stop GPU prediction before starting training.")
+            : null;
         ExportOnnxButton.IsEnabled = idle && installed;
         OpenLastRun.IsEnabled = RecentRun(project) is not null;
         RefreshTrainingReportButtons();
-        History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = idle;
-        PredictButton.IsEnabled = idle && installed && modelPath is not null && picturePath is not null;
-        LivePredictButton.IsEnabled = idle && installed && modelPath is not null;
-        SavePrediction.IsEnabled = idle && resultPath is not null;
+        History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = predictionReady;
+        PredictButton.IsEnabled = predictionReady && installed && modelPath is not null && picturePath is not null;
+        LivePredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
+        SavePrediction.IsEnabled = predictionReady && resultPath is not null;
 
         var (title, detail) = activity switch
         {
@@ -836,7 +888,7 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (operation is not null)
+        if (IsBusy)
         {
             e.Cancel = true;
             if (activity is Activity.DeleteProject or Activity.DeleteTrainingRun)
@@ -845,11 +897,16 @@ public partial class MainWindow : Window
                 return;
             }
             if (closeAfterOperation || !MessageDialog.Confirm(this, T("退出 YoloHelper", "Exit YoloHelper"),
-                    T("当前操作还在运行。停止操作并退出吗？", "An operation is still running. Stop it and exit?"),
+                    T("还有操作在运行。停止当前任务并退出吗？", "Tasks are still running. Stop them and exit?"),
                     T("停止并退出", "Stop and exit"))) return;
-            closeAfterOperation = true;
-            operation?.Cancel();
-            return;
+            if (IsBusy)
+            {
+                closeAfterOperation = true;
+                operation?.Cancel();
+                predictionOperation?.Cancel();
+                return;
+            }
+            e.Cancel = false;
         }
         hotkey?.Dispose();
     }

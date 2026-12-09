@@ -107,7 +107,7 @@ public partial class MainWindow
         if (updateDialogOpen || windowClosed) return;
         if (manual)
         {
-            if (pendingUpdate is not null && operation is null)
+            if (pendingUpdate is not null && !IsBusy)
             {
                 ScheduleUpdatePrompt();
                 return;
@@ -130,7 +130,7 @@ public partial class MainWindow
                 MessageDialog.ShowNotice(this, title, T($"当前版本为 v{UpdateService.CurrentVersion}，已是最新版本。",
                     $"YoloHelper v{UpdateService.CurrentVersion} is up to date."));
             }
-            else if (release is not null && manualUpdateRequested && operation is not null)
+            else if (release is not null && manualUpdateRequested && IsBusy)
             {
                 MessageDialog.ShowNotice(this, title, T($"发现新版 v{release.Version}。当前操作完成后会显示更新详情。",
                     $"Version v{release.Version} is available. Update details will appear when the current operation finishes."));
@@ -165,7 +165,7 @@ public partial class MainWindow
     {
         if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || SettingsMenu.IsOpen ||
             SettingsLanguage.IsDropDownOpen ||
-            operation is not null || updateDialogOpen || trainingReportOpen) return;
+            IsBusy || updateDialogOpen || trainingReportOpen) return;
 
         pendingUpdate = null;
         updateDialogOpen = true;

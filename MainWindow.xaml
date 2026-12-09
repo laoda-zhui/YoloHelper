@@ -596,7 +596,8 @@
                             </TextBlock.Style>
                         </TextBlock>
                         <WrapPanel>
-                            <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}" Click="Train_Click" Margin="0,0,8,0" />
+                            <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}"
+                                    Click="Train_Click" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
                             <Button x:Name="StopTrain" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
                             <Button x:Name="LatestTrainingReportButton" Content="{l:Text Zh='查看训练报告', En='View training report'}"
                                     Click="LatestTrainingReport_Click" IsEnabled="False" Margin="0,0,8,0" />

@@ -8,7 +8,7 @@ public partial class MainWindow
 {
     private async void ImportDataset_Click(object sender, RoutedEventArgs e)
     {
-        if (operation is not null || capturing || project is not { } selected) return;
+        if (IsBusy || capturing || project is not { } selected) return;
         if (annotation.HasUnfinishedWork)
         {
             ShowError(T("请先完成或取消当前标注，再导入数据集。", "Finish or cancel the current annotation before importing a dataset."));

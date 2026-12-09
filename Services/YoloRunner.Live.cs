@@ -27,7 +27,7 @@ internal static partial class YoloRunner
         {
             var weights = Path.Combine(job, "model.pt");
             await CopyAsync(model, weights, ct).ConfigureAwait(false);
-            var result = await RunAsync(environment, ["classes", "--model", weights], _ => { }, null, null, ct)
+            var result = await RunAsync(environment, ["classes", "--model", weights], _ => { }, null, null, ct, predictionDirectory: job)
                 .ConfigureAwait(false);
             string? dataset = result.TryGetProperty("dataset", out var value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString() : null;
@@ -60,6 +60,7 @@ internal static partial class YoloRunner
                 Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py"), "live", "--model", weights, "--device", device,
                 "--image", source, "--output", output, "--confidence", confidence.ToString(CultureInfo.InvariantCulture)]);
             info.RedirectStandardInput = true;
+            info.Environment["YOLO_CONFIG_DIR"] = Path.Combine(job, "ultralytics-settings");
             ct.ThrowIfCancellationRequested();
             using var worker = Process.Start(info) ?? throw new InvalidOperationException(T("无法启动实时识别。", "Could not start live prediction."));
             using var cancellation = ct.Register(StopWorker);

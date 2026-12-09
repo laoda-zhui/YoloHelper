@@ -20,7 +20,7 @@ public partial class MainWindow
             StatusLine.Text = T("自动标注需要先完成环境部署。", "Set up the environment before using auto-labeling.");
             return;
         }
-        if (operation is not null || capturing || project is not { } current || annotation.CurrentImage is null) return;
+        if (IsBusy || capturing || project is not { } current || annotation.CurrentImage is null) return;
 
         var history = trainingRuns.Where(run => run.Task == current.Task).ToArray();
         var previousClass = lastAutoClassProject == current.DirectoryPath ? lastAutoClass : annotation.CurrentClassName;

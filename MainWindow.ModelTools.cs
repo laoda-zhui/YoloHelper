@@ -11,7 +11,7 @@ public partial class MainWindow
 
     private async void ExportOnnx_Click(object sender, RoutedEventArgs e)
     {
-        if (environment is not { } installed || operation is not null) return;
+        if (environment is not { } installed || IsBusy) return;
         var recent = RecentRun(project);
         var weights = new OpenFileDialog
         {
@@ -45,7 +45,7 @@ public partial class MainWindow
 
     private async void LivePredict_Click(object sender, RoutedEventArgs e)
     {
-        if (environment is not { } installed || modelPath is not { } model || operation is not null) return;
+        if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model) return;
         if (!File.Exists(model))
         {
             ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
@@ -67,19 +67,18 @@ public partial class MainWindow
 
     private async void StopPredict_Click(object sender, RoutedEventArgs e)
     {
-        if (activity is Activity.Predict or Activity.LivePredict)
+        if (predictionOperation is { } running)
         {
-            operation?.Cancel();
+            running.Cancel();
             return;
         }
-        if (activity != Activity.None || operation is not null || lastLiveOptions is null) return;
         await ResumeLivePredictionAsync();
     }
 
     private async Task ResumeLivePredictionAsync()
     {
-        if (environment is not { } installed || modelPath is not { } model || lastLiveOptions is not { } options ||
-            operation is not null) return;
+        if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model ||
+            lastLiveOptions is not { } options) return;
         if (!options.Window.IsAvailable || !File.Exists(model))
         {
             lastLiveOptions = null;
@@ -98,7 +97,7 @@ public partial class MainWindow
 
     private async Task DeleteTrainingRunAsync(TrainingRun run)
     {
-        if (operation is not null || trainingReportOpen) return;
+        if (IsBusy || trainingReportOpen) return;
         string runDirectory;
         try { runDirectory = Path.GetFullPath(run.OutputDirectory); }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
@@ -143,6 +142,7 @@ public partial class MainWindow
 
     private async Task RunLivePredictionAsync(EnvironmentStatus installed, string model, LiveOptions options)
     {
+        if (!CanStartPrediction) return;
         using var mouseActivity = options.AvoidMouseConflicts && options.Action is (LiveAction.LeftClick or LiveAction.RightClick)
             ? new LiveMouseActivity() : null;
         if (mouseActivity is { IsMonitoring: false })
@@ -152,7 +152,7 @@ public partial class MainWindow
             return;
         }
 
-        bool stopRegistered = hotkey?.TryRegisterLiveStop(() => operation?.Cancel()) == true;
+        bool stopRegistered = hotkey?.TryRegisterLiveStop(() => predictionOperation?.Cancel()) == true;
         if (!stopRegistered && options.Action != LiveAction.None)
         {
             ShowError(T("Ctrl+Alt+F12 已被占用。释放该快捷键后再启用动作，或选择「仅预览」。",
@@ -163,7 +163,7 @@ public partial class MainWindow
         lastLiveOptions = options;
         var previousImage = PredictionImage.Source;
         var previousPlaceholder = NoPrediction.Visibility;
-        string device = CurrentDevice;
+        string device = PredictionDevice;
         string? lastStatus = null;
         bool fired = false;
         long? lastSeen = null;
@@ -177,7 +177,7 @@ public partial class MainWindow
                 {
                     _ = Dispatcher.InvokeAsync(() =>
                     {
-                        if (activity != Activity.LivePredict || ct.IsCancellationRequested) return;
+                        if (predictionOperation?.Token != ct || ct.IsCancellationRequested) return;
                         lastStatus = status;
                         PredictDetails.Text = status;
                     });
@@ -220,12 +220,11 @@ public partial class MainWindow
                         $"Live · {DeviceName(device)} · {frame.Hits.Length} detections · {actionsSent} actions");
                     if (mouseBusy) PredictDetails.Text += T(" · 鼠标使用中，已跳过点击", " · Mouse in use, click skipped");
                     else if (blocked) PredictDetails.Text += T(" · 动作已跳过", " · Action skipped");
-                    StatusLine.Text = stopRegistered
-                        ? T("Ctrl+Alt+F12 停止实时识别。", "Press Ctrl+Alt+F12 to stop live prediction.")
-                        : T("返回 YoloHelper，点击「停止」。", "Return to YoloHelper and select Stop.");
+                    PredictDetails.Text += stopRegistered
+                        ? T(" · Ctrl+Alt+F12 停止", " · Ctrl+Alt+F12 to stop")
+                        : T(" · 返回 YoloHelper 点击「停止」", " · Return to YoloHelper and select Stop");
                 }).Task, ct);
                 if (lastStatus is not null) PredictDetails.Text = lastStatus;
-                StatusLine.Text = "";
             });
         }
         finally

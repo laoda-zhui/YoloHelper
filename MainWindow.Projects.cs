@@ -67,11 +67,11 @@ public partial class MainWindow
             ProjectModelSummary.Text = $"{selected?.Name} · {TrainingRun.TaskName(run.Task)} · {run.FinishedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss}";
             ProjectModelPath.Text = run.WeightPath;
         }
-        ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && operation is null;
+        ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && !IsBusy;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
             ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled =
                 hasProject && activity is not (Activity.DeleteProject or Activity.DeleteTrainingRun);
-        ManagerNewProjectButton.IsEnabled = hasWorkspace && operation is null;
+        ManagerNewProjectButton.IsEnabled = hasWorkspace && !IsBusy;
         ProjectsRootButton.IsEnabled = hasWorkspace;
         ProjectManagerName.Text = selected?.Name ?? "";
         ProjectManagerPath.Text = selected?.DirectoryPath ?? "";
@@ -91,7 +91,7 @@ public partial class MainWindow
 
     private void UseProjectModel_Click(object sender, RoutedEventArgs e)
     {
-        if (operation is not null || ProjectModelsList.SelectedItem is not TrainingRun run) return;
+        if (!CanStartPrediction || ProjectModelsList.SelectedItem is not TrainingRun run) return;
         if (!File.Exists(run.WeightPath))
         {
             ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
@@ -108,7 +108,7 @@ public partial class MainWindow
 
     private void OpenProjectModelFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (operation is null && ProjectModelsList.SelectedItem is TrainingRun run) OpenInWindows(run.OutputDirectory);
+        if (!IsBusy && ProjectModelsList.SelectedItem is TrainingRun run) OpenInWindows(run.OutputDirectory);
     }
 
     private async void DeleteProjectModel_Click(object sender, RoutedEventArgs e)
@@ -128,7 +128,7 @@ public partial class MainWindow
 
     private async void DeleteManagedProjectClick(object sender, RoutedEventArgs e)
     {
-        if (operation is not null || capturing || ProjectManagerList.SelectedItem is not AnnotationProject selected) return;
+        if (IsBusy || capturing || ProjectManagerList.SelectedItem is not AnnotationProject selected) return;
         var dialog = new DeleteProjectDialog(selected.Name, selected.DirectoryPath) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
@@ -177,7 +177,7 @@ public partial class MainWindow
 
     private void OpenManagedProject(string page)
     {
-        if (operation is not null || ProjectManagerList.SelectedItem is not AnnotationProject selected ||
+        if (IsBusy || ProjectManagerList.SelectedItem is not AnnotationProject selected ||
             !ReferenceEquals(selected, project) && !ConfirmProjectSwitch()) return;
         SelectProject(selected);
         Navigate(page);
