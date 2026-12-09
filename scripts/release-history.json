@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.17.1",
+    "notes": "- 窗口实时识别在打开时显示所选权重的完整路径、文件内类别数，以及权重保存的训练数据集名称。\n- 选中 COCO 80 类权重时，会提示如何换成自训模型的 best.pt。触发列表继续使用当前权重的原始类名。",
+    "notes_en": "- Live window prediction shows the selected weights path, saved class count, and recorded training dataset when opened.\n- When the selected checkpoint has 80 COCO classes, the dialog explains where to select the trained best.pt. Trigger choices use the class names saved in the selected weights."
+  },
+  {
     "version": "v1.17.0",
     "notes": "- 训练模型和图片识别历史新增训练报告，可查看训练参数、验证指标表、逐轮指标和损失曲线。\n- 新训练保存 best.pt 的最终验证结果。保留结果 CSV 的旧训练也可以打开报告。",
     "notes_en": "- Open training reports from Model training or Image prediction history to review settings, validation metrics, and per-epoch performance and loss curves.\n- New runs save the final validation results for best.pt. Older runs with a results CSV can also display a report."

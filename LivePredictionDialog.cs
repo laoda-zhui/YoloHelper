@@ -24,7 +24,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
     private CancellationTokenSource? classLoad;
     public LiveOptions? Options { get; private set; }
 
-    public LivePredictionDialog(Func<CancellationToken, Task<string[]>> readModelClasses,
+    public LivePredictionDialog(string modelPath, Func<CancellationToken, Task<ModelClassInfo>> readModelClasses,
         HotkeyBinding regionShortcut, HotkeyBinding fullScreenShortcut)
     {
         keys = new LiveKeyCapture(regionShortcut, fullScreenShortcut);
@@ -34,6 +34,12 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         var layout = new DockPanel { Margin = new Thickness(22) };
         Content = layout;
         var panel = new StackPanel();
+
+        var model = new TextBox { Text = modelPath, IsReadOnly = true, ToolTip = modelPath };
+        Field(panel, T("当前权重文件", "Current weights file"), model);
+        classStatus.SetResourceReference(StyleProperty, "Hint");
+        AutomationProperties.SetLiveSetting(classStatus, AutomationLiveSetting.Polite);
+        panel.Children.Add(classStatus);
 
         var pickWindow = CreateWindowPickerButton();
         var targetRow = new DockPanel();
@@ -94,9 +100,6 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         panel.Children.Add(rule);
         label.Items.Add(new TriggerClassOption(T("所有类别（任一目标）", "All classes (any detection)"), null));
         Field(rule, T("触发类别", "Trigger class"), label);
-        classStatus.SetResourceReference(StyleProperty, "Hint");
-        AutomationProperties.SetLiveSetting(classStatus, AutomationLiveSetting.Polite);
-        rule.Children.Add(classStatus);
         var keyRow = Field(rule, T("按键或组合键", "Key or key combination"), keys);
         Field(rule, T("触发方式", "Trigger"), timing);
         var intervalRow = Field(rule, T("重复间隔（毫秒，200–10000）", "Repeat interval (ms, 200–10000)"), interval);
@@ -107,23 +110,27 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             intervalRow.Visibility = timing.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         }
         bool classesRead = false;
-        actions.SelectionChanged += async (_, _) =>
+        async Task LoadClassesAsync()
         {
-            error.Text = "";
-            RefreshRule();
-            if (actions.SelectedValue is LiveAction.None || classesRead || classLoad is not null) return;
+            if (classesRead || classLoad is not null) return;
             using var cancellation = new CancellationTokenSource();
             classLoad = cancellation;
             classStatus.Text = T("正在读取模型类别…", "Reading model classes…");
             try
             {
-                var modelClasses = await readModelClasses(cancellation.Token);
+                var info = await readModelClasses(cancellation.Token);
                 if (cancellation.IsCancellationRequested) return;
-                foreach (string name in modelClasses) label.Items.Add(new TriggerClassOption(name, name));
-                if (modelClasses.Length == 1 && label.SelectedIndex < 0) label.SelectedIndex = 1;
+                foreach (string name in info.Names) label.Items.Add(new TriggerClassOption(name, name));
+                if (info.Names.Length == 1 && label.SelectedIndex < 0) label.SelectedIndex = 1;
                 classesRead = true;
-                classStatus.Text = modelClasses.Length == 0 ? T("此权重未保存可用的类别名称。可选择「所有类别」。", "This model has no saved class names. You can choose All classes.") :
-                    T($"已读取当前权重中的 {modelClasses.Length} 个类别。", $"Read {modelClasses.Length} classes from the selected weights.");
+                classStatus.Text = info.Names.Length == 0
+                    ? T("此权重未保存可用的类别名称。可选择「所有类别」。", "This model has no saved class names. You can choose All classes.")
+                    : T($"权重内有 {info.Names.Length} 个类别。", $"The weights contain {info.Names.Length} classes.");
+                if (info.Dataset is { } dataset)
+                    classStatus.Text += T($" 训练数据：{dataset}。", $" Training data: {dataset}.");
+                if (info.Names.Length == 80 && string.Equals(info.Dataset, "coco.yaml", StringComparison.OrdinalIgnoreCase))
+                    classStatus.Text += T("\n如需识别自己训练的类别，请返回「图片识别」，从训练历史选择模型，或导入训练结果中的 best.pt。",
+                        "\nFor your own trained classes, return to Image prediction and choose a model from history or browse for the run’s best.pt.");
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception failure)
@@ -135,6 +142,13 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             {
                 classLoad = null;
             }
+        }
+        Loaded += async (_, _) => await LoadClassesAsync();
+        actions.SelectionChanged += async (_, _) =>
+        {
+            error.Text = "";
+            RefreshRule();
+            if (actions.SelectedValue is not LiveAction.None) await LoadClassesAsync();
         };
         Closed += (_, _) => classLoad?.Cancel();
         label.SelectionChanged += (_, _) => error.Text = "";

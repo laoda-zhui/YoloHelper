@@ -6,6 +6,7 @@ using YoloStudio.Data;
 
 namespace YoloStudio.Services;
 
+internal sealed record ModelClassInfo(string[] Names, string? Dataset);
 internal sealed record LiveHit(string? Name, double Score, double X, double Y);
 internal sealed record LiveFrame(BitmapSource Image, LiveHit[] Hits, long CapturedAt)
 {
@@ -18,7 +19,7 @@ internal static partial class YoloRunner
 {
     private static readonly JsonSerializerOptions LiveJson = new(JsonSerializerDefaults.Web);
 
-    public static async Task<string[]> ReadModelClassesAsync(EnvironmentStatus environment, string model, CancellationToken ct)
+    public static async Task<ModelClassInfo> ReadModelClassesAsync(EnvironmentStatus environment, string model, CancellationToken ct)
     {
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "classes-" + NewId())).FullName;
         try
@@ -27,7 +28,10 @@ internal static partial class YoloRunner
             await CopyAsync(model, weights, ct).ConfigureAwait(false);
             var result = await RunAsync(environment, ["classes", "--model", weights], _ => { }, null, null, ct)
                 .ConfigureAwait(false);
-            return ReadClasses(result);
+            string? dataset = result.TryGetProperty("dataset", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString() : null;
+            if (string.IsNullOrWhiteSpace(dataset) || dataset.Length > 255 || dataset.Any(char.IsControl)) dataset = null;
+            return new ModelClassInfo(ReadClasses(result), dataset);
         }
         finally
         {

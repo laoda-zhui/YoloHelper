@@ -258,8 +258,12 @@ def main():
     elif args.command == 'predict':
         predict(args)
     elif args.command == 'classes':
-        names, _ = checkpoint_class_names(load_model(args.model))
-        emit('complete', names=list(names.values()))
+        model = load_model(args.model)
+        names, _ = checkpoint_class_names(model)
+        train_args = model.ckpt.get('train_args')
+        data = train_args.get('data') if isinstance(train_args, dict) else None
+        dataset = Path(data.replace('\\', '/')).name if isinstance(data, str) else None
+        emit('complete', names=list(names.values()), dataset=dataset)
     elif args.command == 'live':
         live(args)
     elif args.command == 'export-onnx':

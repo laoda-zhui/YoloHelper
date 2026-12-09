@@ -48,7 +48,7 @@ public partial class MainWindow
             ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
             return;
         }
-        var dialog = new LivePredictionDialog(ct => YoloRunner.ReadModelClassesAsync(installed, model, ct),
+        var dialog = new LivePredictionDialog(model, ct => YoloRunner.ReadModelClassesAsync(installed, model, ct),
             settings.Screenshot, settings.FullScreenScreenshot) { Owner = this };
         capturing = true;
         bool started;
