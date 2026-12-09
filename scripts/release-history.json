@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.17.3",
+    "notes": "- 训练界面的问号提示在鼠标悬停约 0.1 秒后显示。",
+    "notes_en": "- Training help tooltips appear after about 0.1 seconds of hovering."
+  },
+  {
     "version": "v1.17.2",
     "notes": "- 窗口实时识别将「触发类别」改为「标签类别」，并说明「所有类别」的范围仅限当前模型。",
     "notes_en": "- Renamed the live prediction field to Label class and clarified that All classes applies to detections from the selected model."

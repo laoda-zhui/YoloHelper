@@ -461,6 +461,7 @@
                         <Setter Property="Foreground" Value="{StaticResource Accent}" />
                         <Setter Property="Background" Value="#F6F8FC" />
                         <Setter Property="ToolTipService.ShowsToolTipOnKeyboardFocus" Value="True" />
+                        <Setter Property="ToolTipService.InitialShowDelay" Value="100" />
                         <Setter Property="ToolTipService.ShowDuration" Value="16000" />
                         <Setter Property="ToolTip" Value="{Binding RelativeSource={RelativeSource Self}, Path=(AutomationProperties.HelpText)}" />
                     </Style>
