@@ -17,6 +17,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $github = 'laoda-zhui/YoloHelper'
 $base = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'YoloHelperRelease'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
+. (Join-Path $PSScriptRoot 'UpdateDeltas.ps1')
 
 function Invoke-Git([Parameter(ValueFromRemainingArguments)][string[]]$Arguments) {
     $output = & git -C $repo @Arguments
@@ -56,6 +57,68 @@ function Get-AssetMetadata([string]$Directory) {
     $assets
 }
 
+function Get-ReleaseDeltaAssets([string]$Directory) {
+    $manifestFile = Get-Item -LiteralPath (Join-Path $Directory 'YoloHelper-update.json')
+    if ($manifestFile -isnot [IO.FileInfo] -or $manifestFile.Length -gt 512KB) { throw 'Invalid update manifest file.' }
+    $manifest = Get-Content -LiteralPath $manifestFile.FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+    if ($manifest.version -cne $version) { throw 'The update manifest version does not match the release.' }
+    Get-UpdateDeltaAssets $manifest $version
+}
+
+function Assert-PublicDeltaBase([string]$BaseTag, $Asset) {
+    if ($Asset -isnot [System.Collections.IDictionary] -or $Asset.sha256 -isnot [string] -or
+        $Asset.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $Asset.size -le 0) { throw 'Invalid base ZIP metadata.' }
+    $baseName = "YoloHelper-$($BaseTag.Substring(1))-win-x64.zip"
+    $public = Invoke-Gh @('release', 'view', $BaseTag, '--repo', $github, '--json', 'tagName,isDraft,isPrerelease,assets') |
+        ConvertFrom-Json -AsHashtable
+    $matching = @($public.assets | Where-Object { $_.name -ceq $baseName })
+    if ($public.tagName -cne $BaseTag -or $public.isDraft -ne $false -or $public.isPrerelease -ne $false -or
+        $matching.Count -ne 1 -or $matching[0].state -cne 'uploaded' -or
+        $matching[0].size -ne $Asset.size -or $matching[0].digest -cne "sha256:$($Asset.sha256)") {
+        throw "Base ZIP for $BaseTag does not match the public GitHub release."
+    }
+}
+
+function New-ReleaseDeltas([string]$TargetZip, [System.Collections.IDictionary]$BaseReceipts) {
+    if ([version]$projectVersion -le [version]'1.20.0' -or !(Test-Path -LiteralPath $base -PathType Container)) { return }
+    $remaining = $deltaBudget
+    $candidates = Get-ChildItem -LiteralPath $base -Directory |
+        Where-Object { $_.Name -cmatch "^v$deltaVersionPattern$" -and
+            [version]$_.Name.Substring(1) -ge [version]'1.20.0' -and [version]$_.Name.Substring(1) -lt [version]$projectVersion } |
+        Sort-Object { [version]$_.Name.Substring(1) } -Descending |
+        Select-Object -First $maxDeltaBases
+    foreach ($candidate in $candidates) {
+        $baseTag = $candidate.Name
+        $baseName = "YoloHelper-$($baseTag.Substring(1))-win-x64.zip"
+        $baseReceipt = Join-Path $candidate.FullName 'release-receipt.json'
+        $baseZip = Join-Path $candidate.FullName $baseName
+        try {
+            if (!(Test-Path -LiteralPath $baseReceipt -PathType Leaf) -or !(Test-Path -LiteralPath $baseZip -PathType Leaf)) { continue }
+            $record = Get-Content -LiteralPath $baseReceipt -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+            $asset = $record.assets[$baseName]
+            if ($record.version -cne $baseTag -or $asset.sha256 -cnotmatch '^[0-9a-f]{64}$' -or
+                $asset.size -ne (Get-Item -LiteralPath $baseZip).Length -or
+                (Get-FileHash -LiteralPath $baseZip -Algorithm SHA256).Hash -ine $asset.sha256) {
+                throw 'Local full ZIP does not match its release receipt.'
+            }
+            if (!$BuildOnly) { Assert-PublicDeltaBase $baseTag $asset }
+            $deltaPath = & (Join-Path $PSScriptRoot 'New-DeltaPackage.ps1') -BaseZipPath $baseZip -ZipPath $TargetZip
+            $length = (Get-Item -LiteralPath $deltaPath).Length
+            if ($length -gt $remaining -or $length -ge (Get-Item -LiteralPath $TargetZip).Length) {
+                [IO.File]::Delete($deltaPath)
+                Write-Host "Skipping incremental update from $baseTag because its download is too large."
+                continue
+            }
+            $remaining -= $length
+            $BaseReceipts[$baseTag] = $asset
+            Write-Host "Built incremental update from $baseTag ($length bytes)"
+            $deltaPath
+        } catch {
+            Write-Warning "Skipping incremental update from $baseTag. $($_.Exception.Message)"
+        }
+    }
+}
+
 function Find-MissingGitHubAssets($Release) {
     if ($Release.tagName -cne $version -or $Release.isPrerelease -ne $false) { throw "Invalid GitHub release for $version." }
     foreach ($name in $assetNames) {
@@ -85,7 +148,6 @@ $tag = "refs/tags/$version"
 $zipName = "YoloHelper-$projectVersion-win-x64.zip"
 $setupName = "YoloHelper-$projectVersion-win-x64-setup.exe"
 $assetNames = @($zipName, $setupName, 'YoloHelper-update.json', 'USER_GUIDE.md')
-$receiptNames = $assetNames + 'release-notes.md'
 if (!$ReleaseDirectory) { $ReleaseDirectory = Join-Path $base $version }
 $directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReleaseDirectory)
 $receiptPath = Join-Path $directory 'release-receipt.json'
@@ -135,11 +197,26 @@ if (Test-Path -LiteralPath $directory) {
     }
     $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
     if ($receipt.version -cne $version -or $receipt.commit -cne $commit) { throw 'Local artifacts were built for another version or commit.' }
+    $deltaAssets = @(Get-ReleaseDeltaAssets $directory)
+    $assetNames += $deltaAssets | ForEach-Object Name
+    $receiptNames = $assetNames + 'release-notes.md'
+    if ($receipt.assets.Count -ne $receiptNames.Count) { throw 'The receipt does not list the expected release files.' }
     $assets = Get-AssetMetadata $directory
     foreach ($name in $receiptNames) {
         if ($receipt.assets[$name].sha256 -cne $assets[$name].sha256 -or $receipt.assets[$name].size -ne $assets[$name].size) {
             throw "Local release file changed after packaging: $name."
         }
+    }
+    foreach ($patch in $deltaAssets) {
+        if ($assets[$patch.Name].sha256 -cne $patch.Sha256 -or $assets[$patch.Name].size -ne $patch.Size) {
+            throw "The update manifest does not describe $($patch.Name)."
+        }
+        $baseReceipts = $receipt.deltaBases
+        if ($baseReceipts -isnot [System.Collections.IDictionary] -or $baseReceipts.Count -ne $deltaAssets.Count -or
+            !$baseReceipts.Contains($patch.BaseVersion)) {
+            throw "The receipt does not describe the incremental base $($patch.BaseVersion)."
+        }
+        if (!$BuildOnly) { Assert-PublicDeltaBase $patch.BaseVersion $baseReceipts[$patch.BaseVersion] }
     }
     Write-Host "Reusing verified local files for $version"
 } else {
@@ -198,14 +275,19 @@ if (Test-Path -LiteralPath $directory) {
         [IO.File]::WriteAllText($enPath, $en, $utf8)
         [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'), "## 简体中文`n`n$zh`n`n## English`n`n$en`n", $utf8)
         Copy-Item -LiteralPath (Join-Path $repo 'USER_GUIDE.md') -Destination $stage
+        $baseReceipts = [ordered]@{}
         $manifest = @{
             Version = $version; ZipPath = $zipPath
             ReleaseNotesPath = $zhPath; EnglishReleaseNotesPath = $enPath
+            DeltaPaths = @(New-ReleaseDeltas $zipPath $baseReceipts)
         }
         if (Test-Path -LiteralPath $historyPath -PathType Leaf) { $manifest['HistoryPath'] = $historyPath }
         & (Join-Path $PSScriptRoot 'New-UpdateManifest.ps1') @manifest | Out-Null
+        $assetNames += $manifest.DeltaPaths | ForEach-Object { [IO.Path]::GetFileName($_) }
+        $receiptNames = $assetNames + 'release-notes.md'
         $assets = Get-AssetMetadata $stage
         $receipt = [ordered]@{ version = $version; commit = $commit; assets = $assets }
+        if ($baseReceipts.Count) { $receipt['deltaBases'] = $baseReceipts }
         [IO.File]::WriteAllText((Join-Path $stage 'release-receipt.json'), ($receipt | ConvertTo-Json -Depth 5), $utf8)
         if ((Invoke-Git rev-parse HEAD) -cne $commit -or (Invoke-Git status --porcelain)) {
             throw 'The checkout changed during packaging. Run the build again from the intended commit.'

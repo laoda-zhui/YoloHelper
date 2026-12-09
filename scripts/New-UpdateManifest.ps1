@@ -4,10 +4,12 @@ param(
     [Parameter(Mandatory)][string]$ZipPath,
     [Parameter(Mandatory)][string]$ReleaseNotesPath,
     [string]$EnglishReleaseNotesPath,
-    [string]$HistoryPath
+    [string]$HistoryPath,
+    [string[]]$DeltaPaths
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'UpdateDeltas.ps1')
 $zip = Get-Item -LiteralPath $ZipPath
 if ($zip -isnot [IO.FileInfo] -or $zip.Name -cne "YoloHelper-$($Version.Substring(1))-win-x64.zip") {
     throw 'The ZIP name does not match the release version.'
@@ -29,6 +31,25 @@ $manifest = [ordered]@{
 }
 if ($EnglishReleaseNotesPath) {
     $manifest['notes_en'] = Read-ReleaseNotes $EnglishReleaseNotesPath
+}
+if ($DeltaPaths.Count) {
+    $delta = [ordered]@{}
+    foreach ($path in $DeltaPaths) {
+        $patch = Get-Item -LiteralPath $path
+        $targetVersion = [regex]::Escape($Version.Substring(1))
+        if ($patch -isnot [IO.FileInfo] -or $patch.DirectoryName -ne $zip.DirectoryName -or
+            $patch.Name -cnotmatch "^YoloHelper-$targetVersion-from-($deltaVersionPattern)-win-x64-update\.zip$") {
+            throw 'Expected a named incremental update package beside the full ZIP.'
+        }
+        $baseVersion = "v$($Matches[1])"
+        if ($delta.Contains($baseVersion)) { throw "Duplicate incremental update package for $baseVersion." }
+        $delta[$baseVersion] = @{
+            size = $patch.Length
+            sha256 = (Get-FileHash -LiteralPath $patch.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    }
+    $manifest['delta'] = $delta
+    Get-UpdateDeltaAssets $manifest $Version | Out-Null
 }
 if ($HistoryPath) {
     $historyFile = Get-Item -LiteralPath $HistoryPath

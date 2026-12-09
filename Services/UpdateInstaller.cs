@@ -251,7 +251,7 @@ internal static class UpdateInstaller
         }
     }
 
-    private static void EnsurePlainPath(string path)
+    internal static void EnsurePlainPath(string path)
     {
         for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
         {

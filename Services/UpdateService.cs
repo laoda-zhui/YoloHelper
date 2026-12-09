@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
@@ -7,10 +8,16 @@ using System.Text.Json;
 
 namespace YoloStudio.Services;
 
-internal sealed record UpdateRelease(Version Version, string Notes, Uri ReleasePage, long DownloadSize, string Sha256);
+internal sealed record UpdateRelease(Version Version, string Notes, Uri ReleasePage, long DownloadSize, string Sha256)
+{
+    public UpdateDelta? Delta { get; init; }
+}
+internal sealed record UpdateDelta(Version BaseVersion, long DownloadSize, string Sha256);
 internal sealed record StagedUpdate(string Directory, IReadOnlyList<string> Files);
+internal enum UpdateDownloadKind { Full, Incremental, FullFallback }
+internal readonly record struct UpdateDownloadProgress(UpdateDownloadKind Kind, int Percent);
 
-internal static class UpdateService
+internal static partial class UpdateService
 {
     private const string Repository = "https://github.com/laoda-zhui/YoloHelper/releases";
     private const string GiteeRepository = "https://gitee.com/laodazhui/yolo-helper";
@@ -91,6 +98,8 @@ internal static class UpdateService
             var version = ReadVersion(root, "version");
             var release = ReadRelease(root, version, "notes", "sha256", ReadLocalizedNotes(root, "notes", "notes_en"),
                 fromGitee: address.Host == "gitee.com");
+            if (version > currentVersion && ReadDelta(root, currentVersion, release.DownloadSize) is { } delta)
+                release = release with { Delta = delta };
             return version > currentVersion && ReadNotesHistory(root, currentVersion, release) is { } history
                 ? release with { Notes = history }
                 : release;
@@ -130,7 +139,14 @@ internal static class UpdateService
                 "正式发布中找不到已上传的 Windows x64 更新包。",
                 "The Windows x64 update package could not be found in the stable release assets."));
 
-        return ReadRelease(asset, latest, "body", "digest", ReadString(release, "body"));
+        var update = ReadRelease(asset, latest, "body", "digest", ReadString(release, "body"));
+        string deltaName = DeltaAssetName(latest, currentVersion);
+        var deltaAsset = assets.EnumerateArray().FirstOrDefault(item => ReadString(item, "name") == deltaName);
+        if (ReadString(deltaAsset, "browser_download_url") == AssetUrl(latest, false, deltaName).AbsoluteUri &&
+            ReadString(deltaAsset, "state") == "uploaded" &&
+            TryReadAssetIdentity(deltaAsset, "digest", out long size, out var hash) && size < update.DownloadSize)
+            return update with { Delta = new(currentVersion, size, hash) };
+        return update;
     }
 
     private static string? ReadNotesHistory(JsonElement root, Version currentVersion, UpdateRelease release)
@@ -157,11 +173,32 @@ internal static class UpdateService
         return string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
     }
 
-    public static Task<StagedUpdate> DownloadAndStageAsync(UpdateRelease update, IProgress<int>? progress, CancellationToken ct) =>
+    public static Task<StagedUpdate> DownloadAndStageAsync(UpdateRelease update, IProgress<UpdateDownloadProgress>? progress, CancellationToken ct) =>
         DownloadAndStageAsync(Http, update, progress, ct);
 
-    internal static async Task<StagedUpdate> DownloadAndStageAsync(HttpClient http, UpdateRelease update, IProgress<int>? progress,
-        CancellationToken ct)
+    internal static async Task<StagedUpdate> DownloadAndStageAsync(HttpClient http, UpdateRelease update,
+        IProgress<UpdateDownloadProgress>? progress, CancellationToken ct, string? installDirectory = null, Version? currentVersion = null)
+    {
+        ct.ThrowIfCancellationRequested();
+        var installedVersion = currentVersion ?? CurrentVersion;
+        if (update.Delta is { } delta && delta.BaseVersion == installedVersion &&
+            delta.DownloadSize > 0 && delta.DownloadSize < update.DownloadSize && update.Version > installedVersion)
+        {
+            try
+            {
+                return await DownloadPackageAsync(http, update, delta, UpdateDownloadKind.Incremental, progress, ct,
+                    installDirectory ?? AppContext.BaseDirectory).ConfigureAwait(false);
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested && (IsEndpointFailure(error) || error is UnauthorizedAccessException))
+            {
+                return await DownloadPackageAsync(http, update, null, UpdateDownloadKind.FullFallback, progress, ct).ConfigureAwait(false);
+            }
+        }
+        return await DownloadPackageAsync(http, update, null, UpdateDownloadKind.Full, progress, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<StagedUpdate> DownloadPackageAsync(HttpClient http, UpdateRelease update, UpdateDelta? delta,
+        UpdateDownloadKind kind, IProgress<UpdateDownloadProgress>? progress, CancellationToken ct, string? installDirectory = null)
     {
         ct.ThrowIfCancellationRequested();
         var directory = Directory.CreateTempSubdirectory("YoloHelper-update-").FullName;
@@ -169,17 +206,21 @@ internal static class UpdateService
         {
             var bundle = Path.Combine(directory, "package.zip");
             bool fromGitee = update.ReleasePage.Host == "gitee.com";
+            string name = delta is null ? AssetName(update.Version) : DeltaAssetName(update.Version, delta.BaseVersion);
+            long size = delta?.DownloadSize ?? update.DownloadSize;
+            string hash = delta?.Sha256 ?? update.Sha256;
             try
             {
-                await DownloadAsync(http, update, AssetUrl(update.Version, fromGitee), bundle, progress, ct).ConfigureAwait(false);
+                await DownloadAsync(http, size, hash, AssetUrl(update.Version, fromGitee, name), bundle, kind, progress, ct).ConfigureAwait(false);
             }
             catch (Exception error) when (!ct.IsCancellationRequested && IsEndpointFailure(error))
             {
                 File.Delete(bundle);
-                progress?.Report(0);
-                await DownloadAsync(http, update, AssetUrl(update.Version, !fromGitee), bundle, progress, ct).ConfigureAwait(false);
+                await DownloadAsync(http, size, hash, AssetUrl(update.Version, !fromGitee, name), bundle, kind, progress, ct).ConfigureAwait(false);
             }
-            var files = await StageArchiveAsync(bundle, directory, update.Version, ct).ConfigureAwait(false);
+            var files = delta is null
+                ? await StageArchiveAsync(bundle, directory, update.Version, ct).ConfigureAwait(false)
+                : await StageDeltaArchiveAsync(bundle, directory, installDirectory!, update.Version, ct).ConfigureAwait(false);
             File.Delete(bundle);
             return new StagedUpdate(directory, files);
         }
@@ -196,19 +237,19 @@ internal static class UpdateService
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    private static async Task DownloadAsync(HttpClient http, UpdateRelease update, Uri address, string bundle, IProgress<int>? progress,
-        CancellationToken ct)
+    private static async Task DownloadAsync(HttpClient http, long size, string sha256, Uri address, string bundle,
+        UpdateDownloadKind kind, IProgress<UpdateDownloadProgress>? progress, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(15));
         try
         {
+            progress?.Report(new(kind, 0));
             using var headersTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
             headersTimeout.CancelAfter(TimeSpan.FromSeconds(20));
             using var response = await GetAsync(http, address, headersTimeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            if (update.DownloadSize is <= 0 or > MaxDownload ||
-                response.Content.Headers.ContentLength is { } declared && declared != update.DownloadSize)
+            if (size is <= 0 or > MaxDownload || response.Content.Headers.ContentLength is { } declared && declared != size)
                 throw new InvalidDataException(T("下载内容的大小与发布信息不一致。", "The download size does not match the release metadata."));
 
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -217,22 +258,21 @@ internal static class UpdateService
             var buffer = new byte[128 * 1024];
             long total = 0;
             int previousPercent = 0;
-            progress?.Report(0);
             for (int count; (count = await source.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0;)
             {
                 total += count;
-                if (total > update.DownloadSize) throw new InvalidDataException(T(
+                if (total > size) throw new InvalidDataException(T(
                     "下载内容超过发布信息中的大小。",
                     "The download exceeds the size listed in the release metadata."));
                 hash.AppendData(buffer, 0, count);
                 await file.WriteAsync(buffer.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
-                int percent = (int)(total * 100 / update.DownloadSize);
+                int percent = (int)(total * 100 / size);
                 if (percent <= previousPercent) continue;
-                progress?.Report(percent);
+                progress?.Report(new(kind, percent));
                 previousPercent = percent;
             }
 
-            if (total != update.DownloadSize || !Convert.ToHexString(hash.GetHashAndReset()).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (total != size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(T(
                     "更新包的 SHA-256 或大小校验失败。请重新下载。",
                     "The update package failed the SHA-256 or size check. Download it again."));
@@ -264,33 +304,22 @@ internal static class UpdateService
 
             var relative = entry.FullName[ApplicationFolder.Length..];
             if (relative.EndsWith('/') && entry.Length == 0 && IsApplicationSubfolder(relative.TrimEnd('/'))) continue;
-            if (!IsApplicationFile(relative) || (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
-                ((entry.ExternalAttributes >> 16) & 0xf000) == 0xa000 || !staged.Add(relative) ||
+            if (!IsApplicationFile(relative) || IsArchiveLink(entry) || !staged.Add(relative) ||
                 entry.Length < 0 || entry.Length > MaxExpanded - expanded)
                 throw new InvalidDataException(T(
                     "更新包包含无效路径、重复文件或异常大小。",
                     "The update package contains invalid paths, duplicate files, or invalid file sizes."));
 
-            var destination = Path.GetFullPath(Path.Combine(root, relative));
-            if (!destination.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException(T("更新包文件路径超出应用目录。", "An update file path points outside the application directory."));
-
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             await using var input = entry.Open();
-            await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
-            long written = 0;
-            for (int count; (count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)
-            {
-                written += count;
-                if (written > entry.Length) throw new InvalidDataException(T(
-                    "更新包文件的实际大小与记录不一致。",
-                    "An update file size does not match the archive metadata."));
-                await output.WriteAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
-            }
-            if (written != entry.Length) throw new InvalidDataException(T("更新包文件内容不完整。", "An update file is incomplete."));
-            expanded += written;
+            await StageFileAsync(input, root, relative, entry.Length, null, buffer, ct).ConfigureAwait(false);
+            expanded += entry.Length;
         }
 
+        return ValidateStagedFiles(root, staged, version);
+    }
+
+    private static IReadOnlyList<string> ValidateStagedFiles(string root, IReadOnlySet<string> staged, Version version)
+    {
         if (RequiredFiles.Any(file => !staged.Contains(file) || new FileInfo(Path.Combine(root, file)).Length == 0))
             throw new InvalidDataException(T("更新包缺少应用程序或所需组件。", "The update package is missing the application or required components."));
         foreach (var file in new[] { "YoloHelper.exe", "YoloHelper.dll" })
@@ -304,6 +333,33 @@ internal static class UpdateService
         }
         return staged.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
+
+    private static async Task StageFileAsync(Stream input, string root, string relative, long size, string? sha256,
+        byte[] buffer, CancellationToken ct)
+    {
+        var destination = Path.GetFullPath(Path.Combine(root, relative));
+        if (!destination.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(T("更新包文件路径超出应用目录。", "An update file path points outside the application directory."));
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        using var hash = sha256 is null ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
+        long written = 0;
+        for (int count; (count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)
+        {
+            written += count;
+            if (written > size) throw new InvalidDataException(T(
+                "更新包文件的实际大小与记录不一致。",
+                "An update file size does not match the archive metadata."));
+            hash?.AppendData(buffer, 0, count);
+            await output.WriteAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
+        }
+        if (written != size || hash is not null &&
+            !Convert.ToHexString(hash.GetHashAndReset()).Equals(sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(T("更新文件的内容或校验值不一致。", "An update file is incomplete or has an invalid checksum."));
+    }
+
+    private static bool IsArchiveLink(ZipArchiveEntry entry) => (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
+        ((entry.ExternalAttributes >> 16) & 0xf000) == 0xa000;
 
     internal static bool IsApplicationFile(string relativePath)
     {
@@ -335,11 +391,7 @@ internal static class UpdateService
     private static UpdateRelease ReadRelease(JsonElement asset, Version version, string notesKey, string digestKey,
         string? notes = null, bool fromGitee = false)
     {
-        var hash = ReadString(asset, digestKey);
-        if (hash?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true) hash = hash[7..];
-        if (hash is not { Length: 64 } || !hash.All(char.IsAsciiHexDigit) ||
-            !asset.TryGetProperty("size", out var size) || size.ValueKind != JsonValueKind.Number ||
-            !size.TryGetInt64(out long length) || length is <= 0 or > MaxDownload)
+        if (!TryReadAssetIdentity(asset, digestKey, out long length, out var hash))
             throw new InvalidDataException(T(
                 "发布信息缺少有效的更新包大小或 SHA-256 校验值。",
                 "The release is missing a valid package size or SHA-256 checksum."));
@@ -350,6 +402,18 @@ internal static class UpdateService
         var releasePage = fromGitee ? $"{GiteeRepository}/releases/tag/v{version}" : $"{Repository}/tag/v{version}";
         return new UpdateRelease(version, notes, new Uri(releasePage), length, hash);
     }
+
+    private static bool TryReadAssetIdentity(JsonElement asset, string digestKey, out long length, [NotNullWhen(true)] out string? hash)
+    {
+        length = 0;
+        hash = ReadString(asset, digestKey);
+        if (hash?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true) hash = hash[7..];
+        return IsSha256(hash) && asset.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number &&
+            size.TryGetInt64(out length) && length is > 0 and <= MaxDownload;
+    }
+
+    private static bool IsSha256([NotNullWhen(true)] string? hash) =>
+        hash is { Length: 64 } && hash.All(char.IsAsciiHexDigit);
 
     private static string? ReadString(JsonElement element, string key) => element.ValueKind == JsonValueKind.Object &&
         element.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
@@ -366,8 +430,8 @@ internal static class UpdateService
 
     private static Version ReleaseVersion(Version version) => new(version.Major, version.Minor, Math.Max(0, version.Build));
     private static string AssetName(Version version) => $"YoloHelper-{version}-win-x64.zip";
-    private static Uri AssetUrl(Version version, bool fromGitee = false) =>
-        new($"{(fromGitee ? $"{GiteeRepository}/releases" : Repository)}/download/v{version}/{AssetName(version)}");
+    private static Uri AssetUrl(Version version, bool fromGitee = false, string? name = null) =>
+        new($"{(fromGitee ? $"{GiteeRepository}/releases" : Repository)}/download/v{version}/{name ?? AssetName(version)}");
 
     private static HttpClient CreateHttpClient()
     {
@@ -409,6 +473,11 @@ internal static class UpdateService
     private static async Task<JsonDocument> ReadMetadataAsync(HttpContent content, CancellationToken ct)
     {
         await using var input = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        return await ReadMetadataAsync(input, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<JsonDocument> ReadMetadataAsync(Stream input, CancellationToken ct)
+    {
         using var data = new MemoryStream();
         var buffer = new byte[8192];
         for (int count; (count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0;)

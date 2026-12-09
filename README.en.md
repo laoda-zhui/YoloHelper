@@ -88,6 +88,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 
 - Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Your choice saves immediately and takes effect on the next launch.
 - YoloHelper checks GitHub and Gitee at startup and offers the newest available release. If both offer that version, it prefers Gitee. The update dialog lists the release notes for each version since the installed one. Downloads are checked against the manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or the settings page. Installing an update requires write access to the application folder.
+- Since v1.20.0, in-app updates download only changed application files when a patch is available for the installed version. If the patch is unavailable or fails verification, the updater downloads the full ZIP.
 - **About** shows the installed version and GitHub project link.
 
 ### Updating when the app cannot connect

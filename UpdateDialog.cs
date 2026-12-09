@@ -33,7 +33,15 @@ internal sealed class UpdateDialog : DialogWindow
         Content = layout;
         var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
         heading.Children.Add(new TextBlock { Text = T($"发现新版 v{release.Version}", $"Version v{release.Version} available"), FontSize = 25, FontWeight = FontWeights.SemiBold });
-        var details = new TextBlock { Text = T($"当前 v{UpdateService.CurrentVersion}  ·  下载大小 {release.DownloadSize / 1048576d:0.0} MB", $"Installed v{UpdateService.CurrentVersion}  ·  Download {release.DownloadSize / 1048576d:0.0} MB"), Margin = new Thickness(0, 5, 0, 0) };
+        var sizes = release.Delta is { } delta
+            ? T($"增量 {delta.DownloadSize / 1048576d:0.0} MB · 完整包 {release.DownloadSize / 1048576d:0.0} MB",
+                $"Incremental {delta.DownloadSize / 1048576d:0.0} MB · Full package {release.DownloadSize / 1048576d:0.0} MB")
+            : T($"下载大小 {release.DownloadSize / 1048576d:0.0} MB", $"Download {release.DownloadSize / 1048576d:0.0} MB");
+        var details = new TextBlock
+        {
+            Text = T($"当前 v{UpdateService.CurrentVersion} · {sizes}", $"Installed v{UpdateService.CurrentVersion} · {sizes}"),
+            Margin = new Thickness(0, 5, 0, 0)
+        };
         details.SetResourceReference(StyleProperty, "Hint");
         heading.Children.Add(details);
         DockPanel.SetDock(heading, Dock.Top);
@@ -110,11 +118,20 @@ internal sealed class UpdateDialog : DialogWindow
 
         try
         {
-            var progress = new Progress<int>(value =>
+            var progress = new Progress<UpdateDownloadProgress>(value =>
             {
                 if (!downloadingPackage || !ReferenceEquals(download, cancellation)) return;
-                progressBar.Value = value;
-                status.Text = value < 100 ? T($"正在下载新版… {value}%", $"Downloading the update… {value}%") : T("正在校验文件并准备更新…", "Verifying files and preparing the update…");
+                progressBar.Value = value.Percent;
+                status.Text = value.Percent == 100
+                    ? T("正在校验文件并准备更新…", "Verifying files and preparing the update…")
+                    : value.Kind switch
+                    {
+                        UpdateDownloadKind.Incremental => T($"正在下载增量更新… {value.Percent}%", $"Downloading the incremental update… {value.Percent}%"),
+                        UpdateDownloadKind.FullFallback => T(
+                            $"增量更新不可用，正在下载完整包（{release.DownloadSize / 1048576d:0.0} MB）… {value.Percent}%",
+                            $"Incremental update unavailable. Downloading the full package ({release.DownloadSize / 1048576d:0.0} MB)… {value.Percent}%"),
+                        _ => T($"正在下载完整更新… {value.Percent}%", $"Downloading the full update… {value.Percent}%")
+                    };
             });
             staged = await UpdateService.DownloadAndStageAsync(release, progress, cancellation.Token);
             downloadingPackage = false;

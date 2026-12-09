@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.20.0",
+    "notes": "- 应用内更新支持增量 ZIP。有适配当前版本的增量包时，只下载新版中有变化的程序文件，并校验本机复用的文件。增量包不可用或校验失败时，自动下载完整 ZIP。\n- 从 v1.19.5 及更早版本升级到本版时，仍需下载一次完整 ZIP。",
+    "notes_en": "- In-app updates support incremental ZIPs. When a patch is available for your installed version, only changed application files are downloaded. Reused local files are verified. If the patch is unavailable or fails verification, the updater downloads the full ZIP.\n- Upgrading from v1.19.5 or earlier to this release still requires a full ZIP download."
+  },
+  {
     "version": "v1.19.5",
     "notes": "- 所有成功提示统一在主界面中央显示，约 4 秒后自动消失，期间可以继续操作。",
     "notes_en": "- All success notifications appear in the center of the main view and dismiss themselves after about 4 seconds. You can keep working while they are visible."

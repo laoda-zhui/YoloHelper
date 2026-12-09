@@ -8,7 +8,7 @@ Synchronize a published YoloHelper release to the official Gitee mirror.
 .EXAMPLE
 ./scripts/Sync-GiteeRelease.ps1 -StoreCredential
 .NOTES
-The release directory must contain the exact ZIP, YoloHelper-update.json, and USER_GUIDE.md published on GitHub.
+The release directory must contain the exact ZIP, YoloHelper-update.json, USER_GUIDE.md, and all incrementals listed in the manifest published on GitHub.
 If present, the setup EXE must also match GitHub. Use RequireInstaller to require it.
 Use a Gitee token for laodazhui with repository write access. Sync checks GITEE_TOKEN, then this Windows user's stored credential, then prompts.
 VerifyOnly checks local artifacts and public GitHub without authenticating or changing the mirror.
@@ -33,6 +33,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Setup') {
 }
 
 $ProgressPreference = 'SilentlyContinue'
+. (Join-Path $PSScriptRoot 'UpdateDeltas.ps1')
 $github = 'https://github.com/laoda-zhui/YoloHelper'
 $gitee = 'https://gitee.com/laodazhui/yolo-helper'
 $giteeApi = 'https://gitee.com/api/v5/repos/laodazhui/yolo-helper'
@@ -207,7 +208,7 @@ function Remove-OlderGiteeSoftwareDownloads([version]$CurrentVersion) {
             if ($oldVersion -ge $CurrentVersion) { continue }
 
             foreach ($attachment in (Get-GiteeAttachments ([long]$release.id))) {
-                if ($attachment.name -cnotmatch '^YoloHelper-(?<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))-win-x64(?:-setup\.exe|\.zip)$' -or
+                if ($attachment.name -cnotmatch "^YoloHelper-(?<version>$deltaVersionPattern)(?:-win-x64(?:-setup\.exe|\.zip)|-from-$deltaVersionPattern-win-x64-update\.zip)$" -or
                     [version]$Matches.version -ne $oldVersion) { continue }
                 if ([long]$attachment.id -lt 1 -or [long]$attachment.size -le 0) {
                     Write-Host "Keeping old Gitee binary with invalid metadata: $($attachment.name)"
@@ -294,6 +295,18 @@ function Prepare-Feed($ManifestAsset, [string]$ExistingRef) {
     return $true
 }
 
+function Read-LocalAsset([string]$Directory, [string]$Name, [long]$MaxSize) {
+    $file = Get-Item -LiteralPath (Join-Path $Directory $Name)
+    if ($file -isnot [IO.FileInfo] -or $file.Name -cne $Name -or $file.Length -lt 1 -or $file.Length -gt $MaxSize) {
+        throw "Unexpected local artifact $Name."
+    }
+    $stream = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant()
+        @{ Name = $Name; Path = $file.FullName; Size = $stream.Length; Digest = $digest; Stream = $stream }
+    } catch { $stream.Dispose(); throw }
+}
+
 $assets = [Collections.Generic.List[object]]::new()
 try {
     $folder = Get-Item -LiteralPath $ReleaseDirectory
@@ -301,21 +314,20 @@ try {
     $names = @($zipName, 'USER_GUIDE.md', $manifestName)
     if ($RequireInstaller -or (Test-Path -LiteralPath (Join-Path $folder.FullName $setupName))) { $names += $setupName }
     foreach ($name in $names) {
-        $file = Get-Item -LiteralPath (Join-Path $folder.FullName $name)
-        if ($file -isnot [IO.FileInfo] -or $file.Name -cne $name -or $file.Length -lt 1 -or $file.Length -gt 256MB -or
-            ($name -notin @($zipName, $setupName) -and $file.Length -gt 512KB)) {
-            throw "Unexpected local artifact $name."
-        }
-        $stream = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-        try {
-            $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant()
-            $assets.Add(@{ Name = $name; Path = $file.FullName; Size = $stream.Length; Digest = $digest; Stream = $stream })
-        } catch { $stream.Dispose(); throw }
+        $maxSize = if ($name -in @($zipName, $setupName)) { 256MB } else { 512KB }
+        $assets.Add((Read-LocalAsset $folder.FullName $name $maxSize))
     }
     $manifestAsset = $assets[2]
     $manifest = Get-Content -LiteralPath $manifestAsset.Path -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
     if ($manifest.version -cne $Version -or $manifest.size -ne $assets[0].Size -or $manifest.sha256 -ine $assets[0].Digest) {
         throw 'The local manifest does not describe the supplied ZIP.'
+    }
+    foreach ($patch in (Get-UpdateDeltaAssets $manifest $Version)) {
+        $asset = Read-LocalAsset $folder.FullName $patch.Name $patch.Size
+        $assets.Add($asset)
+        if ($asset.Size -ne $patch.Size -or $asset.Digest -cne $patch.Sha256) {
+            throw "The update manifest does not describe $($patch.Name)."
+        }
     }
     if (-not $VerifyOnly) {
         $script:token = $env:GITEE_TOKEN
