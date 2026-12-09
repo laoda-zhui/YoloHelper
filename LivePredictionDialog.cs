@@ -99,7 +99,9 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         var rule = new StackPanel();
         panel.Children.Add(rule);
         label.Items.Add(new TriggerClassOption(T("所有类别（任一目标）", "All classes (any detection)"), null));
-        Field(rule, T("触发类别", "Trigger class"), label);
+        Field(rule, T("标签类别", "Label class"), label);
+        label.ToolTip = T("类名来自当前权重。「所有类别」只匹配当前模型检测到的目标。",
+            "Class names come from the selected weights. All classes matches detections from this model.");
         var keyRow = Field(rule, T("按键或组合键", "Key or key combination"), keys);
         Field(rule, T("触发方式", "Trigger"), timing);
         var intervalRow = Field(rule, T("重复间隔（毫秒，200–10000）", "Repeat interval (ms, 200–10000)"), interval);
@@ -203,7 +205,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         if (action != LiveAction.None && selectedClass is null)
         {
             error.Text = classLoad is not null ? T("请等待模型类别读取完成。", "Wait for the model classes to load.") :
-                T("请选择触发动作的类别。", "Choose the class that triggers the action.");
+                T("请选择一个标签类别，或选择「所有类别」。", "Choose a label class or select All classes.");
             return;
         }
         LiveKeyBinding binding = default;
