@@ -594,6 +594,8 @@
                             <Button x:Name="StopPredict" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
                             <Button x:Name="SavePrediction" Content="{l:Text Zh='保存结果图', En='Save result image'}" Click="SavePrediction_Click" IsEnabled="False" Margin="0,0,8,0" />
                             <Button x:Name="LivePredictButton" Content="{l:Text Zh='窗口实时识别', En='Live window prediction'}" Click="LivePredict_Click" IsEnabled="False" />
+                            <Button x:Name="ResumeLivePredictButton" Content="{l:Text Zh='继续实时识别', En='Resume live prediction'}"
+                                    Click="ResumeLivePredict_Click" IsEnabled="False" Visibility="Collapsed" Margin="8,0,0,0" />
                         </WrapPanel>
                         <TextBlock x:Name="PredictDetails" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                     </StackPanel>

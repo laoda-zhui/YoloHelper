@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.18.1",
+    "notes": "- 窗口实时识别停止后可继续，沿用本次的模型、目标窗口、选区、置信度和动作设置。\n- 窗口实时识别的鼠标动作在点击后将系统指针恢复到原位。",
+    "notes_en": "- Resume live prediction after stopping with the same model, target, region, confidence threshold, and actions.\n- Live prediction mouse actions restore the pointer to its original position after each click."
+  },
+  {
     "version": "v1.18.0",
     "notes": "- 窗口实时识别支持在选定的窗口内框选识别区域。预览和识别仅使用框选部分，可随时恢复整窗。\n- 识别区域随窗口大小按比例调整。切换目标窗口时会清除原区域。",
     "notes_en": "- Select a region within the target window for live prediction. The preview and model use only the selected region. You can return to full-window capture.\n- The region scales with the window and resets when you select another target."

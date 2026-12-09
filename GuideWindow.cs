@@ -84,8 +84,9 @@ internal sealed class GuideWindow : DialogWindow
             T("在「图片识别」从训练历史载入模型，或选本地 .pt 权重。打开待识别图片，开始识别后可保存结果图。", "On the Image prediction page, choose a model from training history or browse for local .pt weights. Open an image, run prediction, and save the result image."),
             T("打开「窗口实时识别」，点「目标窗口」旁的鼠标图标在屏幕上选窗口。点「选择识别区域」后，将目标切到前台，再在预览中框选要识别的部分。",
                 "In Live window prediction, use the mouse icon to pick a target. To limit recognition to part of it, choose Select region, bring the target to the foreground, and draw a box in the preview."),
-            T("设置动作时，从所选权重的类别中选择，或选「所有类别」。点「录入按键」可直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",
-                "Choose a class from the selected weights or All classes. Use Record keys to enter a key or combination. After starting, keep the target visible in the foreground. Press Ctrl+Alt+F12 to stop."));
+            T("设置动作时，从所选权重的类别中选择，或选「所有类别」。鼠标点击会短暂移到检测中心，然后立即恢复到原位置。点「录入按键」可直接按单键或组合键。开始后让目标窗口保持前台可见，按 Ctrl+Alt+F12 停止。",
+                "Choose a class from the selected weights or All classes. A mouse click briefly moves to the detection center, then immediately restores the original pointer position. Use Record keys to enter a key or combination. After starting, keep the target visible in the foreground. Press Ctrl+Alt+F12 to stop."),
+            T("停止后，在「图片识别」点「继续实时识别」可沿用本次设置。", "After stopping, select Resume live prediction on the Image prediction page to reuse the current settings."));
     }
 
     private static void AddSection(Panel parent, string title, params string[] paragraphs)

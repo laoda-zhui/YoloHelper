@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         environment = null;
         preparedGestureModel = null;
         picturePath = resultPath = modelPath = null;
+        lastLiveOptions = null;
         PredictionImage.Source = null;
         NoPrediction.Visibility = Visibility.Visible;
         ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
@@ -583,6 +584,7 @@ public partial class MainWindow : Window
 
     private void SetModel(string path, string caption)
     {
+        if (!string.Equals(modelPath, path, StringComparison.OrdinalIgnoreCase)) lastLiveOptions = null;
         if (modelPath != path && resultPath is not null)
         {
             resultPath = null;
@@ -697,7 +699,9 @@ public partial class MainWindow : Window
             if (current == Activity.Train) TrainDetails.Text = T("训练已停止。", "Training stopped.");
             if (current == Activity.Predict) PredictDetails.Text = T("识别已停止。", "Prediction stopped.");
             if (current == Activity.ExportOnnx) TrainDetails.Text = T("ONNX 导出已取消。", "ONNX export canceled.");
-            if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别已停止。", "Live prediction stopped.");
+            if (current == Activity.LivePredict)
+                PredictDetails.Text = T("实时识别已停止。可点击「继续实时识别」沿用本次设置。",
+                    "Live prediction stopped. Select Resume live prediction to reuse these settings.");
         }
         catch (Exception error)
         {
@@ -769,6 +773,8 @@ public partial class MainWindow : Window
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = idle;
         PredictButton.IsEnabled = idle && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = idle && installed && modelPath is not null;
+        ResumeLivePredictButton.Visibility = lastLiveOptions is null ? Visibility.Collapsed : Visibility.Visible;
+        ResumeLivePredictButton.IsEnabled = LivePredictButton.IsEnabled && lastLiveOptions is not null;
         SavePrediction.IsEnabled = idle && resultPath is not null;
 
         var (title, detail) = activity switch

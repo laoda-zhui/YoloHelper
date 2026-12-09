@@ -79,6 +79,7 @@ public partial class MainWindow
         if (WasDeleted(modelPath))
         {
             modelPath = null;
+            lastLiveOptions = null;
             ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
             ModelPathHint.ToolTip = null;
         }

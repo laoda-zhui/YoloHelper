@@ -149,21 +149,45 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
         if (!screen.Contains(point.X, point.Y) || GetAncestor(WindowFromPoint(point), RootAncestor) != handle)
             return false;
 
-        int absoluteX = AbsoluteCoordinate(point.X - screen.Left, screen.Width);
-        int absoluteY = AbsoluteCoordinate(point.Y - screen.Top, screen.Height);
-        uint down = action == LiveAction.LeftClick ? MouseLeftDown : MouseRightDown;
-        uint up = action == LiveAction.LeftClick ? MouseLeftUp : MouseRightUp;
-        return Send([Input.ForMouse(absoluteX, absoluteY, MouseMoveAbsolute), Input.ForMouse(0, 0, down), Input.ForMouse(0, 0, up)], leadingEvents: 1);
+        bool left = action == LiveAction.LeftClick;
+        uint down = left ? MouseLeftDown : MouseRightDown;
+        uint up = left ? MouseLeftUp : MouseRightUp;
+        if (!GetCursorPos(out NativePoint previous)) return false;
+        var mouseInputs = new[]
+        {
+            Input.ForMouse(AbsoluteCoordinate(point.X - screen.Left, screen.Width), AbsoluteCoordinate(point.Y - screen.Top, screen.Height), MouseMoveAbsolute),
+            Input.ForMouse(0, 0, down),
+            Input.ForMouse(0, 0, up),
+            Input.ForMouse(AbsoluteCoordinate(previous.X - screen.Left, screen.Width), AbsoluteCoordinate(previous.Y - screen.Top, screen.Height), MouseMoveAbsolute)
+        };
+        int inputSize = Marshal.SizeOf<Input>();
+        uint sent = SendInput(3, mouseInputs[..3], inputSize);
+        if (sent == 3)
+        {
+            Thread.Sleep(25);
+            if (SendInput(1, [mouseInputs[^1]], inputSize) != 1) SetCursorPos(previous.X, previous.Y);
+            return true;
+        }
+
+        if (sent is > 0 and < 3)
+        {
+            var recovery = new List<Input>(2);
+            if (sent == 2) recovery.Add(Input.ForMouse(0, 0, up));
+            recovery.Add(mouseInputs[^1]);
+            if (SendInput((uint)recovery.Count, recovery.ToArray(), inputSize) != recovery.Count)
+                SetCursorPos(previous.X, previous.Y);
+        }
+        return false;
     }
 
-    private bool Send(Input[] input, int leadingEvents = 0)
+    private bool Send(Input[] input)
     {
         if (!IsForeground) return false;
         int stride = Marshal.SizeOf<Input>();
         uint sent = SendInput((uint)input.Length, input, stride);
         if (sent == input.Length) return true;
-        // Release only the keys or buttons held by a partially accepted batch.
-        int remaining = Math.Min((int)sent - leadingEvents, input.Length - (int)sent);
+        // Release keys held by a partially accepted batch.
+        int remaining = Math.Min((int)sent, input.Length - (int)sent);
         if (remaining > 0) SendInput((uint)remaining, input[^remaining..], stride);
         return false;
     }
@@ -243,18 +267,18 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MouseInput
-    {
-        public int X, Y;
-        public uint MouseData, Flags, Time;
-        public UIntPtr ExtraInfo;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
     private struct KeyboardInput
     {
         public ushort VirtualKey, Scan;
         public uint Flags, Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public int X, Y;
+        public uint MouseData, Flags, Time;
         public UIntPtr ExtraInfo;
     }
 
@@ -276,6 +300,8 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint flags);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern uint SendInput(uint count, [In] Input[] input, int size);
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr window);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr dc);
     [DllImport("gdi32.dll")] private static extern int SetStretchBltMode(IntPtr dc, int mode);

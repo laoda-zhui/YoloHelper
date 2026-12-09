@@ -142,8 +142,9 @@ function Assert-Asset([string]$Url, $Asset, [string[]]$AllowedHosts, [int]$Timeo
 }
 
 function Invoke-GiteeApi {
-    param([string]$Path, [Net.Http.HttpContent]$Body, [switch]$AllowNotFound)
+    param([string]$Path, [Net.Http.HttpContent]$Body, [switch]$AllowNotFound, [switch]$Delete)
     $uri = "$giteeApi/$Path"
+    if ($Delete -and $null -ne $Body) { throw 'Gitee DELETE requests cannot include a body.' }
     try {
         # Gitee accepted uploads with query authentication after rejecting the form-only request as rate-limited.
         if ($null -eq $Body -or $Body -is [Net.Http.MultipartFormDataContent]) {
@@ -151,7 +152,8 @@ function Invoke-GiteeApi {
             $uri += "${delimiter}access_token=$([uri]::EscapeDataString($script:token))"
         }
         if ($null -eq $Body) {
-            $response = $http.GetAsync($uri).GetAwaiter().GetResult()
+            $response = if ($Delete) { $http.DeleteAsync($uri).GetAwaiter().GetResult() }
+                else { $http.GetAsync($uri).GetAwaiter().GetResult() }
         } else {
             $response = $http.PostAsync($uri, $Body).GetAwaiter().GetResult()
         }
@@ -159,8 +161,76 @@ function Invoke-GiteeApi {
     try {
         if ($AllowNotFound -and [int]$response.StatusCode -eq 404) { return $null }
         if (-not $response.IsSuccessStatusCode) { throw "Gitee API rejected $Path (HTTP $([int]$response.StatusCode))." }
+        if ([int]$response.StatusCode -eq 204 -or $response.Content.Headers.ContentLength -eq 0) { return $true }
         $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json -AsHashtable
     } finally { $response.Dispose() }
+}
+
+function Test-GitHubBinary([string]$Tag, [string]$Name, [long]$Size) {
+    $address = [uri]"$github/releases/download/$Tag/$Name"
+    $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(20))
+    try {
+        for ($redirect = 0; $redirect -lt 6; $redirect++) {
+            if (-not $address.IsAbsoluteUri -or $address.Scheme -ne 'https' -or -not $address.IsDefaultPort -or
+                $address.UserInfo -or $address.Host -notin @('github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com')) {
+                return $false
+            }
+            $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Head, $address)
+            try {
+                $response = $http.SendAsync($request, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $timeout.Token).GetAwaiter().GetResult()
+            } catch {
+                $request.Dispose()
+                return $false
+            }
+            try {
+                if ([int]$response.StatusCode -in @(301, 302, 303, 307, 308)) {
+                    if (-not $response.Headers.Location) { return $false }
+                    $address = [uri]::new($address, $response.Headers.Location)
+                    continue
+                }
+                return [int]$response.StatusCode -eq 200 -and $response.Content.Headers.ContentLength -eq $Size
+            } finally {
+                $response.Dispose()
+                $request.Dispose()
+            }
+        }
+        return $false
+    } finally { $timeout.Dispose() }
+}
+
+function Remove-OlderGiteeSoftwareDownloads([version]$CurrentVersion) {
+    for ($releasePage = 1; ; $releasePage++) {
+        $releases = @(Invoke-GiteeApi "releases?per_page=100&page=$releasePage")
+        foreach ($release in $releases) {
+            if ($release.tag_name -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or [long]$release.id -lt 1) { continue }
+            $oldVersion = [version]$release.tag_name.Substring(1)
+            if ($oldVersion -ge $CurrentVersion) { continue }
+
+            foreach ($attachment in (Get-GiteeAttachments ([long]$release.id))) {
+                if ($attachment.name -cnotmatch '^YoloHelper-(?<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))-win-x64(?:-setup\.exe|\.zip)$' -or
+                    [version]$Matches.version -ne $oldVersion) { continue }
+                if ([long]$attachment.id -lt 1 -or [long]$attachment.size -le 0) {
+                    Write-Host "Keeping old Gitee binary with invalid metadata: $($attachment.name)"
+                    continue
+                }
+
+                $currentAttachment = Invoke-GiteeApi "releases/$($release.id)/attach_files/$($attachment.id)" -AllowNotFound
+                if ($null -eq $currentAttachment -or $currentAttachment.name -cne $attachment.name -or
+                    [long]$currentAttachment.size -ne [long]$attachment.size) {
+                    Write-Host "Keeping old Gitee binary with changed metadata: $($attachment.name)"
+                    continue
+                }
+                if (-not (Test-GitHubBinary $release.tag_name $attachment.name ([long]$attachment.size))) {
+                    Write-Host "Keeping old Gitee binary because the matching GitHub download could not be verified: $($attachment.name)"
+                    continue
+                }
+
+                Invoke-GiteeApi "releases/$($release.id)/attach_files/$($attachment.id)" -Delete -AllowNotFound | Out-Null
+                Write-Host "Removed old Gitee software download $($attachment.name). GitHub retains the historical download."
+            }
+        }
+        if ($releases.Count -lt 100) { break }
+    }
 }
 
 function Get-GiteeAttachments([long]$ReleaseId) {
@@ -346,6 +416,7 @@ try {
         }
     }
     Write-Host "Verified Gitee update feed for $Version."
+    Remove-OlderGiteeSoftwareDownloads ([version]$Version.Substring(1))
 } finally {
     foreach ($asset in $assets) { $asset.Stream.Dispose() }
     if ($script:feedRepo) {

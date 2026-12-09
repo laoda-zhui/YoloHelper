@@ -7,6 +7,8 @@ namespace YoloStudio;
 
 public partial class MainWindow
 {
+    private LiveOptions? lastLiveOptions;
+
     private async void ExportOnnx_Click(object sender, RoutedEventArgs e)
     {
         if (environment is not { } installed || operation is not null) return;
@@ -59,6 +61,26 @@ public partial class MainWindow
             ScheduleUpdatePrompt();
         }
         if (!started || dialog.Options is not { } options) return;
+        await RunLivePredictionAsync(installed, model, options);
+    }
+
+    private async void ResumeLivePredict_Click(object sender, RoutedEventArgs e)
+    {
+        if (environment is not { } installed || modelPath is not { } model || lastLiveOptions is not { } options ||
+            operation is not null) return;
+        if (!options.Window.IsAvailable || !File.Exists(model))
+        {
+            lastLiveOptions = null;
+            RefreshControls();
+            ShowError(T("上次使用的目标窗口或模型已不可用。请重新设置窗口实时识别。",
+                "The previous window or model is unavailable. Configure live window prediction again."));
+            return;
+        }
+        await RunLivePredictionAsync(installed, model, options);
+    }
+
+    private async Task RunLivePredictionAsync(EnvironmentStatus installed, string model, LiveOptions options)
+    {
         bool stopRegistered = hotkey?.TryRegisterLiveStop(() => operation?.Cancel()) == true;
         if (!stopRegistered && options.Action != LiveAction.None)
         {
@@ -67,6 +89,7 @@ public partial class MainWindow
             return;
         }
 
+        lastLiveOptions = options;
         var previousImage = PredictionImage.Source;
         var previousPlaceholder = NoPrediction.Visibility;
         string device = CurrentDevice;
@@ -134,7 +157,7 @@ public partial class MainWindow
         finally
         {
             hotkey?.UnregisterLiveStop();
-            if (previousImage is not null || resultPath is not null)
+            if (picturePath is not null || resultPath is not null)
             {
                 PredictionImage.Source = previousImage;
                 NoPrediction.Visibility = previousPlaceholder;
