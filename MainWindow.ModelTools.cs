@@ -64,7 +64,18 @@ public partial class MainWindow
         await RunLivePredictionAsync(installed, model, options);
     }
 
-    private async void ResumeLivePredict_Click(object sender, RoutedEventArgs e)
+    private async void StopPredict_Click(object sender, RoutedEventArgs e)
+    {
+        if (activity is Activity.Predict or Activity.LivePredict)
+        {
+            operation?.Cancel();
+            return;
+        }
+        if (activity != Activity.None || operation is not null || lastLiveOptions is null) return;
+        await ResumeLivePredictionAsync();
+    }
+
+    private async Task ResumeLivePredictionAsync()
     {
         if (environment is not { } installed || modelPath is not { } model || lastLiveOptions is not { } options ||
             operation is not null) return;
@@ -77,6 +88,51 @@ public partial class MainWindow
             return;
         }
         await RunLivePredictionAsync(installed, model, options);
+    }
+
+    private async void DeleteHistoryRun_Click(object sender, RoutedEventArgs e)
+    {
+        if (operation is not null || trainingReportOpen || History.SelectedItem is not TrainingRun run) return;
+        string runDirectory;
+        try { runDirectory = Path.GetFullPath(run.OutputDirectory); }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            ShowError(T("无法识别这次训练的文件夹路径。", "The training run folder path is invalid."));
+            return;
+        }
+
+        if (!MessageDialog.Confirm(this, T("删除训练模型", "Delete trained model"),
+                T($"确定永久删除此模型及这次训练生成的文件吗？\n\n{run.DisplayName}\n{runDirectory}\n\n包括权重、训练报告、日志和该次训练的数据集副本。项目中的原始图片和标注不受影响。",
+                    $"Permanently delete this model and files from the training run?\n\n{run.DisplayName}\n{runDirectory}\n\nThis removes the weights, report, log, and dataset copy from this run. The project's source images and annotations are kept."),
+                T("永久删除", "Delete permanently"))) return;
+
+        bool deletingSelectedModel = string.Equals(modelPath, run.WeightPath, StringComparison.OrdinalIgnoreCase);
+        await DoAsync(Activity.DeleteTrainingRun, async _ =>
+        {
+            string? cleanupWarning = await Task.Run(() => YoloRunner.DeleteTrainingRun(settings.Root, projects, run));
+            if (deletingSelectedModel)
+            {
+                modelPath = null;
+                lastLiveOptions = null;
+                resultPath = null;
+                ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
+                ModelPathHint.ToolTip = null;
+                if (picturePath is { } image)
+                {
+                    try { PreviewPicture(image); }
+                    catch (Exception error) { picturePath = null; PredictDetails.Text = error.Message; }
+                }
+                else
+                {
+                    PredictionImage.Source = null;
+                    NoPrediction.Visibility = Visibility.Visible;
+                    PredictDetails.Text = "";
+                }
+            }
+            RefreshHistory(selectNewestIfMissing: false);
+            StatusLine.Text = cleanupWarning ?? T($"已删除训练模型“{run.DisplayName}”。", $"Deleted trained model “{run.DisplayName}”.");
+            if (cleanupWarning is not null) ShowError(cleanupWarning);
+        });
     }
 
     private async Task RunLivePredictionAsync(EnvironmentStatus installed, string model, LiveOptions options)

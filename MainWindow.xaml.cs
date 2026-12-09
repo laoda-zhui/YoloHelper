@@ -14,7 +14,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, DeleteProject, ImportDataset }
+    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, DeleteProject, DeleteTrainingRun, ImportDataset }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -375,7 +375,7 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict or Activity.DeleteProject or Activity.ImportDataset) || !IsEnabled) return;
+        if (capturing || updateDialogOpen || (activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.LivePredict or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset) || !IsEnabled) return;
         if (project is null)
         {
             Navigate("label");
@@ -508,13 +508,13 @@ public partial class MainWindow : Window
 
     private static string DeviceName(string device) => device == "cpu" ? "CPU" : T($"CUDA 显卡 {device}", $"CUDA GPU {device}");
 
-    private void RefreshHistory(string? selectPath = null)
+    private void RefreshHistory(string? selectPath = null, bool selectNewestIfMissing = true)
     {
         trainingRuns = settings.Root.Length == 0 ? [] : YoloRunner.GetHistory(settings.Root, projects);
         synchronizing = true;
         History.ItemsSource = trainingRuns;
         History.SelectedItem = trainingRuns.FirstOrDefault(run => string.Equals(run.WeightPath, selectPath ?? modelPath, StringComparison.OrdinalIgnoreCase)) ??
-            (modelPath is null ? trainingRuns.FirstOrDefault() : null);
+            (modelPath is null && selectNewestIfMissing ? trainingRuns.FirstOrDefault() : null);
         synchronizing = false;
         if (History.SelectedItem is TrainingRun selected) SetModel(selected.WeightPath, selected.DisplayName);
     }
@@ -567,6 +567,7 @@ public partial class MainWindow : Window
         var canShow = operation is null && !trainingReportOpen;
         LatestTrainingReportButton.IsEnabled = canShow && RecentRun(project) is not null;
         HistoryTrainingReportButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
+        DeleteHistoryRunButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
     }
 
     private void OpenLastRun_Click(object sender, RoutedEventArgs e)
@@ -681,6 +682,7 @@ public partial class MainWindow : Window
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
             Activity.LivePredict => T("正在准备窗口实时识别。", "Preparing live window prediction."),
             Activity.DeleteProject => T("正在删除项目文件…", "Deleting project files…"),
+            Activity.DeleteTrainingRun => T("正在删除训练模型…", "Deleting the trained model…"),
             _ => T("正在运行图片识别。", "Running image prediction.")
         };
         if (current == Activity.Deploy) ShowEnvironmentProgress(T("正在准备部署", "Preparing installation"), 0);
@@ -756,7 +758,11 @@ public partial class MainWindow : Window
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx;
-        StopPredict.IsEnabled = activity is Activity.Predict or Activity.LivePredict;
+        bool predictionCanStop = activity is Activity.Predict or Activity.LivePredict;
+        StopPredict.Content = predictionCanStop || lastLiveOptions is null
+            ? T("停止", "Stop")
+            : T("继续", "Resume");
+        StopPredict.IsEnabled = predictionCanStop || idle && lastLiveOptions is not null;
         CpuCheck.IsEnabled = idle;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
@@ -773,8 +779,6 @@ public partial class MainWindow : Window
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = idle;
         PredictButton.IsEnabled = idle && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = idle && installed && modelPath is not null;
-        ResumeLivePredictButton.Visibility = lastLiveOptions is null ? Visibility.Collapsed : Visibility.Visible;
-        ResumeLivePredictButton.IsEnabled = LivePredictButton.IsEnabled && lastLiveOptions is not null;
         SavePrediction.IsEnabled = idle && resultPath is not null;
 
         var (title, detail) = activity switch
@@ -800,7 +804,7 @@ public partial class MainWindow : Window
         if (operation is not null)
         {
             e.Cancel = true;
-            if (activity == Activity.DeleteProject)
+            if (activity is Activity.DeleteProject or Activity.DeleteTrainingRun)
             {
                 closeAfterOperation = true;
                 return;

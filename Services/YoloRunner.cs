@@ -59,6 +59,7 @@ internal static partial class YoloRunner
             if (!Directory.Exists(directory)) return;
             foreach (var entry in Directory.EnumerateDirectories(directory))
             {
+                if (Path.GetFileName(entry).StartsWith(".deleting-training-run-", StringComparison.OrdinalIgnoreCase)) continue;
                 var record = Path.Combine(entry, "history.json");
                 if (!File.Exists(record)) continue;
                 try
@@ -84,6 +85,70 @@ internal static partial class YoloRunner
                 {
                     // A damaged or unreadable record does not prevent other runs from loading.
                 }
+            }
+        }
+    }
+
+    public static string? DeleteTrainingRun(string root, IReadOnlyList<AnnotationProject> projects, TrainingRun run)
+    {
+        string runDirectory = Path.GetFullPath(run.OutputDirectory);
+        var allowedParents = new[] { Path.Combine(Path.GetFullPath(root), "runs") }
+            .Concat(projects.Select(project => Path.Combine(Path.GetFullPath(project.DirectoryPath), "runs")))
+            .Select(Path.GetFullPath);
+        string? parent = Directory.GetParent(runDirectory)?.FullName;
+        if (parent is null || !allowedParents.Contains(parent, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException(T(
+                "这条训练记录不在 YoloHelper 管理的训练目录中，已取消删除。",
+                "This training record is outside YoloHelper's managed run folders. Deletion was canceled."));
+
+        var runInfo = new DirectoryInfo(runDirectory);
+        if (!runInfo.Exists)
+            throw new InvalidOperationException(T("训练目录不存在，已取消删除。", "The training folder is missing. Deletion was canceled."));
+        for (string? path = runDirectory; path is not null; path = Path.GetDirectoryName(path))
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException(T(
+                    "训练目录经过链接，已取消删除。",
+                    "The training path contains a link. Deletion was canceled."));
+        }
+
+        string recordPath = Path.Combine(runDirectory, "history.json");
+        if (!File.Exists(recordPath) || (File.GetAttributes(recordPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(T("找不到这次训练的历史记录，已取消删除。", "The run history file is missing. Deletion was canceled."));
+
+        var recorded = JsonSerializer.Deserialize<TrainingRun>(File.ReadAllText(recordPath));
+        if (recorded is null ||
+            !string.Equals(Path.GetFullPath(recorded.OutputDirectory), runDirectory, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetFullPath(recorded.WeightPath), Path.GetFullPath(run.WeightPath), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(T(
+                "训练记录与所选模型不匹配，已取消删除。请刷新历史模型后重试。",
+                "The run record does not match the selected model. Deletion was canceled. Refresh model history and try again."));
+
+        string weightPath = Path.GetFullPath(run.WeightPath);
+        string relativeWeight = Path.GetRelativePath(runDirectory, weightPath);
+        if (Path.IsPathRooted(relativeWeight) || relativeWeight == ".." ||
+            relativeWeight.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+            !File.Exists(weightPath) ||
+            (File.GetAttributes(weightPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(T(
+                "所选权重不在这次训练的文件夹内，已取消删除。",
+                "The selected weights are outside this training folder. Deletion was canceled."));
+
+        string pending = Path.Combine(parent, $".deleting-training-run-{Guid.NewGuid():N}");
+        Directory.Move(runDirectory, pending);
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(pending, recursive: true);
+                return null;
+            }
+            catch (DirectoryNotFoundException) when (!Directory.Exists(pending)) { return null; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 0) continue;
+                return T($"训练记录已从历史中移除，但仍有文件未能删除。请关闭占用文件的程序后清理以下目录。\n{pending}\n\n{error.Message}",
+                    $"The training run was removed from history, but some files could not be deleted. Close any apps using them, then clean up this folder.\n{pending}\n\n{error.Message}");
             }
         }
     }
