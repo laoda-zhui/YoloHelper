@@ -117,6 +117,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             if (classesRead || classLoad is not null) return;
             using var cancellation = new CancellationTokenSource();
             classLoad = cancellation;
+            classStatus.ClearValue(TextBlock.ForegroundProperty);
             classStatus.Text = T("正在读取模型类别…", "Reading model classes…");
             try
             {
@@ -125,9 +126,14 @@ internal sealed partial class LivePredictionDialog : DialogWindow
                 foreach (string name in info.Names) label.Items.Add(new TriggerClassOption(name, name));
                 if (info.Names.Length == 1 && label.SelectedIndex < 0) label.SelectedIndex = 1;
                 classesRead = true;
-                classStatus.Text = info.Names.Length == 0
-                    ? T("此权重未保存可用的类别名称。可选择「所有类别」。", "This model has no saved class names. You can choose All classes.")
-                    : T($"权重内有 {info.Names.Length} 个类别。", $"The weights contain {info.Names.Length} classes.");
+                if (info.Names.Length == 0)
+                {
+                    classStatus.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
+                    classStatus.Text = T("未知标签类别。此权重没有可用的类名，只能选择「所有类别」。",
+                        "Unknown label classes. These weights have no usable class names. Select All classes.");
+                    return;
+                }
+                classStatus.Text = T($"权重内有 {info.Names.Length} 个类别。", $"The weights contain {info.Names.Length} classes.");
                 if (info.Dataset is { } dataset)
                     classStatus.Text += T($" 训练数据：{dataset}。", $" Training data: {dataset}.");
                 if (info.Names.Length == 80 && string.Equals(info.Dataset, "coco.yaml", StringComparison.OrdinalIgnoreCase))
@@ -138,7 +144,11 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             catch (Exception failure)
             {
                 if (!cancellation.IsCancellationRequested)
-                    classStatus.Text = T($"无法读取模型类别。{failure.Message}", $"Could not read model classes. {failure.Message}");
+                {
+                    classStatus.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
+                    classStatus.Text = T($"未知标签类别。无法读取权重的类名。{failure.Message}",
+                        $"Unknown label classes. Could not read class names from the weights. {failure.Message}");
+                }
             }
             finally
             {
