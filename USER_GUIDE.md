@@ -1,4 +1,4 @@
-# YoloHelper v1.21.2 使用说明
+# YoloHelper v1.21.3 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.21.2-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.21.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.2) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载并运行 `YoloHelper-1.21.3-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.21.3-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.3) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和卸载安装版都会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -31,6 +31,10 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 点击左下角齿轮，再点菜单里的「设置」。在「常规」中选择应用语言，重启后生效。默认跟随 Windows 显示语言，中文环境使用简体中文，其余环境使用英文。
 
+### 任务栏通知区域
+
+YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域，也可能收在上箭头的隐藏图标里。左键点击图标可恢复并显示当前窗口。右键可选择「打开 YoloHelper」或「退出 YoloHelper」。再次运行 `YoloHelper.exe` 会切回已打开的窗口。
+
 ### 软件更新
 
 启动时检查 GitHub 和 Gitee，选择能获取的最新版本。同一版本优先从 Gitee 下载。也可在齿轮菜单或设置页点「检查更新」。发现新版时，弹窗按版本顺序列出从本机版本起尚未安装的更新日志，点击「下载并重启更新」直接安装最新版本。下载后会校验大小和 SHA-256。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
@@ -38,6 +42,8 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 在设置页的「关于」可以查看当前版本并打开 GitHub 项目主页。
 
 从 v1.20.0 起，更新弹窗会显示本次预计下载的包类型和大小。有适配本机版本的增量包时，只下载新增或有变化的程序文件，其余文件从本机读取并校验。增量包不可用、校验失败或本机缺少需要复用的文件时，自动改用完整 ZIP。从 v1.19.5 及更早版本升级到 v1.20.0 仍需要下载一次完整 ZIP。
+
+如果更新提示有其他 YoloHelper 窗口正在运行，请先关闭多开的旧版窗口，再重试。
 
 #### 应用内更新连不上
 
@@ -152,4 +158,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 5. 选择自动左键或右键点击后，动作区底部会显示「避免鼠标冲突」，默认不勾选。勾选后，移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别预览会继续更新。
 6. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。实时识别停止后，同一位置的按钮会变为「继续」。点击后沿用原来的模型、目标窗口、识别区域、置信度和动作设置，包括「避免鼠标冲突」。若要更改设置，点「窗口实时识别」重新配置。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.21.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.2)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.21.3 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.3)

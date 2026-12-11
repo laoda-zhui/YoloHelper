@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.3",
+    "notes": "- YoloHelper 运行时在 Windows 通知区域显示图标。左键打开窗口，右键可打开或退出。\n- 同一 Windows 会话只保留一个 YoloHelper 窗口。再次打开 EXE 会恢复并切换到已有窗口。\n- 更新前会检查同一安装的其它实例，避免文件被占用导致更新失败。",
+    "notes_en": "- YoloHelper now shows a Windows notification-area icon while running. Left-click to show the window or right-click to open or exit.\n- YoloHelper opens one window per Windows session. Opening the EXE again restores and brings the existing window forward.\n- The updater checks for other instances from the same installation before attempting to replace program files."
+  },
+  {
     "version": "v1.21.2",
     "notes": "- 修复旧版应用内更新拒绝 WebView2 开发文档的问题。腾讯问卷功能可以通过应用内更新安装。",
     "notes_en": "- Fixed an update packaging issue where older clients rejected WebView2 development documentation. In-app updates can now install the embedded Tencent form."

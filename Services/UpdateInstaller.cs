@@ -18,6 +18,41 @@ internal static class UpdateInstaller
         UpdateFile[] Files);
     private sealed record AppliedFile(string Destination, string? Backup);
 
+    internal static void EnsureNoOtherInstance() => EnsureApplicationStopped(
+        Path.Combine(AppContext.BaseDirectory, ProductFile), Environment.ProcessId);
+
+    internal static bool IsApplicationRunning(string executable, int ignoredProcessId = 0)
+    {
+        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
+        try
+        {
+            foreach (var process in processes)
+            {
+                if (process.Id == ignoredProcessId) continue;
+                try
+                {
+                    if (string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase) &&
+                        !process.HasExited) return true;
+                }
+                catch (Exception error) when (error is InvalidOperationException or Win32Exception) { }
+            }
+            return false;
+        }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
+        }
+    }
+
+    private static void EnsureApplicationStopped(string executable, int ignoredProcessId = 0)
+    {
+        if (IsApplicationRunning(executable, ignoredProcessId)) throw ApplicationStillRunning(executable);
+    }
+
+    private static InvalidOperationException ApplicationStillRunning(string executable) => new(T(
+        $"同一安装目录的 YoloHelper 仍在运行。请关闭其它窗口，或通过通知区域的图标退出后重试。\n{executable}",
+        $"YoloHelper is still running from the same installation. Close the other windows or quit from the notification area, then try again.\n{executable}"));
+
     public static Task StartAsync(string stagedAppDirectory, CancellationToken ct) => Task.Run(() =>
     {
         var install = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
@@ -31,6 +66,7 @@ internal static class UpdateInstaller
 
         EnsurePlainPath(install);
         EnsurePlainPath(stagedAppDirectory);
+        EnsureNoOtherInstance();
         using (OpenInstallLock(install)) { }
 
         var job = Path.Combine(Path.GetTempPath(), JobPrefix + Guid.NewGuid().ToString("N"));
@@ -93,12 +129,11 @@ internal static class UpdateInstaller
             using (OpenInstallLock(plan.InstallDirectory))
             {
                 if (!await WaitForOriginalAsync(plan, app))
-                    throw new InvalidOperationException(T(
-                        "原程序仍在运行，已取消更新。请关闭其它 YoloHelper 窗口后重试。",
-                        "The original application is still running. Close other YoloHelper windows and try again."));
+                    throw ApplicationStillRunning(app);
 
                 try
                 {
+                    EnsureApplicationStopped(app);
                     var oldVersion = ReadVersion(app);
                     var incomingVersion = ReadVersion(Path.Combine(job, "incoming", ProductFile));
                     if (oldVersion.ToString() != plan.CurrentVersion || incomingVersion <= oldVersion)
@@ -124,7 +159,8 @@ internal static class UpdateInstaller
             if (failure is null || restartOld)
             {
                 File.WriteAllText(Path.Combine(job, "completed"), "");
-                StartProcess(app, plan.InstallDirectory, RestartArgument, job, failure is null ? "updated" : "failed");
+                if (IsApplicationRunning(app)) TryDeleteJob(job);
+                else StartProcess(app, plan.InstallDirectory, RestartArgument, job, failure is null ? "updated" : "failed");
             }
             return failure is null ? 0 : 1;
         }
@@ -139,12 +175,14 @@ internal static class UpdateInstaller
     {
         var changes = new List<AppliedFile>();
         string? pendingFile = null;
+        string? currentFile = null;
         try
         {
             foreach (var file in plan.Files)
             {
                 var source = Path.Combine(job, "incoming", file.Name);
                 var destination = Path.Combine(plan.InstallDirectory, file.Name);
+                currentFile = destination;
                 EnsurePlainPath(source);
                 EnsurePlainPath(destination);
                 if (HashFile(source) != file.Sha256) throw new InvalidDataException(T(
@@ -189,7 +227,11 @@ internal static class UpdateInstaller
                 throw new AggregateException(T(
                     "恢复旧版本时发生错误。",
                     "An error occurred while restoring the previous version."), rollbackErrors.Prepend(error));
-            return T($"更新未完成，已保留原版本。\n\n{error.Message}", $"The update could not finish. The previous version was preserved.\n\n{error.Message}");
+            var detail = error is UnauthorizedAccessException || error.HResult is unchecked((int)0x80070020) or unchecked((int)0x80070021)
+                ? T($"无法读写更新所需的文件。请退出其它 YoloHelper 实例，并确认当前账户可以修改程序目录。\n{currentFile}",
+                    $"An update file could not be accessed. Quit other YoloHelper instances and make sure your account can modify the application folder.\n{currentFile}")
+                : error.Message;
+            return T($"更新未完成，已保留原版本。\n\n{detail}", $"The update could not finish. The previous version was preserved.\n\n{detail}");
         }
     }
 
@@ -246,8 +288,8 @@ internal static class UpdateInstaller
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(T(
-                "无法锁定程序目录。请关闭其它 YoloHelper 进程，并确认当前用户有权限写入程序目录。",
-                "Could not lock the application directory. Close other YoloHelper processes and check that your Windows account can write to the application folder."), error);
+                $"无法锁定程序目录。请退出其它 YoloHelper 进程，并确认当前用户有权限写入程序目录。\n{install}",
+                $"Could not lock the application directory. Quit other YoloHelper processes and check that your Windows account can write to the application folder.\n{install}"), error);
         }
     }
 

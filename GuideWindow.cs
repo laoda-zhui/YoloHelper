@@ -49,7 +49,13 @@ internal sealed class GuideWindow : DialogWindow
             T("点击左下角齿轮，再点菜单里的「设置」。在「常规」中选择应用语言，选择后自动保存，重启生效。在「关于」可以查看版本并打开 GitHub 项目主页。",
                 "Select the gear at the lower left, then Settings. Choose the app language under General. It is saved immediately and applied on restart. Open About to see the version and visit the GitHub project page."),
             T("启动时检查 GitHub 和 Gitee。同版本优先从 Gitee 下载。也可点齿轮菜单或设置页中的「检查更新」。弹窗列出本机尚未安装的各版日志，点「下载并重启更新」直接安装最新版本。安装更新需要对程序文件夹有写入权限。",
-                "YoloHelper checks GitHub and Gitee at startup and prefers Gitee when both offer the same version. You can check manually in the gear menu or settings. Review the notes for the releases since your installed version, then choose Download and restart to install the newest one. Installing an update requires write access to the application folder."));
+                "YoloHelper checks GitHub and Gitee at startup and prefers Gitee when both offer the same version. You can check manually in the gear menu or settings. Review the notes for the releases since your installed version, then choose Download and restart to install the newest one. Installing an update requires write access to the application folder."),
+            T("如果更新提示其他 YoloHelper 窗口正在运行，请关闭多开的旧版窗口后重试。",
+                "If an update reports that another YoloHelper window is running, close the extra windows from older versions and retry."));
+
+        AddSection(sections, T("任务栏通知区域", "Windows notification area"),
+            T("运行时，YoloHelper 图标出现在任务栏右侧的通知区域，也可能收在上箭头里。左键恢复窗口，右键可选择「打开 YoloHelper」或「退出 YoloHelper」。再次运行程序会切回已打开的窗口。",
+                "While YoloHelper is running, its icon appears in the Windows notification area and may be under the arrow for hidden icons. Left-click to restore the window. Right-click for Open YoloHelper or Exit YoloHelper. Launching again brings the existing window forward."));
 
         AddSection(sections, T("反馈与建议", "Feedback & suggestions"),
             T("从齿轮菜单或「设置 → 关于」打开「反馈与建议」，点「在应用内填写问卷」。如果已填写描述，问卷会预填反馈类型和草稿。可以在问卷中修改内容、选填联系方式，再提交。也可点「打开 GitHub」，登录后提交公开反馈。",

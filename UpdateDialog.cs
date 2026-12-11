@@ -98,6 +98,12 @@ internal sealed class UpdateDialog : DialogWindow
     private async void Install_Click(object sender, RoutedEventArgs e)
     {
         if (download is not null) return;
+        try { UpdateInstaller.EnsureNoOtherInstance(); }
+        catch (InvalidOperationException error)
+        {
+            status.Text = error.Message;
+            return;
+        }
         if (hasUnfinishedAnnotation() &&
             !MessageDialog.Confirm(this, Title,
                 T("还有未完成的标注或未应用的候选。要放弃草稿并继续更新吗？", "There are unfinished annotations or unapplied suggestions. Discard them and continue with the update?"),

@@ -90,7 +90,10 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 - YoloHelper checks GitHub and Gitee at startup and offers the newest available release. If both offer that version, it prefers Gitee. The update dialog lists the release notes for each version since the installed one. Downloads are checked against the manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or the settings page. Installing an update requires write access to the application folder.
 - Since v1.20.0, in-app updates download only changed application files when a patch is available for the installed version. If the patch is unavailable or fails verification, the updater downloads the full ZIP.
 - **About** shows the installed version and GitHub project link.
+- While YoloHelper is running, look for its icon in the Windows notification area or under the arrow for hidden icons. Left-click to restore the window, or right-click to open or exit YoloHelper. Launching the app again brings the existing window forward.
 - Open **Feedback & suggestions** from the gear menu or **Settings → About**, then select **Fill in app** to complete and submit the Tencent form. If you enter a description first, the form prefills the feedback type and draft. You can also open feedback from the environment setup error dialog and choose whether to include the setup log. To post publicly, use **Open GitHub** and sign in. [Tencent form](https://wj.qq.com/s2/29033510/x1u9/) · [YoloHelper Issues](https://github.com/laoda-zhui/YoloHelper/issues)
+
+If an update reports that another YoloHelper window is running, close the extra windows from older versions and retry.
 
 ### Updating when the app cannot connect
 
