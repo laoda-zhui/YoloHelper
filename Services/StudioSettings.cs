@@ -40,18 +40,25 @@ internal sealed class StudioSettings
         File.Move(temporary, SettingsFile, overwrite: true);
     }
 
-    public static string DefaultRoot()
+    public static string DefaultRoot(bool create = true)
+    {
+        foreach (var path in DefaultRootCandidates())
+        {
+            if (create ? TryPrepare(path, out _) : Directory.Exists(Path.Combine(path, "projects")) ||
+                Directory.Exists(Path.Combine(path, "runs"))) return path;
+        }
+        return "";
+    }
+
+    private static IEnumerable<string> DefaultRootCandidates()
     {
         foreach (var legacy in new[] { @"C:\YOLOStudio", Path.Combine(LocalData, "YOLOStudio") })
         {
-            if ((Directory.Exists(Path.Combine(legacy, "projects")) || File.Exists(Path.Combine(legacy, "envs", "yolov8", "python.exe"))) &&
-                TryPrepare(legacy, out _)) return legacy;
+            if (Directory.Exists(Path.Combine(legacy, "projects")) || File.Exists(Path.Combine(legacy, "envs", "yolov8", "python.exe")))
+                yield return legacy;
         }
-
-        var primary = @"C:\YoloHelper";
-        var perUser = Path.Combine(LocalData, "YoloHelper");
-        if (TryPrepare(primary, out _)) return primary;
-        return TryPrepare(perUser, out _) ? perUser : "";
+        yield return @"C:\YoloHelper";
+        yield return Path.Combine(LocalData, "YoloHelper");
     }
 
     public static bool TryPrepare(string path, out string error)

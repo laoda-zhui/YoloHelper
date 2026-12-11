@@ -13,7 +13,8 @@ public partial class App : Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
-        L10n.Initialize(StudioSettings.Load().Language);
+        var settings = StudioSettings.Load();
+        L10n.Initialize(settings.Language);
         base.OnStartup(e);
         if (e.Args.FirstOrDefault() == UpdateInstaller.ApplyArgument)
         {
@@ -23,12 +24,26 @@ public partial class App : Application
         }
 
         using var user = WindowsIdentity.GetCurrent();
+        bool uninstallProjects = e.Args is [UninstallProjects.Argument];
+        if (uninstallProjects) ShutdownMode = ShutdownMode.OnExplicitShutdown;
         instance = new DesktopInstance($@"Local\YoloHelper.Desktop-{user.User?.Value}");
         if (!instance.TryAcquire())
         {
+            if (uninstallProjects)
+            {
+                UninstallProjects.ShowAppRunning();
+                Shutdown(1);
+                return;
+            }
             if (e.Args is [UpdateInstaller.RestartArgument, var completedJob, _])
                 await UpdateInstaller.CleanCompletedJobAsync(completedJob);
             Shutdown();
+            return;
+        }
+
+        if (uninstallProjects)
+        {
+            Shutdown(await UninstallProjects.RunAsync(settings));
             return;
         }
 

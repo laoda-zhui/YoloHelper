@@ -8,7 +8,7 @@ Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://gi
 
 ## Getting started
 
-- **Installer**. Run `YoloHelper-…-win-x64-setup.exe`. It installs for the current user under `%LOCALAPPDATA%\Programs\YoloHelper` by default. Administrator rights are unnecessary. Setup adds a Start menu entry and creates a desktop shortcut by default. Your workspace and settings are stored separately and remain available after uninstalling.
+- **Installer**. Run `YoloHelper-…-win-x64-setup.exe`. It installs for the current user under `%LOCALAPPDATA%\Programs\YoloHelper` by default. Administrator rights are unnecessary. Setup adds a Start menu entry and creates a desktop shortcut by default. Open `Uninstall YoloHelper` in the app folder to uninstall. Projects are kept by default. You can opt in to permanently deleting projects, datasets, and trained models in the current workspace. Run the new installer in the existing installation folder to refresh an older uninstaller.
 - **Portable ZIP**. Extract the complete ZIP and run `YoloHelper\YoloHelper.exe`. Keep `ultralytics-8.4.230.zip` next to the application folder so environment setup can use it.
 
 [Environment setup](#environment-setup) · [Projects](#projects) · [Annotation](#annotation) · [Model training](#model-training) · [Image prediction](#image-prediction) · [Settings](#settings) · [In-app user guide](#in-app-user-guide)

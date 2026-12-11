@@ -8,7 +8,7 @@ Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](h
 
 ## 快速开始
 
-- **安装版**。运行 `YoloHelper-…-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也会在开始菜单添加入口。安装或卸载只管理程序文件和快捷方式，已有工作目录及设置可继续使用。
+- **安装版**。运行 `YoloHelper-…-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也会在开始菜单添加入口。软件目录中的 `Uninstall YoloHelper` 默认保留项目，也可选择同时删除项目、数据集和训练模型。[卸载说明](USER_GUIDE.md#卸载)
 - **便携版**。完整解压 `YoloHelper-…-win-x64.zip` 后运行 `YoloHelper\YoloHelper.exe`。保留与应用目录并列的 `ultralytics-8.4.230.zip`，部署时可直接使用。
 
 [环境部署](#环境部署) · [项目管理](#项目管理) · [数据标注](#数据标注) · [训练模型](#训练模型) · [图片识别](#图片识别) · [设置](#设置) · [应用内操作说明](#应用内操作说明)

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.4",
+    "notes": "- 安装包在软件目录中添加卸载入口。卸载默认保留项目，可选择一并永久删除当前工作目录中的项目图片、标注、数据集和训练模型。旧安装请运行新版安装包以更新卸载程序。",
+    "notes_en": "- The installer adds an uninstall shortcut to the app folder. Uninstall keeps projects by default and offers optional permanent removal of project images, annotations, datasets, and trained models in the current workspace. Run the new setup to update the uninstaller on an existing installation."
+  },
+  {
     "version": "v1.21.3",
     "notes": "- YoloHelper 运行时在 Windows 通知区域显示图标。左键打开窗口，右键可打开或退出。\n- 同一 Windows 会话只保留一个 YoloHelper 窗口。再次打开 EXE 会恢复并切换到已有窗口。\n- 更新前会检查同一安装的其它实例，避免文件被占用导致更新失败。",
     "notes_en": "- YoloHelper now shows a Windows notification-area icon while running. Left-click to show the window or right-click to open or exit.\n- YoloHelper opens one window per Windows session. Opening the EXE again restores and brings the existing window forward.\n- The updater checks for other instances from the same installation before attempting to replace program files."
