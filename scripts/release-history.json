@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.22.1",
+    "notes": "- 在设置中新增「赞助与支持」，可用微信扫描应用内收款码自愿赞助。",
+    "notes_en": "- Added Sponsor & support to Settings, with a WeChat Pay QR code for optional contributions."
+  },
+  {
     "version": "v1.22.0",
     "notes": "- YoloHelper 自有源码采用 AGPL-3.0-only 开源协议。安装包、便携包和更新包随附许可证、第三方声明和对应版本的源码链接。可在「设置 → 关于」打开许可文件。",
     "notes_en": "- YoloHelper source is available under AGPL-3.0-only. The installer, portable package, and updates include the license, third-party notices, and matching source links. Open the license files from Settings → About."

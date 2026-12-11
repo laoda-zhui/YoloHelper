@@ -12,7 +12,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</WebView2NeverCopyLoaderDllToOutputDirectory>
     <AssemblyName>YoloHelper</AssemblyName>
-    <Version>1.22.0</Version>
+    <Version>1.22.1</Version>
     <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
     <RootNamespace>YoloStudio</RootNamespace>
   </PropertyGroup>
@@ -23,6 +23,7 @@
     <None Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Link="licenses\WebView2-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgMicrosoft_Web_WebView2)\NOTICE.txt" Link="licenses\WebView2-NOTICE.txt" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Assets\YoloHelper.ico" />
+    <Resource Include="Assets\WeChatDonation.png" />
     <EmbeddedResource Include="Data\MandarinPinyin.txt.gz" LogicalName="YoloStudio.Data.MandarinPinyin.txt.gz" />
     <None Update="Data\Unicode-Pinyin.txt" Link="licenses\Unicode-Pinyin.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Using Include="System" />

@@ -666,7 +666,7 @@
             </Grid>
 
             <Grid x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="176" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="194" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <DockPanel Margin="0,8,14,0">
                     <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='设置', En='Settings'}" FontSize="20" FontWeight="SemiBold" Margin="11,4,0,15" />
                     <ListBox x:Name="SettingsSections" SelectionChanged="SettingsSections_SelectionChanged" BorderThickness="0" Padding="0"
@@ -680,6 +680,9 @@
                         </ListBoxItem>
                         <ListBoxItem AutomationProperties.Name="{l:Text Zh='关于', En='About'}">
                             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE946;" /><TextBlock Text="{l:Text Zh='关于', En='About'}" /></StackPanel>
+                        </ListBoxItem>
+                        <ListBoxItem AutomationProperties.Name="{l:Text Zh='赞助与支持', En='Sponsor &amp; support'}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE734;" /><TextBlock Text="{l:Text Zh='赞助与支持', En='Sponsor &amp; support'}" /></StackPanel>
                         </ListBoxItem>
                     </ListBox>
                 </DockPanel>
@@ -761,6 +764,22 @@
                                                        Text="{l:Text Zh='报告遇到的问题或提出功能建议。', En='Report a problem or suggest a feature.'}" />
                                         </StackPanel>
                                     </DockPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel x:Name="SponsorSettings" Visibility="Collapsed">
+                                <TextBlock Text="{l:Text Zh='赞助与支持', En='Sponsor &amp; support'}" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,18" />
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <StackPanel>
+                                        <TextBlock Text="{l:Text Zh='微信扫码赞助', En='Support via WeChat Pay'}" FontWeight="SemiBold" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                                   Text="{l:Text Zh='打开手机微信，用「扫一扫」扫描下方二维码。赞助完全自愿，金额自定。', En='Open Scan in the WeChat app and scan the QR code below. Contributions are optional, and you choose the amount.'}" />
+                                        <Border HorizontalAlignment="Left" Background="White" BorderBrush="{StaticResource Rule}"
+                                                BorderThickness="1" CornerRadius="8" Margin="0,16,0,0" Padding="6">
+                                            <Image Width="280" Height="280" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                   Source="/YoloHelper;component/Assets/WeChatDonation.png"
+                                                   AutomationProperties.Name="{l:Text Zh='微信赞助收款码', En='WeChat Pay donation QR code'}" />
+                                        </Border>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </Grid>

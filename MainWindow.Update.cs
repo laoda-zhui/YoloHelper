@@ -51,6 +51,7 @@ public partial class MainWindow
         GeneralSettings.Visibility = SettingsSections.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateSettings.Visibility = SettingsSections.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         AboutSettings.Visibility = SettingsSections.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+        SponsorSettings.Visibility = SettingsSections.SelectedIndex == 3 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
