@@ -51,12 +51,11 @@ if ($UltralyticsArchive) {
     }
 }
 
-$stage = [IO.Directory]::CreateTempSubdirectory('YoloHelper-Publish-').FullName
 $partial = "$zipPath.$([Guid]::NewGuid().ToString('N')).partial"
-try {
+function New-PortableArchive([string]$stage) {
     $app = Join-Path $stage 'YoloHelper'
     Write-Host "Building YoloHelper $Version for Windows x64"
-    & $dotnetCommand publish $project -c Release -r win-x64 --self-contained true -o $app
+    & $dotnetCommand publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -o $app
     if ($LASTEXITCODE -ne 0) { throw '.NET publish failed. An installed .NET 10 SDK is required.' }
 
     foreach ($name in @('YoloHelper.exe', 'YoloHelper.dll')) {
@@ -69,7 +68,9 @@ try {
     $config = Get-Content -LiteralPath (Join-Path $app 'YoloHelper.runtimeconfig.json') -Raw | ConvertFrom-Json
     $frameworks = @{}
     foreach ($framework in $config.runtimeOptions.includedFrameworks) { $frameworks[$framework.name] = $framework.version }
-    $assets = Get-Content -LiteralPath (Join-Path $repo 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
+    $assetsFile = & $dotnetCommand msbuild $project -nologo -p:Configuration=Release -p:RuntimeIdentifier=win-x64 -getProperty:ProjectAssetsFile
+    if ($LASTEXITCODE -ne 0 -or ![IO.File]::Exists($assetsFile)) { throw 'Could not find the NuGet assets file for the publish build.' }
+    $assets = Get-Content -LiteralPath $assetsFile -Raw | ConvertFrom-Json -AsHashtable
     $core = "microsoft.netcore.app.runtime.win-x64/$($frameworks['Microsoft.NETCore.App'])"
     $desktop = "microsoft.windowsdesktop.app.runtime.win-x64/$($frameworks['Microsoft.WindowsDesktop.App'])"
     $licenses = @{
@@ -113,12 +114,11 @@ try {
         } finally { $upstreamEntry.Dispose() }
     } finally { $archive.Dispose() }
     [IO.File]::Move($partial, $zipPath)
-    Write-Output $zipPath
+    $zipPath
+}
+
+try {
+    & (Join-Path $PSScriptRoot 'Invoke-DevTask.ps1') -Kind Build -Task { param($stage) New-PortableArchive $stage }
 } finally {
     [IO.File]::Delete($partial)
-    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
-    if ([IO.Path]::GetFullPath((Split-Path -Parent $stage)).TrimEnd('\', '/') -ieq $tempRoot.TrimEnd('\', '/')) {
-        try { [IO.Directory]::Delete($stage, $true) }
-        catch { Write-Warning "Could not remove temporary publish folder $stage." }
-    }
 }

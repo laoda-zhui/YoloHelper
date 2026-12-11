@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <YoloStudioDevRoot Condition="'$(YoloStudioDevRoot)' == ''">$(YOLOSTUDIO_DEV_ROOT)</YoloStudioDevRoot>
+    <YoloStudioDevRoot Condition="'$(YoloStudioDevRoot)' == '' and Exists('E:\YoloStudioDev\')">E:\YoloStudioDev</YoloStudioDevRoot>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == '' and '$(YoloStudioDevRoot)' != ''">$(YoloStudioDevRoot)\build\$([MSBuild]::StableStringHash('$(MSBuildProjectDirectory)'))</ArtifactsPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

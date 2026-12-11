@@ -259,15 +259,15 @@ if (Test-Path -LiteralPath $directory) {
         if ($UltralyticsArchive) { $package['UltralyticsArchive'] = $UltralyticsArchive }
         & (Join-Path $PSScriptRoot 'New-PortablePackage.ps1') @package | Out-Host
         $zipPath = Join-Path $stage $zipName
-        $payload = Join-Path $stage 'installer-payload'
-        try {
+        & (Join-Path $PSScriptRoot 'Invoke-DevTask.ps1') -Kind Build -Task {
+            param($scratch)
+
+            $payload = Join-Path $scratch 'installer-payload'
             [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $payload)
             Write-Host "Building $setupName"
             $recipe = Join-Path $repo 'installer/YoloHelper.iss'
             & $compiler /Qp "/DAppVersion=$projectVersion" "/DPayloadDir=$payload" "/DOutputDir=$stage" $recipe
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
-        } finally {
-            if ([IO.Directory]::Exists($payload)) { [IO.Directory]::Delete($payload, $true) }
         }
         $zhPath = Join-Path $stage 'release-notes.zh-CN.md'
         $enPath = Join-Path $stage 'release-notes.en.md'

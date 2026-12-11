@@ -4,3 +4,9 @@
 - 脚本生成 Windows x64 安装包、便携 ZIP 和累计更新清单。有合适的基准版本时，也生成增量 ZIP。先推送源码和标签并发布 GitHub Latest，再同步 Gitee 附件。两个渠道都校验公开下载的 SHA-256，Gitee 校验完成后才推进 `update-feed`，随后清理旧版软件包与增量包。
 - 保留 `%LOCALAPPDATA%\YoloHelperRelease` 中近期版本的完整 ZIP 和发布记录 `release-receipt.json`。脚本使用最多三个 v1.20.0 或更新的近期版本作为增量基准，发布时核对这些 ZIP 的 GitHub 摘要。增量包合计限制为 32 MiB，完整 ZIP 始终可用。
 - 发布中断时用同一命令、同一提交和同一产物目录续传。某处发布受阻时，在交付说明里写明已完成的渠道及阻塞原因。
+
+## 开发目录
+
+- 本机使用 `E:\YoloStudioDev`。存在此目录时，直接运行 `dotnet build` 的 `bin` 和 `obj` 会按源码目录分别放到 `E:\YoloStudioDev\build`。Windows 便携包的发布暂存和安装包的解压暂存会放到 `E:\YoloStudioDev\Temp`，运行结束自动清理。
+- 运行 QA 时，从仓库调用 `./scripts/Invoke-DevTask.ps1 -Task { param($scratch) ... }`。把测试副本、解压目录和其他大体积测试产物放在 `$scratch` 下。子命令的临时文件和 YoloStudio 构建产物也会写入该目录，任务结束后清理。在此目录内运行 `dotnet build` 或 `dotnet publish` 时加 `--disable-build-servers`，避免编译服务继续占用文件。需要保留的测试记录应先输出或另存。
+- 其他机器可将 `YOLOSTUDIO_DEV_ROOT` 设为自己可写的绝对路径。没有该变量且 `E:\YoloStudioDev` 不存在时，构建使用仓库的默认 `bin` 和 `obj`，临时任务使用系统临时目录。
