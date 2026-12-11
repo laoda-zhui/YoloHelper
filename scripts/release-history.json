@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.1",
+    "notes": "- 反馈与建议支持在 YoloHelper 内填写并提交腾讯问卷。已有草稿可自动带入问卷。\n- 问卷、复制草稿和 GitHub 入口无需先填写描述即可点击。",
+    "notes_en": "- Fill in and submit the Tencent feedback questionnaire inside YoloHelper. Existing drafts are carried into the form.\n- The questionnaire, copy draft, and GitHub actions are available before entering a description."
+  },
+  {
     "version": "v1.21.0",
     "notes": "- 设置新增「反馈与建议」。可以预览含软件版本和 Windows 版本的草稿，复制后在腾讯问卷或 GitHub Issues 提交。\n- 部署失败弹窗新增「反馈此问题」，用户可预览并选择是否附带部署日志。",
     "notes_en": "- Settings now includes Feedback & suggestions. Preview a draft with the app and Windows versions, then copy it into the Tencent form or GitHub Issues to submit.\n- The setup failure dialog includes a Report this problem button. You can choose to include the setup log and review it in the draft."

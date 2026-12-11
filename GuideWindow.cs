@@ -52,10 +52,10 @@ internal sealed class GuideWindow : DialogWindow
                 "YoloHelper checks GitHub and Gitee at startup and prefers Gitee when both offer the same version. You can check manually in the gear menu or settings. Review the notes for the releases since your installed version, then choose Download and restart to install the newest one. Installing an update requires write access to the application folder."));
 
         AddSection(sections, T("反馈与建议", "Feedback & suggestions"),
-            T("从齿轮菜单或「设置 → 关于」打开「反馈与建议」。填写描述并检查预览，再复制草稿并打开腾讯问卷，将草稿粘贴到反馈内容栏提交。也可通过 GitHub 提交公开反馈，需要登录。",
-                "Open Feedback & suggestions from the gear menu or Settings → About. Describe your feedback and review the draft. Copy it and open the Tencent form, then paste it into the feedback field and submit. You can also sign in to GitHub to file a public issue."),
-            T("环境部署失败时可从错误弹窗进入。日志默认不附带。如果选择附带，请在提交前检查日志中是否有私人信息。",
-                "The environment setup error dialog also opens the feedback window. The setup log is excluded by default. If you include it, check for private information before submitting."));
+            T("从齿轮菜单或「设置 → 关于」打开「反馈与建议」，点「在应用内填写问卷」。如果已填写描述，问卷会预填反馈类型和草稿。可以在问卷中修改内容、选填联系方式，再提交。也可点「打开 GitHub」，登录后提交公开反馈。",
+                "Open Feedback & suggestions from the gear menu or Settings → About, then select Fill in app. If you entered a description, the form prefills the feedback type and draft. You can edit the form, add optional contact details, and submit. Select Open GitHub and sign in to post publicly."),
+            T("环境部署失败时可从错误弹窗进入。日志默认不附带。如需附带，请在打开问卷前勾选，并检查草稿是否有私人信息。",
+                "The environment setup error dialog also opens feedback. The setup log is excluded by default. To include it, select the option before opening the form and review the draft for private information."));
 
         AddSection(sections, T("项目管理", "Manage projects"),
             T("点击左侧「项目」，可新建项目、查看完整路径、进入标注或训练，或直接打开项目文件和图片、训练、识别目录。新项目的中文名称会转换为拼音目录，界面保留原名称。",

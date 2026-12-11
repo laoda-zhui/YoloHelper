@@ -13,7 +13,6 @@ namespace YoloStudio;
 
 internal sealed class FeedbackDialog : DialogWindow
 {
-    private const string TencentFeedbackForm = "https://wj.qq.com/s2/29033510/x1u9/";
     private const string GitHubNewIssue = "https://github.com/laoda-zhui/YoloHelper/issues/new";
     private readonly ComboBox feedbackType = new();
     private readonly ComboBox module = new();
@@ -47,12 +46,13 @@ internal sealed class FeedbackDialog : DialogWindow
         footer.Children.Add(actions);
         var close = new Button { Content = T("关闭", "Close"), IsCancel = true };
         var copy = new Button { Content = T("复制草稿", "Copy draft"), Margin = new Thickness(8, 0, 0, 0) };
-        var github = new Button { Content = T("复制并打开 GitHub", "Copy and open GitHub"), Margin = new Thickness(8, 0, 0, 0) };
-        var form = new Button { Content = T("复制并打开腾讯问卷", "Copy and open Tencent form"), Margin = new Thickness(8, 0, 0, 0) };
+        var github = new Button { Content = T("打开 GitHub", "Open GitHub"), Margin = new Thickness(8, 0, 0, 0) };
+        var form = new Button { Content = T("在应用内填写问卷", "Fill in app"), Margin = new Thickness(8, 0, 0, 0) };
         form.SetResourceReference(StyleProperty, "PrimaryButton");
         copy.Click += (_, _) => CopyDraft();
-        github.Click += (_, _) => CopyDraft(GitHubNewIssue);
-        form.Click += (_, _) => CopyDraft(TencentFeedbackForm);
+        github.Click += (_, _) => OpenGitHub();
+        form.Click += (_, _) => new FeedbackSurveyDialog(feedbackType.SelectedIndex,
+            string.IsNullOrWhiteSpace(description.Text) ? null : preview.Text) { Owner = this }.ShowDialog();
         actions.Children.Add(close);
         actions.Children.Add(copy);
         actions.Children.Add(github);
@@ -80,7 +80,7 @@ internal sealed class FeedbackDialog : DialogWindow
 
         description.AcceptsReturn = true;
         description.MaxLength = 4_000;
-        AddTextBox(T("描述发生了什么，或希望增加什么功能", "Describe what happened or what you want to add"), description, 92);
+        AddTextBox(T("反馈描述（也可在问卷中填写）", "Description (or enter it in the form)"), description, 92);
         if (!string.IsNullOrWhiteSpace(deploymentLog))
         {
             includeLog.Content = T("在草稿中附带最近的部署日志", "Include recent setup log in the draft");
@@ -90,8 +90,8 @@ internal sealed class FeedbackDialog : DialogWindow
 
         var privacy = new TextBlock
         {
-            Text = T("请先检查草稿，再粘贴到浏览器的反馈内容栏。提交前请移除本地路径、账号和令牌等私人信息。GitHub 上的反馈会公开。",
-                "Review your draft, then paste it into the feedback field in your browser. Remove private information such as local paths, account details, and tokens before submitting. GitHub issues are public."),
+            Text = T("填写描述后，草稿会带入腾讯问卷，核对后即可提交。请先移除本地路径、账号和令牌等私人信息。GitHub 上的反馈会公开。",
+                "If you enter a description here, the Tencent form will use your draft. Remove private information such as local paths, account details, and tokens before continuing. GitHub issues are public."),
             Margin = new Thickness(0, 10, 0, 0)
         };
         privacy.SetResourceReference(StyleProperty, "Hint");
@@ -144,7 +144,6 @@ internal sealed class FeedbackDialog : DialogWindow
         void RefreshDraft()
         {
             preview.Text = BuildDraft(includeLog.IsChecked == true);
-            copy.IsEnabled = github.IsEnabled = form.IsEnabled = !string.IsNullOrWhiteSpace(description.Text);
             status.Text = "";
         }
     }
@@ -171,7 +170,7 @@ internal sealed class FeedbackDialog : DialogWindow
         return draft;
     }
 
-    private void CopyDraft(string? browserUrl = null)
+    private void CopyDraft()
     {
         try { Clipboard.SetText(preview.Text); }
         catch (ExternalException)
@@ -186,14 +185,18 @@ internal sealed class FeedbackDialog : DialogWindow
             UIElementAutomationPeer.CreatePeerForElement(copied)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         copiedTimer.Stop();
         copiedTimer.Start();
-        if (browserUrl is null) return;
+    }
+
+    private void OpenGitHub()
+    {
+        if (!string.IsNullOrWhiteSpace(description.Text)) CopyDraft();
         try
         {
-            using var browser = Process.Start(new ProcessStartInfo(browserUrl) { UseShellExecute = true });
+            using var browser = Process.Start(new ProcessStartInfo(GitHubNewIssue) { UseShellExecute = true });
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException)
         {
-            status.Text = T("草稿已复制，无法打开浏览器。", "Draft copied. Could not open your browser.");
+            status.Text = T("无法打开浏览器。", "Could not open your browser.");
         }
     }
 }
