@@ -23,6 +23,8 @@ Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://gi
 
 Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolov8` environment. The setup page reports CPU fallback. Choose **Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
 
+After a successful training run in the managed environment, YoloHelper removes its automatically downloaded installers from `downloads/automatic-installers`. Keep any offline wheels you want to reuse in `downloads/wheels`.
+
 ## Projects
 
 ![Projects page showing the project list, full paths, and shortcuts to annotation, training, and folders](docs/images/projects-en.png)

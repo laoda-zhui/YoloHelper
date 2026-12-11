@@ -10,27 +10,26 @@ public sealed partial class EnvironmentService
     private async Task<bool> InstallTorchAsync(EnvironmentStatus status, Wheel candidate, Action<string> log,
         Action<string, int?> progress, CancellationToken ct)
     {
-        string cache = Directory.CreateDirectory(Path.Combine(_downloads, "wheels")).FullName;
+        string offline = Path.Combine(_downloads, "wheels");
         string installed = Path.Combine(status.Prefix, "Lib", "site-packages");
         var packages = new List<string>();
         bool reinstall = false;
         foreach (WheelPackage package in candidate.Packages())
         {
-            string destination = Path.Combine(cache, package.FileName);
+            string destination = Path.Combine(offline, package.FileName);
             string message = T($"正在下载 · {package.FileName}", $"Downloading · {package.FileName}");
             try
             {
-                if (await HashMatchesAsync(destination, package.Sha256, ct))
-                {
-                    log(T($"使用已校验的缓存 · {package.FileName}", $"Using verified cache · {package.FileName}"));
-                }
-                else
+                if (!await HashMatchesAsync(destination, package.Sha256, ct))
                 {
                     if (File.Exists(destination))
-                        log(T($"缓存文件的 SHA-256 校验失败，将重新下载 · {destination}",
-                            $"The cached file failed SHA-256 verification and will be downloaded again · {destination}"));
-                    await DownloadWheelAsync(package, destination, log, percent => progress(message, percent), ct);
+                        log(T($"离线安装包校验失败，改用自动下载目录 · {destination}",
+                            $"The offline package failed verification. Using the automatic download folder · {destination}"));
+                    destination = AutomaticInstallerPath(package.FileName);
+                    if (!await HashMatchesAsync(destination, package.Sha256, ct))
+                        await DownloadWheelAsync(package, destination, log, percent => progress(message, percent), ct);
                 }
+                log(T($"使用已校验的安装包 · {package.FileName}", $"Using verified package · {package.FileName}"));
                 packages.Add(destination);
                 string distribution = package.FileName[..^WindowsWheelSuffix.Length] + ".dist-info";
                 reinstall |= Directory.Exists(Path.Combine(installed, distribution));

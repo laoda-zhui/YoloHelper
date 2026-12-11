@@ -186,6 +186,8 @@ internal static partial class YoloRunner
         var record = Path.Combine(job, "history.json");
         File.WriteAllText(record + ".tmp", JsonSerializer.Serialize(run));
         File.Move(record + ".tmp", record);
+        if (environment.IsManaged && !ct.IsCancellationRequested)
+            new EnvironmentService(environment.Root).CleanInstallersAfterTraining(environment, log);
         return run;
     }
 

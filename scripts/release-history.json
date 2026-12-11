@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.5",
+    "notes": "- 使用 YoloHelper 部署的环境成功完成训练后，自动清理软件下载的 Miniconda、PyTorch 和 torchvision 安装包。手动放入的离线安装包保留。",
+    "notes_en": "- After a successful training run in a managed environment, YoloHelper removes the Miniconda, PyTorch and torchvision installers it downloaded. Manually supplied offline packages are kept."
+  },
+  {
     "version": "v1.21.4",
     "notes": "- 安装包在软件目录中添加卸载入口。卸载默认保留项目，可选择一并永久删除当前工作目录中的项目图片、标注、数据集和训练模型。旧安装请运行新版安装包以更新卸载程序。",
     "notes_en": "- The installer adds an uninstall shortcut to the app folder. Uninstall keeps projects by default and offers optional permanent removal of project images, annotations, datasets, and trained models in the current workspace. Run the new setup to update the uninstaller on an existing installation."

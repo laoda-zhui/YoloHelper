@@ -145,6 +145,7 @@ public sealed partial class EnvironmentService
     private readonly string _root;
     private readonly string _prefix;
     private readonly string _downloads;
+    private readonly string _automaticInstallers;
     private readonly string _managedConda;
 
     public EnvironmentService(string root)
@@ -166,6 +167,7 @@ public sealed partial class EnvironmentService
 
         _prefix = Path.Combine(_root, "envs", "yolov8");
         _downloads = Path.Combine(_root, "downloads");
+        _automaticInstallers = Path.Combine(_downloads, "automatic-installers");
         _managedConda = Path.Combine(_root, "miniconda3");
     }
 
@@ -588,11 +590,15 @@ public sealed partial class EnvironmentService
         string installer = Path.Combine(_downloads, InstallerName);
         if (!await HashMatchesAsync(installer, InstallerHash, ct))
         {
-            string downloading = T("正在下载 Miniconda", "Downloading Miniconda");
-            progress(downloading, null);
-            await DownloadWithFallbackAsync($"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
-                $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct,
-                value => progress(downloading, value));
+            installer = AutomaticInstallerPath(InstallerName);
+            if (!await HashMatchesAsync(installer, InstallerHash, ct))
+            {
+                string downloading = T("正在下载 Miniconda", "Downloading Miniconda");
+                progress(downloading, null);
+                await DownloadWithFallbackAsync($"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
+                    $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct,
+                    value => progress(downloading, value));
+            }
         }
 
         string installing = T("正在为当前用户安装 Miniconda", "Installing Miniconda for the current user");

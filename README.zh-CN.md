@@ -23,6 +23,8 @@ Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](h
 
 Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolov8` 环境中用 pip 安装。部署页会提示 CPU 回退。点「打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
 
+使用内置部署环境成功完成训练后，软件会清理 `downloads/automatic-installers` 里的自动下载安装包。放在 `downloads/wheels` 里的离线包可继续用于重新部署。
+
 ## 项目管理
 
 ![项目管理页，显示项目列表、完整路径及标注、训练和文件夹入口](docs/images/projects-zh.png)
