@@ -4,7 +4,7 @@
 
 YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images and live windows. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
-Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee mirror](https://gitee.com/laodazhui/yolo-helper/releases) · [Chinese user guide](USER_GUIDE.md)
+Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Chinese user guide](USER_GUIDE.md)
 
 ## Getting started
 
@@ -89,7 +89,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 ![Settings with General, Updates, and About on the left and the app language control on the right](docs/images/settings-en.png)
 
 - Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Your choice saves immediately and takes effect on the next launch.
-- YoloHelper checks GitHub and Gitee at startup and offers the newest available release. If both offer that version, it prefers Gitee. The update dialog lists the release notes for each version since the installed one. Downloads are checked against the manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or the settings page. Installing an update requires write access to the application folder.
+- YoloHelper checks GitHub at startup for the latest release. The update dialog lists the release notes for each version since the installed one. Downloads are checked against the manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or the settings page. Installing an update requires write access to the application folder.
 - Since v1.20.0, in-app updates download only changed application files when a patch is available for the installed version. If the patch is unavailable or fails verification, the updater downloads the full ZIP.
 - **About** shows the installed version and GitHub project link.
 - While YoloHelper is running, look for its icon in the Windows notification area or under the arrow for hidden icons. Left-click to restore the window, or right-click to open or exit YoloHelper. Launching the app again brings the existing window forward.
@@ -99,7 +99,7 @@ If an update reports that another YoloHelper window is running, close the extra 
 
 ### Updating when the app cannot connect
 
-On a computer that can reach either release site, download the Windows x64 installer or the complete portable ZIP. Transfer it to the target computer and close the old app. Run the installer, or extract the portable ZIP into a new folder and open `YoloHelper.exe` from there. Keep using your existing workspace. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee Releases](https://gitee.com/laodazhui/yolo-helper/releases)
+On a computer that can reach GitHub, download the Windows x64 installer or the complete portable ZIP. Transfer it to the target computer and close the old app. Run the installer, or extract the portable ZIP into a new folder and open `YoloHelper.exe` from there. Keep using your existing workspace. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest)
 
 ## In-app user guide
 
@@ -120,13 +120,12 @@ The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultral
 
 ## Publishing an update
 
-Use PowerShell 7.4 or later, the .NET 10 SDK, GitHub CLI, and Inno Setup 6.7.4. Place the matching `ChineseSimplified.isl` in Inno Setup's `Languages` directory. Run `gh auth login` once, then store the Gitee token in Windows Credential Manager with the command below. Later releases reuse these credentials. [Gitee access tokens](https://gitee.com/profile/personal_access_tokens) · [Inno Setup Simplified Chinese translation](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)
+Use PowerShell 7.4 or later, the .NET 10 SDK, GitHub CLI, and Inno Setup 6.7.4. Place the matching `ChineseSimplified.isl` in Inno Setup's `Languages` directory. Run `gh auth login` once to authorize releases. [Inno Setup Simplified Chinese translation](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)
 
 ```powershell
-.\scripts\Sync-GiteeRelease.ps1 -StoreCredential
 .\scripts\Publish-Release.ps1
 ```
 
-Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. The script builds the installer and portable ZIP, generates the cumulative update manifest, publishes to GitHub, and syncs to Gitee. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Run the same command again to reuse the build and resume an interrupted release.
+Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. The script builds the installer and portable ZIP, generates the cumulative update manifest, publishes to GitHub, and verifies the public downloads. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Run the same command again to reuse the build and resume an interrupted release.
 
 Add `-BuildOnly` to prepare local release files. Use `-Dotnet`, `-GitHubCli`, or `-InnoSetupCompiler` to pass executable paths if needed.

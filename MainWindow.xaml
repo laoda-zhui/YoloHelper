@@ -717,7 +717,7 @@
                                         <StackPanel>
                                             <TextBlock Text="{l:Text Zh='软件更新', En='Software updates'}" FontWeight="SemiBold" />
                                             <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                                       Text="{l:Text Zh='启动时优先检查 Gitee，必要时改用 GitHub。', En='Checks Gitee on startup and uses GitHub when needed.'}" />
+                                                       Text="{l:Text Zh='启动时从 GitHub 检查更新。', En='Checks GitHub for updates on startup.'}" />
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>

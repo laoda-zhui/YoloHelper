@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.6",
+    "notes": "- 软件发布和应用内更新统一使用 GitHub。支持增量更新，增量包不可用时自动改用完整包。",
+    "notes_en": "- GitHub now handles releases and in-app updates. Incremental updates remain available, with a full-package fallback."
+  },
+  {
     "version": "v1.21.5",
     "notes": "- 使用 YoloHelper 部署的环境成功完成训练后，自动清理软件下载的 Miniconda、PyTorch 和 torchvision 安装包。手动放入的离线安装包保留。",
     "notes_en": "- After a successful training run in a managed environment, YoloHelper removes the Miniconda, PyTorch and torchvision installers it downloaded. Manually supplied offline packages are kept."

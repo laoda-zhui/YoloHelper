@@ -20,8 +20,6 @@ internal readonly record struct UpdateDownloadProgress(UpdateDownloadKind Kind, 
 internal static partial class UpdateService
 {
     private const string Repository = "https://github.com/laoda-zhui/YoloHelper/releases";
-    private const string GiteeRepository = "https://gitee.com/laodazhui/yolo-helper";
-    private const string GiteeRepositoryPath = "/laodazhui/yolo-helper/";
     private const string MetadataFile = "YoloHelper-update.json";
     private const string ApplicationFolder = "YoloHelper/";
     private const long MaxDownload = 256 * 1024 * 1024;
@@ -29,7 +27,6 @@ internal static partial class UpdateService
     private const int MaxMetadata = 512 * 1024;
     private const int MaxNotes = 64 * 1024;
     private static readonly Uri ManifestUrl = new($"{Repository}/latest/download/{MetadataFile}");
-    private static readonly Uri GiteeManifestUrl = new($"{GiteeRepository}/raw/update-feed/{MetadataFile}");
     private static readonly Uri ReleaseApi = new("https://api.github.com/repos/laoda-zhui/YoloHelper/releases/latest");
     public static Version CurrentVersion { get; } = ReleaseVersion(typeof(UpdateService).Assembly.GetName().Version!);
     private static readonly HttpClient Http = CreateHttpClient();
@@ -56,26 +53,9 @@ internal static partial class UpdateService
         try
         {
             var current = ReleaseVersion(currentVersion);
-            var feeds = await Task.WhenAll(
-                TryReadManifestAsync(http, GiteeManifestUrl, current, timeout.Token),
-                TryReadManifestAsync(http, ManifestUrl, current, timeout.Token)).ConfigureAwait(false);
-            var mirror = feeds[0];
-            var github = feeds[1];
-
-            if (github is null)
-            {
-                using var apiTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
-                if (mirror?.Version >= current) apiTimeout.CancelAfter(TimeSpan.FromSeconds(4));
-                try
-                {
-                    github = await CheckGitHubApiAsync(http, current, apiTimeout.Token).ConfigureAwait(false);
-                }
-                catch (Exception error) when (mirror?.Version >= current && !ct.IsCancellationRequested &&
-                    (error is InvalidOperationException || IsEndpointFailure(error))) { }
-            }
-
+            var github = await TryReadManifestAsync(http, current, timeout.Token).ConfigureAwait(false);
+            github ??= await CheckGitHubApiAsync(http, current, timeout.Token).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (mirror?.Version > current && (github is null || mirror.Version >= github.Version)) return mirror;
             return github?.Version > current ? github : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -84,20 +64,19 @@ internal static partial class UpdateService
         }
     }
 
-    private static async Task<UpdateRelease?> TryReadManifestAsync(HttpClient http, Uri address, Version currentVersion,
+    private static async Task<UpdateRelease?> TryReadManifestAsync(HttpClient http, Version currentVersion,
         CancellationToken ct)
     {
         using var manifestTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         manifestTimeout.CancelAfter(TimeSpan.FromSeconds(8));
         try
         {
-            using var response = await GetAsync(http, address, manifestTimeout.Token).ConfigureAwait(false);
+            using var response = await GetAsync(http, ManifestUrl, manifestTimeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return null;
             using var manifest = await ReadMetadataAsync(response.Content, manifestTimeout.Token).ConfigureAwait(false);
             var root = manifest.RootElement;
             var version = ReadVersion(root, "version");
-            var release = ReadRelease(root, version, "notes", "sha256", ReadLocalizedNotes(root, "notes", "notes_en"),
-                fromGitee: address.Host == "gitee.com");
+            var release = ReadRelease(root, version, "notes", "sha256", ReadLocalizedNotes(root, "notes", "notes_en"));
             if (version > currentVersion && ReadDelta(root, currentVersion, release.DownloadSize) is { } delta)
                 release = release with { Delta = delta };
             return version > currentVersion && ReadNotesHistory(root, currentVersion, release) is { } history
@@ -142,7 +121,7 @@ internal static partial class UpdateService
         var update = ReadRelease(asset, latest, "body", "digest", ReadString(release, "body"));
         string deltaName = DeltaAssetName(latest, currentVersion);
         var deltaAsset = assets.EnumerateArray().FirstOrDefault(item => ReadString(item, "name") == deltaName);
-        if (ReadString(deltaAsset, "browser_download_url") == AssetUrl(latest, false, deltaName).AbsoluteUri &&
+        if (ReadString(deltaAsset, "browser_download_url") == AssetUrl(latest, deltaName).AbsoluteUri &&
             ReadString(deltaAsset, "state") == "uploaded" &&
             TryReadAssetIdentity(deltaAsset, "digest", out long size, out var hash) && size < update.DownloadSize)
             return update with { Delta = new(currentVersion, size, hash) };
@@ -205,19 +184,10 @@ internal static partial class UpdateService
         try
         {
             var bundle = Path.Combine(directory, "package.zip");
-            bool fromGitee = update.ReleasePage.Host == "gitee.com";
             string name = delta is null ? AssetName(update.Version) : DeltaAssetName(update.Version, delta.BaseVersion);
             long size = delta?.DownloadSize ?? update.DownloadSize;
             string hash = delta?.Sha256 ?? update.Sha256;
-            try
-            {
-                await DownloadAsync(http, size, hash, AssetUrl(update.Version, fromGitee, name), bundle, kind, progress, ct).ConfigureAwait(false);
-            }
-            catch (Exception error) when (!ct.IsCancellationRequested && IsEndpointFailure(error))
-            {
-                File.Delete(bundle);
-                await DownloadAsync(http, size, hash, AssetUrl(update.Version, !fromGitee, name), bundle, kind, progress, ct).ConfigureAwait(false);
-            }
+            await DownloadAsync(http, size, hash, AssetUrl(update.Version, name), bundle, kind, progress, ct).ConfigureAwait(false);
             var files = delta is null
                 ? await StageArchiveAsync(bundle, directory, update.Version, ct).ConfigureAwait(false)
                 : await StageDeltaArchiveAsync(bundle, directory, installDirectory!, update.Version, ct).ConfigureAwait(false);
@@ -389,7 +359,7 @@ internal static partial class UpdateService
     }
 
     private static UpdateRelease ReadRelease(JsonElement asset, Version version, string notesKey, string digestKey,
-        string? notes = null, bool fromGitee = false)
+        string? notes)
     {
         if (!TryReadAssetIdentity(asset, digestKey, out long length, out var hash))
             throw new InvalidDataException(T(
@@ -399,8 +369,7 @@ internal static partial class UpdateService
         if (string.IsNullOrWhiteSpace(notes)) notes = ReadString(asset, notesKey);
         if (string.IsNullOrWhiteSpace(notes)) notes = T("此版本没有附带更新日志。", "This version has no release notes.");
         if (notes.Length > MaxNotes) notes = notes[..MaxNotes];
-        var releasePage = fromGitee ? $"{GiteeRepository}/releases/tag/v{version}" : $"{Repository}/tag/v{version}";
-        return new UpdateRelease(version, notes, new Uri(releasePage), length, hash);
+        return new UpdateRelease(version, notes, new Uri($"{Repository}/tag/v{version}"), length, hash);
     }
 
     private static bool TryReadAssetIdentity(JsonElement asset, string digestKey, out long length, [NotNullWhen(true)] out string? hash)
@@ -430,8 +399,8 @@ internal static partial class UpdateService
 
     private static Version ReleaseVersion(Version version) => new(version.Major, version.Minor, Math.Max(0, version.Build));
     private static string AssetName(Version version) => $"YoloHelper-{version}-win-x64.zip";
-    private static Uri AssetUrl(Version version, bool fromGitee = false, string? name = null) =>
-        new($"{(fromGitee ? $"{GiteeRepository}/releases" : Repository)}/download/v{version}/{name ?? AssetName(version)}");
+    private static Uri AssetUrl(Version version, string? name = null) =>
+        new($"{Repository}/download/v{version}/{name ?? AssetName(version)}");
 
     private static HttpClient CreateHttpClient()
     {
@@ -442,11 +411,10 @@ internal static partial class UpdateService
 
     private static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri address, CancellationToken ct)
     {
-        bool fromGitee = address.Host == "gitee.com";
         for (int redirects = 0; redirects < 6; redirects++)
         {
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || address.UserInfo.Length != 0 ||
-                !IsTrustedUpdateAddress(address, fromGitee))
+                address.Host is not ("github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
                 throw new InvalidDataException(T("更新服务器返回了不受支持的地址。", "The update server returned an unsupported URL."));
 
             var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -460,15 +428,6 @@ internal static partial class UpdateService
         }
         throw new InvalidDataException(T("更新地址重定向失败。", "The update URL could not be redirected."));
     }
-
-    private static bool IsTrustedUpdateAddress(Uri address, bool fromGitee) => fromGitee
-        ? address.Host switch
-        {
-            "gitee.com" or "raw.giteeusercontent.com" => address.AbsolutePath.StartsWith(GiteeRepositoryPath, StringComparison.Ordinal),
-            "foruda.gitee.com" => address.AbsolutePath.StartsWith("/attach_file/", StringComparison.Ordinal),
-            _ => false
-        }
-        : address.Host is "github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com";
 
     private static async Task<JsonDocument> ReadMetadataAsync(HttpContent content, CancellationToken ct)
     {

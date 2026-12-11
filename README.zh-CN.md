@@ -4,7 +4,7 @@
 
 YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片和窗口实时识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
-Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases) · [查看使用说明](USER_GUIDE.md)
+Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
 
 ## 快速开始
 
@@ -89,7 +89,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 ![设置页，左侧有常规、更新与关于，右侧显示应用语言选项](docs/images/settings-zh.png)
 
 - 点左下角齿轮，再点菜单里的「设置」。在「常规」中选「跟随 Windows」「简体中文」或「English」。选择后自动保存，下次启动生效。
-- YoloHelper 启动时检查 GitHub 和 Gitee，直接提供能获取的最新版本，同版本优先从 Gitee 下载。更新弹窗按版本顺序显示本机尚未安装的各版日志。下载后会校验文件大小和 SHA-256。也可在齿轮菜单或设置页点「检查更新」。安装需要对程序文件夹有写入权限。
+- YoloHelper 启动时从 GitHub 检查最新版本。更新弹窗按版本顺序显示本机尚未安装的各版日志。下载后会校验文件大小和 SHA-256。也可在齿轮菜单或设置页点「检查更新」。安装需要对程序文件夹有写入权限。
 - 从 v1.20.0 起，有适配当前版本的增量包时，应用内更新只下载变化的程序文件。增量包不可用或校验失败时，会自动改用完整 ZIP。
 - 「关于」显示当前版本并提供 GitHub 项目链接。
 - 运行时可在 Windows 任务栏通知区域找到 YoloHelper 图标，也可以点上箭头查看隐藏图标。左键恢复窗口，右键可打开或退出。再次运行程序会切回已打开的窗口。
@@ -97,7 +97,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 
 如果更新提示有其他窗口正在运行，请先关闭多开的旧版窗口，再重试。
 
-应用内更新连不上时，可从任一可访问的发布站点下载安装包或便携 ZIP，复制到目标电脑手动升级。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
+应用内更新连不上时，可在能访问 GitHub 的电脑下载安装包或便携 ZIP，复制到目标电脑手动升级。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
 
 ## 应用内操作说明
 
@@ -118,13 +118,12 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 
 ## 发布更新
 
-使用 PowerShell 7.4+、.NET 10 SDK、GitHub CLI 和 Inno Setup 6.7.4，并将对应版本的 `ChineseSimplified.isl` 放进 Inno Setup 的 `Languages` 目录。首次配置时运行 `gh auth login`，再用下方命令将 Gitee 令牌保存到 Windows 凭据管理器。后续发布会复用凭据。[Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) · [Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)
+使用 PowerShell 7.4+、.NET 10 SDK、GitHub CLI 和 Inno Setup 6.7.4，并将对应版本的 `ChineseSimplified.isl` 放进 Inno Setup 的 `Languages` 目录。首次配置时运行 `gh auth login` 授权发布。[Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)
 
 ```powershell
-.\scripts\Sync-GiteeRelease.ps1 -StoreCredential
 .\scripts\Publish-Release.ps1
 ```
 
-更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。脚本生成安装包、便携 ZIP 和累计更新清单，并依次发布 GitHub 和 Gitee。文件保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时重跑同一命令即可复用构建结果并续传。
+更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。脚本生成安装包、便携 ZIP 和累计更新清单，发布到 GitHub 后校验公开下载。文件保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时重跑同一命令即可复用构建结果并续传。
 
 加 `-BuildOnly` 可仅生成本地发布文件。工具不在 PATH 时可用 `-Dotnet`、`-GitHubCli` 或 `-InnoSetupCompiler` 指定路径。

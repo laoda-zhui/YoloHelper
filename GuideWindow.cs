@@ -48,8 +48,8 @@ internal sealed class GuideWindow : DialogWindow
         AddSection(sections, T("语言和更新", "Language and updates"),
             T("点击左下角齿轮，再点菜单里的「设置」。在「常规」中选择应用语言，选择后自动保存，重启生效。在「关于」可以查看版本并打开 GitHub 项目主页。",
                 "Select the gear at the lower left, then Settings. Choose the app language under General. It is saved immediately and applied on restart. Open About to see the version and visit the GitHub project page."),
-            T("启动时检查 GitHub 和 Gitee。同版本优先从 Gitee 下载。也可点齿轮菜单或设置页中的「检查更新」。弹窗列出本机尚未安装的各版日志，点「下载并重启更新」直接安装最新版本。安装更新需要对程序文件夹有写入权限。",
-                "YoloHelper checks GitHub and Gitee at startup and prefers Gitee when both offer the same version. You can check manually in the gear menu or settings. Review the notes for the releases since your installed version, then choose Download and restart to install the newest one. Installing an update requires write access to the application folder."),
+            T("启动时从 GitHub 检查更新。也可点齿轮菜单或设置页中的「检查更新」。弹窗列出本机尚未安装的各版日志，点「下载并重启更新」直接安装最新版本。安装更新需要对程序文件夹有写入权限。",
+                "YoloHelper checks GitHub for updates at startup. You can check manually in the gear menu or settings. Review the notes for the releases since your installed version, then choose Download and restart to install the newest one. Installing an update requires write access to the application folder."),
             T("如果更新提示其他 YoloHelper 窗口正在运行，请关闭多开的旧版窗口后重试。",
                 "If an update reports that another YoloHelper window is running, close the extra windows from older versions and retry."));
 

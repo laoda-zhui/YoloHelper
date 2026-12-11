@@ -1,4 +1,4 @@
-# YoloHelper v1.21.5 使用说明
+# YoloHelper v1.21.6 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.21.5-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.21.5-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.5) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载并运行 `YoloHelper-1.21.6-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.21.6-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.6)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -45,7 +45,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 ### 软件更新
 
-启动时检查 GitHub 和 Gitee，选择能获取的最新版本。同一版本优先从 Gitee 下载。也可在齿轮菜单或设置页点「检查更新」。发现新版时，弹窗按版本顺序列出从本机版本起尚未安装的更新日志，点击「下载并重启更新」直接安装最新版本。下载后会校验大小和 SHA-256。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
+启动时从 GitHub 检查最新版本。也可在齿轮菜单或设置页点「检查更新」。发现新版时，弹窗按版本顺序列出从本机版本起尚未安装的更新日志，点击「下载并重启更新」直接安装最新版本。下载后会校验大小和 SHA-256。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
 
 在设置页的「关于」可以查看当前版本并打开 GitHub 项目主页。
 
@@ -55,9 +55,9 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 #### 应用内更新连不上
 
-旧版应用通过 GitHub 检查更新。旧版连不上 GitHub 时，请用下面的步骤手动升级一次，从 v1.11.0 起即可使用 Gitee 更新源。
+如果软件无法从 GitHub 检查或下载更新，可以按下面的步骤手动升级。
 
-1. 在能访问发布站点的电脑下载新版的 `YoloHelper-…-win-x64-setup.exe` 或便携 ZIP，再通过 U 盘或局域网传到目标电脑。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 在能访问 GitHub 的电脑下载新版的 `YoloHelper-…-win-x64-setup.exe` 或便携 ZIP，再通过 U 盘或局域网传到目标电脑。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
 2. 关闭旧版并运行安装包。如使用便携 ZIP，完整解压到一个新目录，再运行其中的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
 3. 确认新版「环境部署」显示原工作目录，再运行「环境检测」。新版可以继续使用原有项目、模型和 YOLO 环境。
 
@@ -166,4 +166,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 5. 选择自动左键或右键点击后，动作区底部会显示「避免鼠标冲突」，默认不勾选。勾选后，移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别预览会继续更新。
 6. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。实时识别停止后，同一位置的按钮会变为「继续」。点击后沿用原来的模型、目标窗口、识别区域、置信度和动作设置，包括「避免鼠标冲突」。若要更改设置，点「窗口实时识别」重新配置。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.21.5 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.5)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.21.6 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.6)

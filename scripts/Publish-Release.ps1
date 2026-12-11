@@ -57,6 +57,52 @@ function Get-AssetMetadata([string]$Directory) {
     $assets
 }
 
+function Assert-PublicGitHubAsset([Net.Http.HttpClient]$Http, [string]$Name, $Asset) {
+    $urlToGet = [uri]"https://github.com/$github/releases/download/$version/$Name"
+    $response = $null
+    $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(15))
+    try {
+        for ($redirect = 0; $redirect -lt 6; $redirect++) {
+            if (-not $urlToGet.IsAbsoluteUri -or $urlToGet.Scheme -ne 'https' -or
+                -not $urlToGet.IsDefaultPort -or $urlToGet.UserInfo -or $urlToGet.Host -notin @('github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com')) {
+                throw "Unexpected download URL or redirect for $Name."
+            }
+            $response = $http.GetAsync($urlToGet, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $timeout.Token).GetAwaiter().GetResult()
+            if ([int]$response.StatusCode -notin @(301, 302, 303, 307, 308)) { break }
+            if (-not $response.Headers.Location) { throw "Missing download redirect for $Name." }
+            $urlToGet = [uri]::new($urlToGet, $response.Headers.Location)
+            $response.Dispose()
+            $response = $null
+        }
+        if (-not $response -or [int]$response.StatusCode -ne 200) {
+            throw "Public download failed for $Name at $($urlToGet.Host) (HTTP $([int]$response.StatusCode))."
+        }
+        if ($null -ne $response.Content.Headers.ContentLength -and $response.Content.Headers.ContentLength -ne $Asset.size) {
+            throw "Unexpected public download size for $Name."
+        }
+        $body = $response.Content.ReadAsStreamAsync($timeout.Token).GetAwaiter().GetResult()
+        $hash = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)
+        try {
+            $buffer = [byte[]]::new(131072)
+            $size = 0L
+            while (($count = $body.ReadAsync($buffer, 0, $buffer.Length, $timeout.Token).GetAwaiter().GetResult()) -gt 0) {
+                $size += $count
+                if ($size -gt $Asset.size) { throw "Public download exceeds expected size for $Name." }
+                $hash.AppendData($buffer, 0, $count)
+            }
+            if ($size -ne $Asset.size -or [Convert]::ToHexString($hash.GetHashAndReset()).ToLowerInvariant() -cne $Asset.sha256) {
+                throw "Public download does not match the SHA-256 for $Name."
+            }
+        } finally {
+            $hash.Dispose()
+            $body.Dispose()
+        }
+    } finally {
+        if ($response) { $response.Dispose() }
+        $timeout.Dispose()
+    }
+}
+
 function Get-ReleaseDeltaAssets([string]$Directory) {
     $manifestFile = Get-Item -LiteralPath (Join-Path $Directory 'YoloHelper-update.json')
     if ($manifestFile -isnot [IO.FileInfo] -or $manifestFile.Length -gt 512KB) { throw 'Invalid update manifest file.' }
@@ -167,10 +213,6 @@ if (!$BuildOnly) {
     }
     $gh = (Get-Command -Name $GitHubCli -CommandType Application).Source
     Invoke-Gh @('auth', 'status', '--active', '--hostname', 'github.com') | Out-Null
-    if ([string]::IsNullOrWhiteSpace($env:GITEE_TOKEN)) {
-        . (Join-Path $PSScriptRoot 'GiteeCredential.ps1')
-        if (-not (Read-YoloHelperGiteeCredential)) { throw 'Save the Gitee token with Sync-GiteeRelease.ps1 -StoreCredential first.' }
-    }
     $latest = Get-LatestTag
     if ($latest) {
         if ($latest -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Unexpected GitHub Latest tag: $latest." }
@@ -339,6 +381,24 @@ if ($githubRelease.isDraft -or $latest -cne $version) {
     Invoke-Gh @('release', 'edit', $version, '--repo', $github, '--draft=false', '--latest') | Out-Host
 }
 if ((Get-LatestTag) -cne $version) { throw "GitHub Latest did not advance to $version." }
-Write-Host "GitHub published: https://github.com/$github/releases/tag/$version"
-& (Join-Path $PSScriptRoot 'Sync-GiteeRelease.ps1') -Version $version -ReleaseDirectory $directory -RequireInstaller -NonInteractive
-Write-Host "Gitee published: https://gitee.com/laodazhui/yolo-helper/releases/tag/$version"
+$handler = [Net.Http.HttpClientHandler]::new()
+$handler.AllowAutoRedirect = $false
+$http = [Net.Http.HttpClient]::new($handler)
+$http.Timeout = [Threading.Timeout]::InfiniteTimeSpan
+$http.DefaultRequestHeaders.UserAgent.ParseAdd('YoloHelper-Release/1.0')
+try {
+    foreach ($name in $assetNames) {
+        Assert-PublicGitHubAsset $http $name $assets[$name]
+        Write-Host "Verified GitHub $name · $($assets[$name].sha256)"
+    }
+} finally { $http.Dispose() }
+
+$publishedRefs = @{}
+foreach ($line in (Invoke-Git ls-remote origin $tag "$tag^{}")) {
+    $object, $ref = $line -split '\s+', 2
+    $publishedRefs[$ref] = $object
+}
+if (!$publishedRefs[$tag] -or ($publishedRefs["$tag^{}"] ?? $publishedRefs[$tag]) -cne $commit) {
+    throw "GitHub tag $version does not point to the verified release commit."
+}
+Write-Host "GitHub published and verified: https://github.com/$github/releases/tag/$version"
