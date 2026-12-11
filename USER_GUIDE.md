@@ -1,4 +1,4 @@
-# YoloHelper v1.21.1 使用说明
+# YoloHelper v1.21.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.21.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.21.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.1) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
+1. 下载并运行 `YoloHelper-1.21.2-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.21.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.2) · [Gitee 国内镜像](https://gitee.com/laodazhui/yolo-helper/releases)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和卸载安装版都会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -152,4 +152,4 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 5. 选择自动左键或右键点击后，动作区底部会显示「避免鼠标冲突」，默认不勾选。勾选后，移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别预览会继续更新。
 6. 按 `Ctrl+Alt+F12` 停止实时识别，也可回到 YoloHelper 点「停止」。实时识别停止后，同一位置的按钮会变为「继续」。点击后沿用原来的模型、目标窗口、识别区域、置信度和动作设置，包括「避免鼠标冲突」。若要更改设置，点「窗口实时识别」重新配置。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.21.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.21.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.21.2)

@@ -96,6 +96,8 @@ try {
         foreach ($file in (Get-ChildItem -LiteralPath $app -Recurse -File | Sort-Object FullName)) {
             if ($file.Extension -in '.pdb', '.pyc') { continue }
             $relative = [IO.Path]::GetRelativePath($app, $file.FullName).Replace('\', '/')
+            # The WebView2 SDK ships IntelliSense files that are not used at runtime.
+            if ($relative -cmatch '^Microsoft\.Web\.WebView2\.(Core|WinForms|Wpf)\.xml$') { continue }
             if ($relative -cnotmatch '^[a-zA-Z0-9._/-]+$') { throw "Invalid portable file path $relative." }
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "YoloHelper/$relative")
         }

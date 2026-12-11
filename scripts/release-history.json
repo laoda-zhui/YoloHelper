@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.2",
+    "notes": "- 修复旧版应用内更新拒绝 WebView2 开发文档的问题。腾讯问卷功能可以通过应用内更新安装。",
+    "notes_en": "- Fixed an update packaging issue where older clients rejected WebView2 development documentation. In-app updates can now install the embedded Tencent form."
+  },
+  {
     "version": "v1.21.1",
     "notes": "- 反馈与建议支持在 YoloHelper 内填写并提交腾讯问卷。已有草稿可自动带入问卷。\n- 问卷、复制草稿和 GitHub 入口无需先填写描述即可点击。",
     "notes_en": "- Fill in and submit the Tencent feedback questionnaire inside YoloHelper. Existing drafts are carried into the form.\n- The questionnaire, copy draft, and GitHub actions are available before entering a description."
