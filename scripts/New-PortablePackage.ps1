@@ -79,6 +79,17 @@ function New-PortableArchive([string]$stage) {
         'windowsdesktop-runtime-LICENSE.txt' = "$desktop/LICENSE"
     }
     $licenseDirectory = [IO.Directory]::CreateDirectory((Join-Path $app 'licenses')).FullName
+    $sourceInfo = @"
+YoloHelper $Version — AGPL-3.0-only
+
+Corresponding source, build scripts and installer recipe:
+https://github.com/laoda-zhui/YoloHelper/tree/$Version
+https://github.com/laoda-zhui/YoloHelper/archive/refs/tags/$Version.zip
+
+See YoloHelper-LICENSE.txt and YoloHelper-THIRD-PARTY-NOTICES.txt in this folder.
+The accompanying Ultralytics $upstreamVersion archive contains its upstream source and license.
+"@
+    [IO.File]::WriteAllText((Join-Path $licenseDirectory 'YoloHelper-SOURCE.txt'), $sourceInfo)
     foreach ($name in $licenses.Keys) {
         $source = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ $licenses[$name] } |
             Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
@@ -86,7 +97,8 @@ function New-PortableArchive([string]$stage) {
         [IO.File]::Copy($source, (Join-Path $licenseDirectory $name), $true)
     }
 
-    foreach ($name in @('coreclr.dll', 'licenses/Unicode-Pinyin.txt', 'Worker/runner.py', 'Worker/auto_annotation.py')) {
+    foreach ($name in @('coreclr.dll', 'licenses/Unicode-Pinyin.txt', 'Worker/runner.py', 'Worker/auto_annotation.py',
+        'licenses/YoloHelper-LICENSE.txt', 'licenses/YoloHelper-THIRD-PARTY-NOTICES.txt', 'licenses/YoloHelper-SOURCE.txt')) {
         if (!(Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) {
             throw "Required portable file $name is missing."
         }

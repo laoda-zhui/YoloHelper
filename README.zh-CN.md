@@ -116,6 +116,12 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 
 程序在受管 Miniconda 环境中使用 Ultralytics v8.4.230。Ultralytics 的许可证与源码随其压缩包提供。自动标注使用的权重许可证见模型仓库。[Ultralytics v8.4.230](https://github.com/ultralytics/ultralytics/tree/v8.4.230) · [YOLO-World](https://github.com/AILab-CVC/YOLO-World) · [EfficientSAM](https://github.com/yformer/EfficientSAM)
 
+## 开源协议
+
+YoloHelper 自有源码采用 **GNU Affero General Public License v3.0（AGPL-3.0-only）**，包括 Windows 程序、Python Worker、构建与安装脚本。可按协议使用、修改和分发，包括商业使用。分发修改版本时应按协议提供相应源码。若以修改版程序向用户提供网络交互，也须按第 13 条提供相应源码。[许可证正文](LICENSE)
+
+每个新发布的安装包和便携包在 `licenses/` 中提供许可文件和对应版本的源码链接，也可从 GitHub 发布页下载相同标签的源码。随包分发的依赖、按需下载的模型、项目标识和第三方素材各自保留其许可与权利。单独分发权重时，请查看模型来源的条款。[第三方许可声明](THIRD-PARTY-NOTICES.txt) · [正式版本](https://github.com/laoda-zhui/YoloHelper/releases)
+
 ## 发布更新
 
 使用 PowerShell 7.4+、.NET 10 SDK、GitHub CLI 和 Inno Setup 6.7.4，并将对应版本的 `ChineseSimplified.isl` 放进 Inno Setup 的 `Languages` 目录。首次配置时运行 `gh auth login` 授权发布。[Inno Setup 简体中文语言文件](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)

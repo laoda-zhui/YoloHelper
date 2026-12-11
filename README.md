@@ -10,6 +10,8 @@ YoloHelper is a desktop app for setting up YOLOv8, labeling images, exporting da
 
 [反馈与建议 / Feedback form](https://wj.qq.com/s2/29033510/x1u9/) · [GitHub Issues](https://github.com/laoda-zhui/YoloHelper/issues)
 
+YoloHelper 自有源码采用 GNU AGPL 3.0，新版发布页会提供对应源码。 YoloHelper source is licensed under GNU AGPL v3, with matching source linked from each new release. [AGPL-3.0-only](LICENSE) · [第三方许可 / Third-party notices](THIRD-PARTY-NOTICES.txt)
+
 ## 界面图解 / Illustrated walkthrough
 
 | 简体中文 | English |

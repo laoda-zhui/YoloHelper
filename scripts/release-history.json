@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.22.0",
+    "notes": "- YoloHelper 自有源码采用 AGPL-3.0-only 开源协议。安装包、便携包和更新包随附许可证、第三方声明和对应版本的源码链接。可在「设置 → 关于」打开许可文件。",
+    "notes_en": "- YoloHelper source is available under AGPL-3.0-only. The installer, portable package, and updates include the license, third-party notices, and matching source links. Open the license files from Settings → About."
+  },
+  {
     "version": "v1.21.7",
     "notes": "- 无法连接 GitHub 检查或下载更新时，提示可开启 Watt Toolkit（Steam++）的 GitHub 加速后重试，并提供工具下载链接。",
     "notes_en": "- If GitHub cannot be reached while checking for or downloading updates, YoloHelper offers a link to Watt Toolkit (Steam++) and explains how to retry with GitHub acceleration."

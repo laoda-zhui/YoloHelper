@@ -1,0 +1,63 @@
+YoloHelper third-party notices / 第三方许可声明
+
+The AGPL-3.0-only project license covers the YoloHelper source code. The
+components listed here retain their own licenses. See the license files
+and upstream notices identified below. Project branding and third-party
+media retain their respective rights.
+
+Bundled with the official Windows distributions / 随 Windows 版本分发
+
+- Ultralytics v8.4.230: GNU AGPL v3. The bundled ultralytics-8.4.230.zip
+  contains the upstream source and license. Read LICENSE inside that archive.
+  https://github.com/ultralytics/ultralytics/tree/v8.4.230
+- .NET, WPF and Windows Forms: MIT and applicable third-party notices.
+  See dotnet-runtime-LICENSE.txt, dotnet-runtime-THIRD-PARTY-NOTICES.txt
+  and windowsdesktop-runtime-LICENSE.txt in the licenses folder.
+  https://github.com/dotnet/runtime
+  https://github.com/dotnet/wpf/blob/main/THIRD-PARTY-NOTICES.TXT
+  https://github.com/dotnet/winforms/blob/main/THIRD-PARTY-NOTICES.TXT
+- Microsoft.Web.WebView2 SDK 1.0.4370.26: BSD 3-Clause terms and notices.
+  See WebView2-LICENSE.txt and WebView2-NOTICE.txt in the licenses folder.
+  https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26/License
+- Mandarin Pinyin data: Unicode License v3. See Unicode-Pinyin.txt for
+  the copyright notice, source archive and transformation details.
+  https://www.unicode.org/license.txt
+- Windows setup and uninstall: Inno Setup 6.7.4, Copyright (C) Jordan
+  Russell and Martijn Laan. The Simplified Chinese translation is
+  maintained by Zhenghan Yang (kira-96). Their licenses accompany setup.
+  https://jrsoftware.org/
+  https://github.com/jrsoftware/issrc/blob/is-6_7_4/license.txt
+  https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/blob/master/LICENSE
+
+Downloaded as needed / 按需下载
+
+- Ultralytics official pretrained YOLO weights: GNU AGPL v3 terms provided
+  by Ultralytics. Consult upstream licensing when redistributing weights.
+  https://github.com/ultralytics/assets/blob/main/LICENSE
+  https://www.ultralytics.com/license
+- OSAM 0.12.1: MIT. OSAM's converted EfficientSAM 10m model is listed as
+  Apache-2.0. The YOLO-World ONNX model is listed as GPL-3.0-only. See its
+  artifact manifest for the separate CLIP text encoder and other details.
+  https://pypi.org/project/osam/0.12.1/
+  https://github.com/wkentaro/efficient-sam/releases/tag/onnx-models-20231225
+  https://github.com/wkentaro/yolo-world-onnx/blob/959674c1f64095e78ee3d9bb246d01f2443caf35/ARTIFACTS.md
+- ONNX Runtime 1.23.2: MIT. ONNX: Apache-2.0. PyTorch and TorchVision:
+  BSD-style terms and the notices provided with the installed packages.
+  GPU packages can provide NVIDIA components under additional terms.
+  https://github.com/microsoft/onnxruntime/blob/v1.23.2/LICENSE
+  https://github.com/onnx/onnx/blob/main/LICENSE
+  https://github.com/pytorch/pytorch/blob/main/LICENSE
+  https://github.com/pytorch/vision/blob/main/LICENSE
+- Miniconda: Anaconda Miniconda terms and licenses of the included packages.
+  https://www.anaconda.com/legal/terms/miniconda
+- Windows and Microsoft Edge WebView2 Runtime are external system
+  dependencies and use their respective platform or supplier terms.
+  https://developer.microsoft.com/microsoft-edge/webview2/
+
+Documentation images / 文档图片
+
+The annotation and prediction examples use NASA's Eileen Collins portrait,
+image S99-00858, credited to NASA. NASA lists no known copyright restrictions
+for the photo. NASA media guidelines apply to its use.
+https://www.flickr.com/photos/nasacommons/16504233985/
+https://www.nasa.gov/nasa-brand-center/images-and-media/

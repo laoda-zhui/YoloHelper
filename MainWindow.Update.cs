@@ -96,6 +96,9 @@ public partial class MainWindow
 
     private void SettingsLanguage_DropDownClosed(object? sender, EventArgs e) => ScheduleUpdatePrompt();
 
+    private void OpenLicenses_Click(object sender, RoutedEventArgs e) =>
+        OpenInWindows(Path.Combine(AppContext.BaseDirectory, "licenses"));
+
     private void ProjectPage_Click(object sender, RoutedEventArgs e)
     {
         try

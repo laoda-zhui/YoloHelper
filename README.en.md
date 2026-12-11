@@ -118,6 +118,12 @@ dotnet publish .\YOLOStudio.csproj -c Release -r win-x64 --self-contained true -
 
 The app uses Ultralytics v8.4.230 in a managed Miniconda environment. The Ultralytics archive includes its source and license. See the model repositories for the automatic annotation weight licenses. [Ultralytics v8.4.230](https://github.com/ultralytics/ultralytics/tree/v8.4.230) · [YOLO-World](https://github.com/AILab-CVC/YOLO-World) · [EfficientSAM](https://github.com/yformer/EfficientSAM)
 
+## Open-source license
+
+YoloHelper source is licensed under **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. This includes the Windows application, Python workers, and build and installer scripts. The license permits use, modification, and redistribution, including commercial use. Provide corresponding source as required when distributing modified versions or when users interact with a modified version over a network under section 13. [License](LICENSE)
+
+New installers and portable packages include license files and a matching source link under `licenses/`. The GitHub release page also links to that version's tagged source. Dependencies, downloaded weights, project branding, and third-party media retain their own licenses and rights. Consult the model's license when redistributing weights. [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Releases](https://github.com/laoda-zhui/YoloHelper/releases)
+
 ## Publishing an update
 
 Use PowerShell 7.4 or later, the .NET 10 SDK, GitHub CLI, and Inno Setup 6.7.4. Place the matching `ChineseSimplified.isl` in Inno Setup's `Languages` directory. Run `gh auth login` once to authorize releases. [Inno Setup Simplified Chinese translation](https://github.com/jrsoftware/issrc/blob/is-6_7_4/Files/Languages/Unofficial/ChineseSimplified.isl)

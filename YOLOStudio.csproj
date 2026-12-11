@@ -12,10 +12,13 @@
     <PlatformTarget>x64</PlatformTarget>
     <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</WebView2NeverCopyLoaderDllToOutputDirectory>
     <AssemblyName>YoloHelper</AssemblyName>
-    <Version>1.21.7</Version>
+    <Version>1.22.0</Version>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
     <RootNamespace>YoloStudio</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="LICENSE" Link="licenses\YoloHelper-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="THIRD-PARTY-NOTICES.txt" Link="licenses\YoloHelper-THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" GeneratePathProperty="true" />
     <None Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Link="licenses\WebView2-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgMicrosoft_Web_WebView2)\NOTICE.txt" Link="licenses\WebView2-NOTICE.txt" CopyToPublishDirectory="PreserveNewest" />

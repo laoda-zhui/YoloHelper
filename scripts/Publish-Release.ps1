@@ -315,7 +315,10 @@ if (Test-Path -LiteralPath $directory) {
         $enPath = Join-Path $stage 'release-notes.en.md'
         [IO.File]::WriteAllText($zhPath, $zh, $utf8)
         [IO.File]::WriteAllText($enPath, $en, $utf8)
-        [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'), "## 简体中文`n`n$zh`n`n## English`n`n$en`n", $utf8)
+        $source = "https://github.com/$github/tree/$version"
+        $sourceZip = "https://github.com/$github/archive/refs/tags/$version.zip"
+        [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'),
+            "## 简体中文`n`n$zh`n`n## English`n`n$en`n`n[对应源码 / Corresponding source]($source) · [Source ZIP]($sourceZip) · [AGPL-3.0-only]($source/LICENSE)`n", $utf8)
         Copy-Item -LiteralPath (Join-Path $repo 'USER_GUIDE.md') -Destination $stage
         $baseReceipts = [ordered]@{}
         $manifest = @{

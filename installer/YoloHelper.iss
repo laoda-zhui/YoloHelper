@@ -55,6 +55,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#PayloadDir}\YoloHelper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PayloadDir}\ultralytics-*.zip"; DestDir: "{app}"; Flags: ignoreversion
+Source: "InnoSetup-LICENSE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "InnoSetup-Chinese-LICENSE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\YoloHelper"; Filename: "{app}\YoloHelper.exe"; WorkingDir: "{app}"

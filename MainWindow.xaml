@@ -743,6 +743,16 @@
                                 </Border>
                                 <Border Style="{StaticResource SettingsRow}">
                                     <DockPanel>
+                                        <Button Content="{l:Text Zh='打开许可文件', En='Open license files'}" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                Margin="16,0,0,0" Click="OpenLicenses_Click" />
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Text Zh='开源协议', En='Open-source license'}" FontWeight="SemiBold" />
+                                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="GNU AGPL-3.0-only" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
                                         <Button Content="{l:Text Zh='打开反馈', En='Open feedback'}" DockPanel.Dock="Right" VerticalAlignment="Center"
                                                 Margin="16,0,0,0" Click="Feedback_Click" />
                                         <StackPanel>
