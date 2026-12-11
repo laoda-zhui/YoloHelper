@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.7",
+    "notes": "- 无法连接 GitHub 检查或下载更新时，提示可开启 Watt Toolkit（Steam++）的 GitHub 加速后重试，并提供工具下载链接。",
+    "notes_en": "- If GitHub cannot be reached while checking for or downloading updates, YoloHelper offers a link to Watt Toolkit (Steam++) and explains how to retry with GitHub acceleration."
+  },
+  {
     "version": "v1.21.6",
     "notes": "- 软件发布和应用内更新统一使用 GitHub。支持增量更新，增量包不可用时自动改用完整包。",
     "notes_en": "- GitHub now handles releases and in-app updates. Incremental updates remain available, with a full-package fallback."

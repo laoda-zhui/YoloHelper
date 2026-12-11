@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -60,7 +61,7 @@ internal static partial class UpdateService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException(T("检查更新超时，请稍后重试。", "Checking for updates timed out. Please try again later."));
+            throw new TimeoutException(T("检查更新超时。", "Checking for updates timed out."));
         }
     }
 
@@ -90,15 +91,24 @@ internal static partial class UpdateService
     }
 
     private static bool IsEndpointFailure(Exception error) =>
-        error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException;
+        error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException or TimeoutException;
+
+    internal static bool IsGitHubUnavailable(Exception error) => error switch
+    {
+        HttpRequestException { StatusCode: null } => true,
+        HttpRequestException { StatusCode: HttpStatusCode code } => (int)code is 403 or 404 or 407 or 408 or 429 or >= 500 and < 600,
+        HttpIOException or SocketException or TimeoutException => true,
+        IOException { InnerException: { } cause } => IsGitHubUnavailable(cause),
+        _ => false,
+    };
 
     private static async Task<UpdateRelease?> CheckGitHubApiAsync(HttpClient http, Version currentVersion, CancellationToken ct)
     {
         using var apiResponse = await GetAsync(http, ReleaseApi, ct).ConfigureAwait(false);
         if (!apiResponse.IsSuccessStatusCode)
-            throw new InvalidOperationException(T(
-                $"无法读取 GitHub 发布信息（HTTP {(int)apiResponse.StatusCode}）。请稍后重试。",
-                $"Could not read the GitHub release (HTTP {(int)apiResponse.StatusCode}). Please try again later."));
+            throw new HttpRequestException(T(
+                $"无法读取 GitHub 发布信息（HTTP {(int)apiResponse.StatusCode}）。",
+                $"Could not read the GitHub release (HTTP {(int)apiResponse.StatusCode})."), null, apiResponse.StatusCode);
 
         using var api = await ReadMetadataAsync(apiResponse.Content, ct).ConfigureAwait(false);
         var release = api.RootElement;
@@ -249,7 +259,7 @@ internal static partial class UpdateService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new IOException(T($"下载更新包超时（{address.Host}）。", $"Downloading the update from {address.Host} timed out."));
+            throw new TimeoutException(T($"下载更新包超时（{address.Host}）。", $"Downloading the update from {address.Host} timed out."));
         }
     }
 

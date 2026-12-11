@@ -3,12 +3,19 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using YoloStudio.Services;
 
 namespace YoloStudio;
 
 internal sealed class UpdateDialog : DialogWindow
 {
+    internal const string AcceleratorDownloadUrl = "https://steampp.net/download";
+    internal static string AcceleratorLinkText => T("下载 Watt Toolkit", "Download Watt Toolkit");
+    internal static string GitHubHelp => T(
+        "无法从 GitHub 获取更新。可用 Watt Toolkit（Steam++）开启 GitHub 加速后重试。",
+        "Could not get the update from GitHub. Enable GitHub acceleration in Watt Toolkit (Steam++) and try again.");
+
     private readonly UpdateRelease release;
     private readonly Func<bool> hasUnfinishedAnnotation;
     private readonly Button install = new() { Content = T("下载并重启更新", "Download and restart") };
@@ -152,7 +159,7 @@ internal sealed class UpdateDialog : DialogWindow
         }
         catch (Exception error)
         {
-            status.Text = T($"更新未完成。{error.Message} 可重试或从发布页下载。", $"Could not finish the update. {error.Message} Try again or download it from the release page.");
+            ShowInstallFailure(error, downloadingPackage);
         }
         finally
         {
@@ -168,6 +175,32 @@ internal sealed class UpdateDialog : DialogWindow
             install.IsEnabled = true;
             cancel.Content = T("稍后", "Later");
             cancel.IsCancel = true;
+        }
+    }
+
+    private void ShowInstallFailure(Exception error, bool downloadingPackage)
+    {
+        if (downloadingPackage && UpdateService.IsGitHubUnavailable(error))
+        {
+            status.Text = GitHubHelp + " ";
+            var link = new Hyperlink(new Run(AcceleratorLinkText)) { NavigateUri = new Uri(AcceleratorDownloadUrl) };
+            link.SetResourceReference(ForegroundProperty, "Accent");
+            link.Click += (_, _) => OpenAcceleratorPage(this);
+            status.Inlines.Add(link);
+            status.Inlines.Add(new Run("\n" + error.Message));
+            return;
+        }
+        status.Text = T($"更新未完成。{error.Message} 可重试或从发布页下载。", $"Could not finish the update. {error.Message} Try again or download it from the release page.");
+    }
+
+    internal static void OpenAcceleratorPage(Window owner)
+    {
+        try { using var browser = Process.Start(new ProcessStartInfo(AcceleratorDownloadUrl) { UseShellExecute = true }); }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            MessageDialog.ShowNotice(owner, AcceleratorLinkText,
+                T($"无法打开浏览器。可手动访问 {AcceleratorDownloadUrl}。", $"Could not open the browser. Visit {AcceleratorDownloadUrl} manually."),
+                warning: true);
         }
     }
 

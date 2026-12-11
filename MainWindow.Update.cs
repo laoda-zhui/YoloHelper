@@ -145,7 +145,12 @@ public partial class MainWindow
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (manualUpdateRequested && !windowClosed)
+            if (manualUpdateRequested && !windowClosed && UpdateService.IsGitHubUnavailable(error))
+            {
+                if (MessageDialog.Confirm(this, title, $"{UpdateDialog.GitHubHelp}\n\n{error.Message}",
+                    UpdateDialog.AcceleratorLinkText, T("关闭", "Close"))) UpdateDialog.OpenAcceleratorPage(this);
+            }
+            else if (manualUpdateRequested && !windowClosed)
                 ShowError(T($"无法检查更新。{error.Message}", $"Could not check for updates. {error.Message}"), title);
         }
         finally
