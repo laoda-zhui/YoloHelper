@@ -768,7 +768,18 @@ public partial class MainWindow : Window
             if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
             if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
             if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别失败。", "Live prediction failed.");
-            if (!closeAfterOperation && showError) ShowError(error.Message, current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
+            if (!closeAfterOperation && showError)
+            {
+                if (current == Activity.Deploy)
+                {
+                    // Let queued setup log entries reach the UI before making the feedback draft.
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    if (!closeAfterOperation && MessageDialog.Confirm(this, T("环境部署失败", "Environment setup failed"),
+                        error.Message, T("反馈此问题", "Report this problem"), T("关闭", "Close")))
+                        new FeedbackDialog(DeployLog.Text) { Owner = this }.ShowDialog();
+                }
+                else ShowError(error.Message, current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
+            }
         }
         finally
         {

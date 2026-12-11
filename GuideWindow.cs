@@ -51,6 +51,12 @@ internal sealed class GuideWindow : DialogWindow
             T("启动时检查 GitHub 和 Gitee。同版本优先从 Gitee 下载。也可点齿轮菜单或设置页中的「检查更新」。弹窗列出本机尚未安装的各版日志，点「下载并重启更新」直接安装最新版本。安装更新需要对程序文件夹有写入权限。",
                 "YoloHelper checks GitHub and Gitee at startup and prefers Gitee when both offer the same version. You can check manually in the gear menu or settings. Review the notes for the releases since your installed version, then choose Download and restart to install the newest one. Installing an update requires write access to the application folder."));
 
+        AddSection(sections, T("反馈与建议", "Feedback & suggestions"),
+            T("从齿轮菜单或「设置 → 关于」打开「反馈与建议」。填写描述并检查预览，再复制草稿并打开腾讯问卷，将草稿粘贴到反馈内容栏提交。也可通过 GitHub 提交公开反馈，需要登录。",
+                "Open Feedback & suggestions from the gear menu or Settings → About. Describe your feedback and review the draft. Copy it and open the Tencent form, then paste it into the feedback field and submit. You can also sign in to GitHub to file a public issue."),
+            T("环境部署失败时可从错误弹窗进入。日志默认不附带。如果选择附带，请在提交前检查日志中是否有私人信息。",
+                "The environment setup error dialog also opens the feedback window. The setup log is excluded by default. If you include it, check for private information before submitting."));
+
         AddSection(sections, T("项目管理", "Manage projects"),
             T("点击左侧「项目」，可新建项目、查看完整路径、进入标注或训练，或直接打开项目文件和图片、训练、识别目录。新项目的中文名称会转换为拼音目录，界面保留原名称。",
                 "Select Projects in the sidebar to create a project, view its path, open annotation or training, and browse its files, images, and results. New folders use Pinyin for Chinese project names. The app displays the original names."),

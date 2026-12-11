@@ -8,6 +8,8 @@ YoloHelper is a desktop app for setting up YOLOv8, labeling images, exporting da
 
 [下载 Windows x64 安装包或便携 ZIP / Download for Windows x64](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [使用说明 / Chinese user guide](USER_GUIDE.md)
 
+[反馈与建议 / Feedback form](https://wj.qq.com/s2/29033510/x1u9/) · [GitHub Issues](https://github.com/laoda-zhui/YoloHelper/issues)
+
 ## 界面图解 / Illustrated walkthrough
 
 | 简体中文 | English |

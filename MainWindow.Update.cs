@@ -59,6 +59,12 @@ public partial class MainWindow
         await CheckForUpdatesAsync(manual: true);
     }
 
+    private async void Feedback_Click(object sender, RoutedEventArgs e)
+    {
+        await Dispatcher.Yield(DispatcherPriority.Input);
+        if (!windowClosed) new FeedbackDialog(currentModule: PageTitle.Text) { Owner = this }.ShowDialog();
+    }
+
     private void SyncSettingsLanguage()
     {
         var preference = Enum.IsDefined(settings.Language) ? settings.Language : UiLanguage.Windows;

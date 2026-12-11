@@ -7,7 +7,7 @@ namespace YoloStudio;
 
 internal sealed class MessageDialog : DialogWindow
 {
-    private MessageDialog(Window? owner, string title, string message, bool warning, string? confirmLabel)
+    private MessageDialog(Window? owner, string title, string message, bool warning, string? confirmLabel, string? dismissLabel = null)
     {
         Title = title;
         Width = 470;
@@ -33,7 +33,7 @@ internal sealed class MessageDialog : DialogWindow
 
         var dismiss = new Button
         {
-            Content = confirmLabel is null ? T("确定", "OK") : T("取消", "Cancel"),
+            Content = dismissLabel ?? (confirmLabel is null ? T("确定", "OK") : T("取消", "Cancel")),
             IsDefault = true,
             IsCancel = true,
             MinWidth = 84
@@ -89,6 +89,6 @@ internal sealed class MessageDialog : DialogWindow
     internal static void ShowNotice(Window? owner, string title, string message, bool warning = false) =>
         new MessageDialog(owner, title, message, warning, null).ShowDialog();
 
-    internal static bool Confirm(Window? owner, string title, string message, string confirmLabel) =>
-        new MessageDialog(owner, title, message, true, confirmLabel).ShowDialog() == true;
+    internal static bool Confirm(Window? owner, string title, string message, string confirmLabel, string? dismissLabel = null) =>
+        new MessageDialog(owner, title, message, true, confirmLabel, dismissLabel).ShowDialog() == true;
 }

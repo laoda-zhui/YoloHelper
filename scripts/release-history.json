@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.21.0",
+    "notes": "- 设置新增「反馈与建议」。可以预览含软件版本和 Windows 版本的草稿，复制后在腾讯问卷或 GitHub Issues 提交。\n- 部署失败弹窗新增「反馈此问题」，用户可预览并选择是否附带部署日志。",
+    "notes_en": "- Settings now includes Feedback & suggestions. Preview a draft with the app and Windows versions, then copy it into the Tencent form or GitHub Issues to submit.\n- The setup failure dialog includes a Report this problem button. You can choose to include the setup log and review it in the draft."
+  },
+  {
     "version": "v1.20.1",
     "notes": "- 训练期间可以选用已有模型进行图片识别或窗口实时识别。此时启动的识别使用 CPU，训练继续使用原设备。训练和识别可分别停止，训练完成时会保留正在使用的识别模型。\n- 从 v1.20.0 升级时可使用增量包。",
     "notes_en": "- Run image or live window prediction with an existing model while training. Prediction started during training uses the CPU, and training keeps its selected device. Stop each task independently. Training completion preserves the model in use for prediction.\n- An incremental package is available when updating from v1.20.0."
