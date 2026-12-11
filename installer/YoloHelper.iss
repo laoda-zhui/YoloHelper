@@ -15,6 +15,8 @@ AppVersion={#AppVersion}
 AppPublisher=YoloHelper
 AppPublisherURL=https://github.com/laoda-zhui/YoloHelper
 DefaultDirName={localappdata}\Programs\YoloHelper
+UsePreviousAppDir=yes
+DisableDirPage=no
 UninstallFilesDir={app}\uninstall
 UninstallDisplayIcon={app}\YoloHelper.exe
 PrivilegesRequired=lowest
@@ -36,8 +38,26 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [CustomMessages]
-english.NewerVersionInstalled=A newer version of YoloHelper is already in this folder. Use the latest installer to upgrade or reinstall.
-chinesesimplified.NewerVersionInstalled=此文件夹已安装较新版本的 YoloHelper。请使用最新版安装包升级或重新安装。
+english.UpgradeTitle=Upgrade YoloHelper
+chinesesimplified.UpgradeTitle=升级 YoloHelper
+english.UpgradeButton=&Upgrade
+chinesesimplified.UpgradeButton=升级(&U)
+english.RepairTitle=Repair YoloHelper
+chinesesimplified.RepairTitle=修复 YoloHelper
+english.RepairButton=&Repair
+chinesesimplified.RepairButton=修复(&R)
+english.KeepProjects=Your projects, datasets, models, and settings will be kept.
+chinesesimplified.KeepProjects=已有项目、数据集、模型和设置会保留。
+english.InstalledVersionLabel=Installed version: v%1
+chinesesimplified.InstalledVersionLabel=当前版本：v%1
+english.PackageVersionLabel=Installer version: v%1
+chinesesimplified.PackageVersionLabel=安装包版本：v%1
+english.InstallBlockedTitle=Installation blocked
+chinesesimplified.InstallBlockedTitle=无法继续安装
+english.NewerVersionInstalled=This folder contains a newer version of YoloHelper. Use an up-to-date installer.
+chinesesimplified.NewerVersionInstalled=此文件夹中的 YoloHelper 版本更高，请使用更新的安装包。
+english.UnreadableInstalledVersion=Setup could not read the version of YoloHelper.exe in this folder. Check that the file is readable or select another folder.
+chinesesimplified.UnreadableInstalledVersion=无法读取此文件夹中 YoloHelper.exe 的版本。请检查文件能否读取，或选择其他文件夹。
 english.UninstallOptionsTitle=Uninstall YoloHelper
 chinesesimplified.UninstallOptionsTitle=卸载 YoloHelper
 english.UninstallProjectChoice=Also delete my projects
@@ -67,18 +87,104 @@ Name: "{app}\Uninstall YoloHelper"; Filename: "{uninstallexe}"; WorkingDir: "{ap
 Filename: "{app}\YoloHelper.exe"; Description: "{cm:LaunchProgram,YoloHelper}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+type
+  TInstallAction = (iaInstall, iaUpgrade, iaRepair, iaDowngrade, iaUnreadable);
+
 var
   RemoveProjects: Boolean;
+  ReadyAction: TInstallAction;
+
+function GetInstallAction(var InstalledVersionText: String): TInstallAction;
+var
+  ExePath: String;
+  InstalledVersion, SetupVersion: Int64;
+  Comparison: Integer;
+begin
+  InstalledVersionText := '';
+  ExePath := AddBackslash(WizardDirValue()) + 'YoloHelper.exe';
+  if not GetPackedVersion(ExePath, InstalledVersion) then
+  begin
+    if FileExists(ExePath) then
+      Result := iaUnreadable
+    else
+      Result := iaInstall;
+    Exit;
+  end;
+
+  InstalledVersionText := VersionToStr(InstalledVersion);
+  if Copy(InstalledVersionText, Length(InstalledVersionText) - 1, 2) = '.0' then
+    SetLength(InstalledVersionText, Length(InstalledVersionText) - 2);
+  StrToVersion('{#AppVersion}', SetupVersion);
+  Comparison := ComparePackedVersion(SetupVersion, InstalledVersion);
+  if Comparison > 0 then
+    Result := iaUpgrade
+  else if Comparison = 0 then
+    Result := iaRepair
+  else
+    Result := iaDowngrade;
+end;
+
+function InstallBlockMessage(Action: TInstallAction): String;
+begin
+  Result := '';
+  case Action of
+    iaDowngrade: Result := CustomMessage('NewerVersionInstalled');
+    iaUnreadable: Result := CustomMessage('UnreadableInstalledVersion');
+  end;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  InstalledVersion, BlockMessage: String;
+begin
+  ReadyAction := GetInstallAction(InstalledVersion);
+  Result := FmtMessage(CustomMessage('PackageVersionLabel'), ['{#AppVersion}']);
+  if InstalledVersion <> '' then
+    Result := FmtMessage(CustomMessage('InstalledVersionLabel'), [InstalledVersion]) + NewLine + Result;
+
+  BlockMessage := InstallBlockMessage(ReadyAction);
+  if BlockMessage <> '' then
+    Result := Result + NewLine + NewLine + BlockMessage;
+  Result := Result + NewLine + NewLine + MemoDirInfo;
+  if MemoTasksInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoTasksInfo;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID <> wpReady then
+    Exit;
+
+  case ReadyAction of
+    iaUpgrade:
+      begin
+        WizardForm.PageNameLabel.Caption := CustomMessage('UpgradeTitle');
+        WizardForm.ReadyLabel.Caption := CustomMessage('KeepProjects');
+        WizardForm.NextButton.Caption := CustomMessage('UpgradeButton');
+      end;
+    iaRepair:
+      begin
+        WizardForm.PageNameLabel.Caption := CustomMessage('RepairTitle');
+        WizardForm.ReadyLabel.Caption := CustomMessage('KeepProjects');
+        WizardForm.NextButton.Caption := CustomMessage('RepairButton');
+      end;
+    iaDowngrade, iaUnreadable:
+      begin
+        WizardForm.PageNameLabel.Caption := CustomMessage('InstallBlockedTitle');
+        WizardForm.ReadyLabel.Caption := '';
+        WizardForm.NextButton.Enabled := False;
+      end;
+  end;
+end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  InstalledVersion, SetupVersion: Int64;
+  InstalledVersion: String;
 begin
-  Result := '';
-  if GetPackedVersion(ExpandConstant('{app}\YoloHelper.exe'), InstalledVersion) and
-     StrToVersion('{#AppVersion}', SetupVersion) and
-     (ComparePackedVersion(InstalledVersion, SetupVersion) > 0) then
-    Result := CustomMessage('NewerVersionInstalled');
+  Result := InstallBlockMessage(GetInstallAction(InstalledVersion));
+  if InstalledVersion <> '' then
+    Log('YoloHelper executable v' + InstalledVersion + '; installer v{#AppVersion}.');
 end;
 
 procedure ChooseUninstallOptions;

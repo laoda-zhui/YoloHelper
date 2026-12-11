@@ -1,4 +1,4 @@
-# YoloHelper v1.22.1 使用说明
+# YoloHelper v1.22.2 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.22.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.22.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.22.1)
+1. 下载并运行 `YoloHelper-1.22.2-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.22.2-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.22.2)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -24,7 +24,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 安装版可以从软件目录双击 `Uninstall YoloHelper`，也可以从 Windows 的已安装应用列表卸载。卸载默认保留项目。勾选「同时删除我创建的项目」并确认后，会永久删除当前工作目录内的项目图片、标注、导入的数据集、训练数据集副本、模型和报告。Python 环境、其它工作目录和单独保存到项目之外的文件会保留。
 
-从旧安装版升级时，在原安装目录运行一次新版安装包即可更新卸载入口。便携版可关闭程序后手动移除程序文件。
+用安装包升级或修复后，原安装目录会重新创建卸载入口。便携版可关闭程序后手动移除程序文件。
 
 ### RTX 5070 部署
 
@@ -58,7 +58,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 如果软件无法从 GitHub 检查或下载更新，可以点击错误提示中的「下载 Watt Toolkit」，安装后开启 GitHub 加速，再回到 YoloHelper 重试。也可以按下面的步骤手动升级。[Watt Toolkit（Steam++）下载](https://steampp.net/download)
 
 1. 在能访问 GitHub 的电脑下载新版的 `YoloHelper-…-win-x64-setup.exe` 或便携 ZIP，再通过 U 盘或局域网传到目标电脑。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
-2. 关闭旧版并运行安装包。如使用便携 ZIP，完整解压到一个新目录，再运行其中的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
+2. 关闭 YoloHelper 后运行安装包。安装包会默认沿用当前 Windows 账户登记的安装目录，并读取该目录下 `YoloHelper.exe` 的实际版本。确认页同时显示程序版本和安装包版本。安装包较新时点「升级」，同版可点「修复」以重建卸载入口和快捷方式，较旧时会阻止降级。如使用便携 ZIP，完整解压到一个新目录，再运行其中的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
 3. 确认新版「环境部署」显示原工作目录，再运行「环境检测」。新版可以继续使用原有项目、模型和 YOLO 环境。
 
 ### 反馈与建议
@@ -170,4 +170,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.22.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.22.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.22.2 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.22.2)

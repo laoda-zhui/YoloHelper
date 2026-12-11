@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.22.2",
+    "notes": "- Windows 安装包自动找到当前账户已有的安装目录，并读取实际程序版本。新版显示「升级」，同版可修复卸载入口，旧版会阻止降级。升级保留已有项目、数据集、模型和设置。",
+    "notes_en": "- The Windows installer detects the existing installation directory and reads the actual executable version. A newer installer offers Upgrade, the same version offers Repair, and an older installer blocks downgrades. Upgrades keep projects, datasets, models, and settings."
+  },
+  {
     "version": "v1.22.1",
     "notes": "- 在设置中新增「赞助与支持」，可用微信扫描应用内收款码自愿赞助。",
     "notes_en": "- Added Sponsor & support to Settings, with a WeChat Pay QR code for optional contributions."
