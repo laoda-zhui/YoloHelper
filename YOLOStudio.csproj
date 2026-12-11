@@ -10,6 +10,7 @@
     <ApplicationIcon>Assets\YoloHelper.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
+    <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</WebView2NeverCopyLoaderDllToOutputDirectory>
     <AssemblyName>YoloHelper</AssemblyName>
     <Version>1.21.1</Version>
     <RootNamespace>YoloStudio</RootNamespace>
