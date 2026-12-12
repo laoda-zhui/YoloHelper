@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using YoloStudio.Data;
 
@@ -46,8 +48,73 @@ internal static partial class YoloRunner
             .Where(name => !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl))
             .Distinct(StringComparer.Ordinal).ToArray() ?? [];
 
-    public static async Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window, Rect? region,
-        double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct)
+    public static Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window, Rect? region,
+        double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct) =>
+        RunLiveWorkerAsync(environment, device, model, confidence, triggerClass, status, async (source, predict, token) =>
+        {
+            bool? wasCapturing = null;
+            while (window.IsAvailable)
+            {
+                token.ThrowIfCancellationRequested();
+                bool captured = false;
+                LiveCaptureArea area = default;
+                long capturedAt = Environment.TickCount64;
+                if (window.IsForeground)
+                {
+                    using var stream = File.Create(source);
+                    captured = window.TryCaptureJpeg(stream, region, out area);
+                }
+                if (captured != wasCapturing)
+                {
+                    wasCapturing = captured;
+                    if (!captured)
+                        status(T("已暂停。请将选定窗口切到前台，保持内容可见。", "Paused. Bring the selected window to the front and keep it visible."));
+                }
+                if (captured)
+                {
+                    var frame = await predict(capturedAt).ConfigureAwait(false);
+                    if (region is not null)
+                        frame = frame with { Hits = frame.Hits.Select(area.ToClient)
+                            .Where(hit => double.IsFinite(hit.X) && double.IsFinite(hit.Y)).ToArray() };
+                    token.ThrowIfCancellationRequested();
+                    await onFrame(frame).ConfigureAwait(false);
+                }
+                await Task.Delay(captured ? 65 : 200, token).ConfigureAwait(false);
+            }
+            status(T("目标窗口已关闭。", "The target window closed."));
+        }, ct);
+
+    public static Task RunCameraAsync(EnvironmentStatus environment, string device, string model, double confidence,
+        Func<CancellationToken, Task<(BitmapSource Image, long Generation)>> getFrame, Action<string> status,
+        Func<LiveFrame, long, Task> onFrame, CancellationToken ct) =>
+        RunLiveWorkerAsync(environment, device, model, confidence, null, status, async (source, predict, token) =>
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                var (image, generation) = await getFrame(token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                long capturedAt = Environment.TickCount64;
+                // Keep the JPEG exchange bounded even for high-resolution cameras.
+                const int maxFrameDimension = 1280;
+                int dimension = Math.Max(image.PixelWidth, image.PixelHeight);
+                if (dimension > maxFrameDimension)
+                {
+                    double scale = maxFrameDimension / (double)dimension;
+                    image = new TransformedBitmap(image, new ScaleTransform(scale, scale));
+                }
+                var encoder = new JpegBitmapEncoder { QualityLevel = 85 };
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                using (var stream = File.Create(source)) encoder.Save(stream);
+                var frame = await predict(capturedAt).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                await onFrame(frame, generation).ConfigureAwait(false);
+            }
+        }, ct);
+
+    private static async Task RunLiveWorkerAsync(EnvironmentStatus environment, string device, string model,
+        double confidence, string? triggerClass, Action<string> status,
+        Func<string, Func<long, Task<LiveFrame>>, CancellationToken, Task> runSource, CancellationToken ct)
     {
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "live-" + NewId())).FullName;
         try
@@ -60,10 +127,14 @@ internal static partial class YoloRunner
                 Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py"), "live", "--model", weights, "--device", device,
                 "--image", source, "--output", output, "--confidence", confidence.ToString(CultureInfo.InvariantCulture)]);
             info.RedirectStandardInput = true;
+            info.StandardOutputEncoding = Encoding.UTF8;
+            info.StandardErrorEncoding = Encoding.UTF8;
             info.Environment["YOLO_CONFIG_DIR"] = Path.Combine(job, "ultralytics-settings");
             ct.ThrowIfCancellationRequested();
             using var worker = Process.Start(info) ?? throw new InvalidOperationException(T("无法启动实时识别。", "Could not start live prediction."));
             using var cancellation = ct.Register(StopWorker);
+            using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var token = session.Token;
             var errors = new Queue<string>();
             var readErrors = Task.Run(async () =>
             {
@@ -82,67 +153,63 @@ internal static partial class YoloRunner
 
             async Task<JsonElement> ReadEventAsync(string kind)
             {
-                while (await worker.StandardOutput.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
+                while (await worker.StandardOutput.ReadLineAsync(token).ConfigureAwait(false) is { } line)
                 {
                     if (!line.StartsWith(EventPrefix, StringComparison.Ordinal)) continue;
                     using var payload = JsonDocument.Parse(line.AsMemory(EventPrefix.Length));
                     if (payload.RootElement.GetProperty("kind").GetString() == kind)
                         return payload.RootElement.Clone();
                 }
+                throw await WorkerExitAsync().ConfigureAwait(false);
+            }
+
+            async Task<Exception> WorkerExitAsync()
+            {
                 await readErrors.ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                throw new InvalidOperationException(errors.Count == 0
+                return new InvalidOperationException(errors.Count == 0
                     ? T("实时识别进程已退出。", "The live prediction worker exited.")
                     : string.Join(Environment.NewLine, errors));
             }
 
-            try
+            async Task<LiveFrame> PredictAsync(long capturedAt)
+            {
+                token.ThrowIfCancellationRequested();
+                await worker.StandardInput.WriteLineAsync("frame".AsMemory(), token).ConfigureAwait(false);
+                await worker.StandardInput.FlushAsync(token).ConfigureAwait(false);
+                var data = await ReadEventAsync("frame").ConfigureAwait(false);
+                var hits = data.GetProperty("hits").Deserialize<LiveHit[]>(LiveJson)
+                    ?? throw new InvalidDataException(T("实时识别结果无效。", "Invalid live prediction results."));
+                using var image = File.OpenRead(output);
+                return new LiveFrame(ProjectImageFile.Decode(image), hits, capturedAt);
+            }
+
+            async Task RunSessionAsync()
             {
                 status(T("正在加载模型…", "Loading the model…"));
                 var ready = await ReadEventAsync("ready").ConfigureAwait(false);
                 if (triggerClass is not null && !ReadClasses(ready).Contains(triggerClass, StringComparer.Ordinal))
                     throw new InvalidOperationException(T("所选类别已不在当前模型里。请重新选择类别。", "The selected class is no longer in this model. Choose a class again."));
-                bool? wasCapturing = null;
-                while (window.IsAvailable)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (worker.HasExited) await ReadEventAsync("frame").ConfigureAwait(false);
-                    bool captured = false;
-                    LiveCaptureArea area = default;
-                    long capturedAt = Environment.TickCount64;
-                    if (window.IsForeground)
-                    {
-                        using var stream = File.Create(source);
-                        captured = window.TryCaptureJpeg(stream, region, out area);
-                    }
-                    if (captured != wasCapturing)
-                    {
-                        wasCapturing = captured;
-                        if (!captured)
-                            status(T("已暂停。请将选定窗口切到前台，保持内容可见。", "Paused. Bring the selected window to the front and keep it visible."));
-                    }
-                    if (captured)
-                    {
-                        await worker.StandardInput.WriteLineAsync("frame".AsMemory(), ct).ConfigureAwait(false);
-                        await worker.StandardInput.FlushAsync(ct).ConfigureAwait(false);
-                        var data = await ReadEventAsync("frame").ConfigureAwait(false);
-                        var hits = data.GetProperty("hits").Deserialize<LiveHit[]>(LiveJson)
-                            ?? throw new InvalidDataException(T("实时识别结果无效。", "Invalid live prediction results."));
-                        if (region is not null)
-                            hits = hits.Select(area.ToClient).Where(hit => double.IsFinite(hit.X) && double.IsFinite(hit.Y)).ToArray();
-                        using var image = File.OpenRead(output);
-                        var frame = new LiveFrame(ProjectImageFile.Decode(image), hits, capturedAt);
-                        ct.ThrowIfCancellationRequested();
-                        await onFrame(frame).ConfigureAwait(false);
-                    }
-                    await Task.Delay(captured ? 65 : 200, ct).ConfigureAwait(false);
-                }
-                status(T("目标窗口已关闭。", "The target window closed."));
+                await runSource(source, PredictAsync, token).ConfigureAwait(false);
+            }
+
+            var exited = worker.WaitForExitAsync();
+            try
+            {
+                var running = RunSessionAsync();
+                // Stop a source awaiting frames if its worker exits independently.
+                if (await Task.WhenAny(running, exited).ConfigureAwait(false) == exited)
+                    session.Cancel();
+                await running.ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is OperationCanceledException or IOException && (ct.IsCancellationRequested || exited.IsCompletedSuccessfully))
+            {
+                throw await WorkerExitAsync().ConfigureAwait(false);
             }
             finally
             {
                 StopWorker();
-                await worker.WaitForExitAsync().ConfigureAwait(false);
+                await exited.ConfigureAwait(false);
                 await readErrors.ConfigureAwait(false);
             }
         }

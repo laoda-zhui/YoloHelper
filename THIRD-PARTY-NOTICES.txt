@@ -16,6 +16,13 @@ Bundled with the official Windows distributions / 随 Windows 版本分发
   https://github.com/dotnet/runtime
   https://github.com/dotnet/wpf/blob/main/THIRD-PARTY-NOTICES.TXT
   https://github.com/dotnet/winforms/blob/main/THIRD-PARTY-NOTICES.TXT
+- Microsoft.Windows.SDK.NET.Ref: the Windows SDK projection is redistributed
+  unmodified under the Microsoft Windows SDK License Terms.
+  https://aka.ms/WinSDKLicenseURL
+  https://learn.microsoft.com/en-us/legal/windows-sdk/redist#microsoftwindowssdknetref
+- C#/WinRT 2.2.0 runtime: MIT. See CsWinRT-LICENSE.txt and
+  CsWinRT-NOTICE.txt in the licenses folder.
+  https://www.nuget.org/packages/Microsoft.Windows.CsWinRT/2.2.0
 - Microsoft.Web.WebView2 SDK 1.0.4370.26: BSD 3-Clause terms and notices.
   See WebView2-LICENSE.txt and WebView2-NOTICE.txt in the licenses folder.
   https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26/License

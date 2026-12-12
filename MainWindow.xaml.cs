@@ -16,7 +16,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, DeleteProject, DeleteTrainingRun, ImportDataset }
+    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -72,6 +72,7 @@ public partial class MainWindow : Window
             windowClosed = true;
             successToastTimer.Stop();
             updateCheck?.Cancel();
+            cameraRefresh?.Cancel();
         };
         Navigate("deploy");
     }
@@ -126,6 +127,7 @@ public partial class MainWindow : Window
 
     private void Navigate(string page)
     {
+        if (page != "predict") CloseCameraPanel();
         var workbench = page == "label";
         if (workbench && LabelPage.Visibility == Visibility.Collapsed && predictionOperation is null &&
             activity is (Activity.None or Activity.Verify))
@@ -702,10 +704,10 @@ public partial class MainWindow : Window
 
     private async Task DoAsync(Activity current, Func<CancellationToken, Task> perform, bool showError = true)
     {
-        bool prediction = current is Activity.Predict or Activity.LivePredict;
+        bool prediction = current is Activity.Predict or Activity.LivePredict or Activity.CameraPredict;
         bool canStart = current switch
         {
-            Activity.Predict or Activity.LivePredict => CanStartPrediction,
+            Activity.Predict or Activity.LivePredict or Activity.CameraPredict => CanStartPrediction,
             Activity.Train => CanStartTraining,
             _ => !IsBusy
         };
@@ -728,7 +730,7 @@ public partial class MainWindow : Window
         }
         if (!prediction || operation is null) StatusLine.Text = current switch
         {
-            Activity.Deploy or Activity.Verify or Activity.LivePredict => "",
+            Activity.Deploy or Activity.Verify or Activity.LivePredict or Activity.CameraPredict => "",
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
             Activity.ImportDataset => T("正在导入数据集。", "Importing the dataset."),
             Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
@@ -757,6 +759,9 @@ public partial class MainWindow : Window
             if (current == Activity.LivePredict)
                 PredictDetails.Text = T("实时识别已停止。可点击「继续」沿用本次设置。",
                     "Live prediction stopped. Select Resume to reuse these settings.");
+            if (current == Activity.CameraPredict)
+                CameraStatus.Text = T("摄像头已关闭。可点击「继续」沿用本次设置。",
+                    "Camera closed. Select Resume to reuse these settings.");
         }
         catch (Exception error)
         {
@@ -768,6 +773,8 @@ public partial class MainWindow : Window
             if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
             if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
             if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别失败。", "Live prediction failed.");
+            if (current == Activity.CameraPredict)
+                CameraStatus.Text = T($"摄像头实时识别已停止。{error.Message}", $"Live camera prediction stopped. {error.Message}");
             if (!closeAfterOperation && showError)
             {
                 if (current == Activity.Deploy)
@@ -860,7 +867,9 @@ public partial class MainWindow : Window
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = predictionReady;
         PredictButton.IsEnabled = predictionReady && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
+        CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         SavePrediction.IsEnabled = predictionReady && resultPath is not null;
+        RefreshCameraControls();
 
         var (title, detail) = activity switch
         {

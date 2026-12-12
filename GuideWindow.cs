@@ -105,6 +105,12 @@ internal sealed class GuideWindow : DialogWindow
             T("选择自动左键或右键点击后，可勾选默认关闭的「避免鼠标冲突」。移动鼠标、滚动或按住鼠标键时会跳过自动点击，鼠标空闲约 350 毫秒后恢复触发。识别预览会继续更新。",
                 "Choose an automatic left or right click to see the optional Avoid mouse conflicts checkbox. It is off by default. When enabled, automatic clicks pause while you move the mouse, scroll, or hold a mouse button. They can trigger again after about 350 ms of idle time. The detection preview continues to update."),
             T("窗口实时识别的「停止」和「继续」共用一个按键位置，会随状态切换。停止后点「继续」可沿用本次设置，包括「避免鼠标冲突」。", "Live window prediction uses one button that switches between Stop and Resume. After stopping, select Resume to reuse the current settings, including Avoid mouse conflicts."));
+
+        AddSection(sections, T("摄像头实时识别", "Live camera prediction"),
+            T("在「图片识别」选择模型并打开「摄像头实时识别」。选择摄像头和置信度，再点「开始识别」。置信度默认为 0.40，范围是 0 到 1。",
+                "Choose a model on the Image prediction page and open Live camera prediction. Select a camera and confidence threshold, then select Start prediction. The threshold ranges from 0 to 1 and defaults to 0.40."),
+            T("插入新设备后点「刷新」。识别中可直接切换摄像头，沿用模型和置信度。点击「停止」或离开识别页会释放摄像头，回来后可用上次设置继续。",
+                "Select Refresh after connecting a new device. Switch cameras during prediction while keeping the model and confidence threshold. Stopping or leaving the page releases the camera. Resume to reuse the same settings."));
     }
 
     private static void AddSection(Panel parent, string title, params string[] paragraphs)

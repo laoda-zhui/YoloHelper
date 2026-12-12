@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.23.0",
+    "notes": "- 「图片识别」新增摄像头实时识别，可使用训练历史或本地权重，设置置信度并查看带标注的实时画面。\n- 支持切换内置、USB 和 Windows 可识别的虚拟摄像头。识别中可以切换设备并沿用当前模型。停止或离开识别页时释放摄像头。",
+    "notes_en": "- Added live camera prediction to Image prediction. Select a trained or local model, set its confidence threshold, and view annotated camera frames.\n- Switch between built-in, USB, and Windows-compatible virtual cameras during prediction without reloading the model. Stopping or leaving the page releases the camera."
+  },
+  {
     "version": "v1.22.3",
     "notes": "- 检测到当前账户已安装 YoloHelper 时，安装包直接进入「升级」或「修复」确认页，显示原目录和实际版本。\n- 从安装目录启动时，同步 Windows「已安装的应用」中的版本，修复热更新后系统仍显示旧版本的问题。",
     "notes_en": "- When YoloHelper is already installed for the current account, Setup opens directly to the Upgrade or Repair confirmation and shows the existing directory and actual version.\n- Starting YoloHelper from its registered installation directory refreshes the Windows Installed Apps version, including after in-app updates."

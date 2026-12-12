@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [English](README.en.md)
 
-YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images and live windows. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
+YoloHelper is a Windows desktop app for setting up YOLOv8, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images, live windows, and cameras. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
 Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Chinese user guide](USER_GUIDE.md)
 
@@ -81,6 +81,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
 3. If the selected history model belongs to a project, the result is stored in that project's `predictions` folder. Selecting local weights stores the result in the workspace's `predictions` folder. Use **Save result image** to save a copy anywhere.
 4. Open **Live window prediction** and use the mouse icon to pick a target on the screen. Use **Select region** to draw a box around the part of the window you want to detect. Set the confidence threshold from 0 to 1. After a simulated mouse click, the system pointer immediately returns to its original position. Prediction runs while the full target window is visible in the foreground. The Stop and Resume button switches in place based on the current state, so you can continue with the same settings after stopping. Press `Ctrl+Alt+F12` to stop. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
+5. Open **Live camera prediction**, choose a Windows camera and confidence threshold, then select **Start prediction**. You can switch cameras during prediction and resume with the same settings after stopping. [Live camera instructions in Chinese](USER_GUIDE.md#摄像头实时识别)
 
 ## Settings
 

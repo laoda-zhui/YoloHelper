@@ -97,7 +97,8 @@ The accompanying Ultralytics $upstreamVersion archive contains its upstream sour
         [IO.File]::Copy($source, (Join-Path $licenseDirectory $name), $true)
     }
 
-    foreach ($name in @('coreclr.dll', 'licenses/Unicode-Pinyin.txt', 'Worker/runner.py', 'Worker/auto_annotation.py',
+    foreach ($name in @('coreclr.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll',
+        'licenses/CsWinRT-LICENSE.txt', 'licenses/CsWinRT-NOTICE.txt', 'licenses/Unicode-Pinyin.txt', 'Worker/runner.py', 'Worker/auto_annotation.py',
         'licenses/YoloHelper-LICENSE.txt', 'licenses/YoloHelper-THIRD-PARTY-NOTICES.txt', 'licenses/YoloHelper-SOURCE.txt')) {
         if (!(Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) {
             throw "Required portable file $name is missing."

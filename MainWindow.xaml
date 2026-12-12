@@ -644,23 +644,73 @@
                             <ComboBox x:Name="History" DisplayMemberPath="DisplayName" SelectionChanged="History_Changed" AutomationProperties.Name="{l:Text Zh='历史模型', En='Model history'}" />
                         </DockPanel>
                         <TextBlock x:Name="ModelPathHint" Style="{StaticResource Hint}" Text="{l:Text Zh='从训练历史选择一个模型，或指定本地 .pt 文件。', En='Choose a model from training history or browse for a local .pt file.'}" />
-                        <WrapPanel Margin="0,9,0,0">
+                        <WrapPanel x:Name="ImagePredictionActions" Margin="0,9,0,0">
                             <Button x:Name="PictureButton" Content="{l:Text Zh='选择图片', En='Choose image'}" Click="Picture_Click" Margin="0,0,8,0" />
                             <Button x:Name="PredictButton" Content="{l:Text Zh='开始识别', En='Run prediction'}" Style="{StaticResource PrimaryButton}" Click="Predict_Click" Margin="0,0,8,0" />
                             <Button x:Name="StopPredict" Content="{l:Text Zh='停止', En='Stop'}" Click="StopPredict_Click" IsEnabled="False" Margin="0,0,8,0" />
                             <Button x:Name="SavePrediction" Content="{l:Text Zh='保存结果图', En='Save result image'}" Click="SavePrediction_Click" IsEnabled="False" Margin="0,0,8,0" />
-                            <Button x:Name="LivePredictButton" Content="{l:Text Zh='窗口实时识别', En='Live window prediction'}" Click="LivePredict_Click" IsEnabled="False" />
+                            <Button x:Name="LivePredictButton" Content="{l:Text Zh='窗口实时识别', En='Live window prediction'}" Click="LivePredict_Click" Margin="0,0,8,0" IsEnabled="False" />
+                            <Button x:Name="CameraPredictButton" Content="{l:Text Zh='摄像头实时识别', En='Live camera prediction'}" Click="CameraPredict_Click" IsEnabled="False" />
                         </WrapPanel>
                         <TextBlock x:Name="PredictDetails" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                        <StackPanel x:Name="CameraPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="{l:Text Zh='返回图片识别', En='Back to image prediction'}"
+                                        Click="CloseCamera_Click" Margin="8,0,0,0" />
+                                <TextBlock Text="{l:Text Zh='摄像头实时识别', En='Live camera prediction'}"
+                                           Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{l:Text Zh='摄像头设备', En='Camera device'}" Margin="0,0,0,4" />
+                                    <DockPanel>
+                                        <Button x:Name="RefreshCamerasButton" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                                Content="{l:Text Zh='刷新', En='Refresh'}" Click="RefreshCameras_Click" />
+                                        <ComboBox x:Name="CameraDevices" DisplayMemberPath="DisplayName" SelectionChanged="CameraDevices_Changed"
+                                                  AutomationProperties.Name="{l:Text Zh='摄像头设备', En='Camera device'}" />
+                                    </DockPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                                    <TextBlock Text="{l:Text Zh='置信度阈值（0–1）', En='Confidence threshold (0–1)'}" Margin="0,0,0,4" />
+                                    <DockPanel>
+                                        <Button x:Name="CameraActionButton" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                                MinWidth="100" Style="{StaticResource PrimaryButton}" Click="CameraAction_Click" />
+                                        <TextBox x:Name="CameraConfidence" Text="0.40" Width="70" TextAlignment="Center"
+                                                 AutomationProperties.Name="{l:Text Zh='置信度阈值（0–1）', En='Confidence threshold (0–1)'}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="CameraStatus" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                            <WrapPanel>
+                                <Button x:Name="RetryCameraButton" Visibility="Collapsed" Margin="0,8,8,0"
+                                        Content="{l:Text Zh='重试摄像头', En='Retry camera'}" Click="RetryCamera_Click" />
+                                <Button x:Name="CameraPrivacyButton" Visibility="Collapsed" Margin="0,8,0,0"
+                                        Content="{l:Text Zh='打开摄像头隐私设置', En='Open camera privacy settings'}" Click="CameraPrivacy_Click" />
+                            </WrapPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <Border Grid.Row="1" Margin="0,12,0,0" Background="#EDF1F7" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="8" Padding="8">
                     <Grid>
-                        <Image x:Name="PredictionImage" Stretch="Uniform" />
-                        <StackPanel x:Name="NoPrediction" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" />
-                            <TextBlock Text="{l:Text Zh='选择图片开始识别', En='Choose an image to run prediction'}" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,9,0,0" />
-                        </StackPanel>
+                        <Grid x:Name="ImagePredictionPreview">
+                            <Image x:Name="PredictionImage" Stretch="Uniform" />
+                            <StackPanel x:Name="NoPrediction" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{l:Text Zh='选择图片开始识别', En='Choose an image to run prediction'}" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,9,0,0" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid x:Name="CameraPreview" Visibility="Collapsed">
+                            <Image x:Name="CameraImage" Stretch="Uniform"
+                                   AutomationProperties.Name="{l:Text Zh='摄像头识别结果', En='Camera prediction result'}" />
+                            <StackPanel x:Name="NoCameraFrame" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{l:Text Zh='摄像头画面将在此显示', En='Camera video will appear here'}"
+                                           FontWeight="SemiBold" FontSize="18" Margin="0,9,0,0" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </Border>
             </Grid>
