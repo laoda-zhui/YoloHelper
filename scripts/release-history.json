@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.22.3",
+    "notes": "- 检测到当前账户已安装 YoloHelper 时，安装包直接进入「升级」或「修复」确认页，显示原目录和实际版本。\n- 从安装目录启动时，同步 Windows「已安装的应用」中的版本，修复热更新后系统仍显示旧版本的问题。",
+    "notes_en": "- When YoloHelper is already installed for the current account, Setup opens directly to the Upgrade or Repair confirmation and shows the existing directory and actual version.\n- Starting YoloHelper from its registered installation directory refreshes the Windows Installed Apps version, including after in-app updates."
+  },
+  {
     "version": "v1.22.2",
     "notes": "- Windows 安装包自动找到当前账户已有的安装目录，并读取实际程序版本。新版显示「升级」，同版可修复卸载入口，旧版会阻止降级。升级保留已有项目、数据集、模型和设置。",
     "notes_en": "- The Windows installer detects the existing installation directory and reads the actual executable version. A newer installer offers Upgrade, the same version offers Repair, and an older installer blocks downgrades. Upgrades keep projects, datasets, models, and settings."

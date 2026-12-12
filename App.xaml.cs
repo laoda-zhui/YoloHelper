@@ -47,6 +47,7 @@ public partial class App : Application
             return;
         }
 
+        InstalledAppRegistration.SyncCurrentVersion();
         instance.Listen(() => Dispatcher.InvokeAsync(ActivateMainWindow, DispatcherPriority.ApplicationIdle));
         trayIcon = new TrayIcon(ActivateMainWindow, () => MainWindow?.Close());
 

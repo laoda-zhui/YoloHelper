@@ -7,9 +7,10 @@
 #ifndef OutputDir
   #error OutputDir must be defined
 #endif
+#define YoloHelperAppId "{{E5770C82-3D28-46A9-95DA-F46972D4288A}"
 
 [Setup]
-AppId={{E5770C82-3D28-46A9-95DA-F46972D4288A}
+AppId={#YoloHelperAppId}
 AppName=YoloHelper
 AppVersion={#AppVersion}
 AppPublisher=YoloHelper
@@ -17,7 +18,9 @@ AppPublisherURL=https://github.com/laoda-zhui/YoloHelper
 DefaultDirName={localappdata}\Programs\YoloHelper
 UsePreviousAppDir=yes
 DisableDirPage=no
+AlwaysShowDirOnReadyPage=yes
 UninstallFilesDir={app}\uninstall
+UninstallDisplayName=YoloHelper
 UninstallDisplayIcon={app}\YoloHelper.exe
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
@@ -40,10 +43,14 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 [CustomMessages]
 english.UpgradeTitle=Upgrade YoloHelper
 chinesesimplified.UpgradeTitle=升级 YoloHelper
+english.UpgradeDescription=Upgrade the existing copy in this folder.
+chinesesimplified.UpgradeDescription=在原目录升级已安装的 YoloHelper。
 english.UpgradeButton=&Upgrade
 chinesesimplified.UpgradeButton=升级(&U)
 english.RepairTitle=Repair YoloHelper
 chinesesimplified.RepairTitle=修复 YoloHelper
+english.RepairDescription=Restore app files and shortcuts for the installed version.
+chinesesimplified.RepairDescription=修复当前版本的程序文件、卸载入口和快捷方式。
 english.RepairButton=&Repair
 chinesesimplified.RepairButton=修复(&R)
 english.KeepProjects=Your projects, datasets, models, and settings will be kept.
@@ -92,7 +99,26 @@ type
 
 var
   RemoveProjects: Boolean;
+  MaintainRegisteredCopy: Boolean;
   ReadyAction: TInstallAction;
+
+procedure InitializeWizard;
+var
+  RegisteredDir, UninstallKey: String;
+begin
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' +
+    ExpandConstant('{#YoloHelperAppId}') + '_is1';
+  MaintainRegisteredCopy :=
+    RegQueryStringValue(HKCU, UninstallKey, 'Inno Setup: App Path', RegisteredDir) and
+    (CompareText(AddBackslash(RegisteredDir), AddBackslash(WizardDirValue())) = 0) and
+    FileExists(AddBackslash(WizardDirValue()) + 'YoloHelper.exe');
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := MaintainRegisteredCopy and
+    ((PageID = wpWelcome) or (PageID = wpSelectDir) or (PageID = wpSelectTasks));
+end;
 
 function GetInstallAction(var InstalledVersionText: String): TInstallAction;
 var
@@ -159,19 +185,24 @@ begin
   case ReadyAction of
     iaUpgrade:
       begin
+        WizardForm.Caption := CustomMessage('UpgradeTitle');
         WizardForm.PageNameLabel.Caption := CustomMessage('UpgradeTitle');
+        WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpgradeDescription');
         WizardForm.ReadyLabel.Caption := CustomMessage('KeepProjects');
         WizardForm.NextButton.Caption := CustomMessage('UpgradeButton');
       end;
     iaRepair:
       begin
+        WizardForm.Caption := CustomMessage('RepairTitle');
         WizardForm.PageNameLabel.Caption := CustomMessage('RepairTitle');
+        WizardForm.PageDescriptionLabel.Caption := CustomMessage('RepairDescription');
         WizardForm.ReadyLabel.Caption := CustomMessage('KeepProjects');
         WizardForm.NextButton.Caption := CustomMessage('RepairButton');
       end;
     iaDowngrade, iaUnreadable:
       begin
         WizardForm.PageNameLabel.Caption := CustomMessage('InstallBlockedTitle');
+        WizardForm.PageDescriptionLabel.Caption := '';
         WizardForm.ReadyLabel.Caption := '';
         WizardForm.NextButton.Enabled := False;
       end;
