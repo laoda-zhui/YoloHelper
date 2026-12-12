@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading.Channels;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Windows.Devices.Enumeration;
@@ -35,16 +34,9 @@ internal sealed class CameraCapture : ICameraCapture
     // A timed-out WinRT open can still be unwinding after its caller has returned.
     private static readonly SemaphoreSlim CaptureSlot = new(1, 1);
 
-    // Queue a signal only. Acquire the latest frame when the inference loop can consume it.
-    private readonly Channel<bool> frames = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
-    {
-        FullMode = BoundedChannelFullMode.DropOldest,
-        SingleReader = true
-    });
     private readonly MediaCapture capture;
     private readonly MediaFrameReader reader;
     private byte[] pixels = [];
-    private CameraCaptureException? failure;
     private TimeSpan? previousTimestamp;
     private int disposed;
 
@@ -52,8 +44,6 @@ internal sealed class CameraCapture : ICameraCapture
     {
         this.capture = capture;
         this.reader = reader;
-        capture.Failed += CaptureFailed;
-        reader.FrameArrived += FrameArrived;
     }
 
     public static async Task<IReadOnlyList<CameraDevice>> ListAsync(CancellationToken ct)
@@ -195,10 +185,12 @@ internal sealed class CameraCapture : ICameraCapture
         timeout.CancelAfter(FrameTimeout);
         try
         {
-            while (await frames.Reader.WaitToReadAsync(timeout.Token).ConfigureAwait(false))
+            // Poll only while a sample is requested. Removing native WinRT event handlers
+            // during shutdown can cause an access violation in MediaCapture.remove_Failed.
+            for (var first = true; ; first = false)
             {
-                frames.Reader.TryRead(out _);
-                if (Volatile.Read(ref failure) is { } error) throw error;
+                if (!first) await Task.Delay(16, timeout.Token).ConfigureAwait(false);
+                timeout.Token.ThrowIfCancellationRequested();
                 using var frame = reader.TryAcquireLatestFrame();
                 if (frame is null || (previousTimestamp.HasValue && frame.SystemRelativeTime == previousTimestamp))
                     continue;
@@ -209,13 +201,11 @@ internal sealed class CameraCapture : ICameraCapture
                 ct.ThrowIfCancellationRequested();
                 return image;
             }
-            throw Volatile.Read(ref failure) ?? new CameraCaptureException(T(
-                "摄像头已停止采集。", "The camera has stopped capturing."));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
-            throw Volatile.Read(ref failure) ?? new CameraCaptureException(T(
+            throw new CameraCaptureException(T(
                 "摄像头没有返回画面，请检查设备连接后重试。", "The camera stopped sending frames. Check its connection and try again."));
         }
         catch (CameraCaptureException) { throw; }
@@ -244,16 +234,6 @@ internal sealed class CameraCapture : ICameraCapture
         return image;
     }
 
-    private void FrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args) => frames.Writer.TryWrite(true);
-
-    private void CaptureFailed(MediaCapture sender, MediaCaptureFailedEventArgs args)
-    {
-        Volatile.Write(ref failure, ToCameraError(args.Code,
-            T("摄像头已断开或停止采集，请检查设备后重试。",
-                "The camera disconnected or stopped capturing. Check the device and try again.")));
-        frames.Writer.TryComplete();
-    }
-
     private static CameraCaptureException ToCameraError(uint code, string fallback, Exception? inner = null) => code switch
     {
         AccessDenied => new CameraCaptureException(T(
@@ -275,14 +255,7 @@ internal sealed class CameraCapture : ICameraCapture
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
-        frames.Writer.TryComplete();
-        try
-        {
-            reader.FrameArrived -= FrameArrived;
-            capture.Failed -= CaptureFailed;
-        }
-        catch (Exception error) { System.Diagnostics.Trace.TraceWarning("Could not detach camera events: {0}", error.Message); }
-        finally { await ReleaseAsync(capture, reader).ConfigureAwait(false); }
+        await ReleaseAsync(capture, reader).ConfigureAwait(false);
     }
 
     private static async Task ReleaseAsync(MediaCapture? capture, MediaFrameReader? reader)

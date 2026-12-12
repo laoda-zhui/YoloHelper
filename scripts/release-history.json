@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.23.1",
+    "notes": "- 修复摄像头实时识别点击「停止」时可能闪退的问题。切换摄像头和离开识别页时也使用相同的释放流程。",
+    "notes_en": "- Fixed a crash when stopping live camera prediction. Switching cameras and leaving the prediction page use the same cleanup path."
+  },
+  {
     "version": "v1.23.0",
     "notes": "- 「图片识别」新增摄像头实时识别，可使用训练历史或本地权重，设置置信度并查看带标注的实时画面。\n- 支持切换内置、USB 和 Windows 可识别的虚拟摄像头。识别中可以切换设备并沿用当前模型。停止或离开识别页时释放摄像头。",
     "notes_en": "- Added live camera prediction to Image prediction. Select a trained or local model, set its confidence threshold, and view annotated camera frames.\n- Switch between built-in, USB, and Windows-compatible virtual cameras during prediction without reloading the model. Stopping or leaving the page releases the camera."
