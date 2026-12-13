@@ -52,11 +52,30 @@ def cached_weight(task, size, cache):
     return weight
 
 
+def augmentation_options(args):
+    options = {}
+    if args.augmentation:
+        values = json.loads(args.augmentation)
+        limits = dict(degrees=180, translate=0.5, scale=0.9, fliplr=1, flipud=1,
+                      hsv_h=0.1, hsv_s=1, hsv_v=1, mosaic=1, mixup=1)
+        if not isinstance(values, dict) or values.keys() != limits.keys() or any(
+                type(v) not in (float, int) or not 0 <= v <= limits[k] for k, v in values.items()):
+            raise ValueError(translate('数据增强参数超出范围。', 'Invalid augmentation settings.'))
+        # Explicit profiles use only the selected transforms, even with Albumentations installed.
+        options.update(values, augmentations=[], close_mosaic=0)
+    if args.custom_pose:
+        options.update(flipud=0.0, fliplr=0.0)
+    return options
+
+
 def train(args):
+    options = augmentation_options(args)
+    emit('state', message=translate('数据增强', 'Augmentation') + ' · ' +
+         (translate('YOLO 默认', 'YOLO defaults') if not args.augmentation else '') +
+         ' '.join(f'{k}={v}' for k, v in options.items()))
     weight = cached_weight(args.task, args.size, args.cache)
     model = YOLO(str(weight), task=args.task)
     model.add_callback('on_train_epoch_end', lambda trainer: emit('epoch', done=trainer.epoch + 1, total=args.epochs))
-    options = {'flipud': 0.0, 'fliplr': 0.0} if args.custom_pose else {}
     model.train(data=str(args.data), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
                 device=args.device, workers=0, seed=42, project=str(args.output.parent),
                 name=args.output.name, exist_ok=True, **options)
@@ -234,6 +253,7 @@ def main():
     training.add_argument('--epochs', type=int, required=True)
     training.add_argument('--imgsz', type=int, required=True)
     training.add_argument('--batch', type=int, required=True)
+    training.add_argument('--augmentation')
     training.add_argument('--custom-pose', action='store_true')
     inference = commands.add_parser('predict')
     inference.add_argument('--model', type=Path, required=True)

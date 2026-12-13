@@ -154,7 +154,7 @@ internal static partial class YoloRunner
     }
 
     public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
-        string size, int epochs, int imageSize, int batch, Action<string> log, Action<int, int> progress, CancellationToken ct)
+        string size, int epochs, int imageSize, int batch, AugmentationProfile augmentation, Action<string> log, Action<int, int> progress, CancellationToken ct)
     {
         var job = Path.Combine(project.DirectoryPath, "runs", NewId());
         Directory.CreateDirectory(job);
@@ -170,6 +170,8 @@ internal static partial class YoloRunner
             "--epochs", epochs.ToString(CultureInfo.InvariantCulture), "--imgsz", imageSize.ToString(CultureInfo.InvariantCulture),
             "--batch", batch.ToString(CultureInfo.InvariantCulture), "--device", device, "--output", output
         };
+        if (augmentation.Options is { } options)
+            arguments.AddRange(["--augmentation", JsonSerializer.Serialize(options)]);
         if (project.Task == YoloTask.Pose && !project.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames))
             arguments.Add("--custom-pose");
 

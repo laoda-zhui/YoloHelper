@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.25.0",
+    "notes": "- 训练配置新增数据增强，可选 YOLO 默认、轻度、强度较高、关闭或自定义。支持旋转、平移、缩放、翻转、颜色、Mosaic 和 MixUp 等 10 项设置，提供问号提示。自定义关键点禁用翻转。",
+    "notes_en": "- Training now includes YOLO default, Light, Strong, Off and Custom augmentation profiles. Tune ten controls with contextual help, including geometric and color changes, Mosaic and MixUp. Flips are disabled for custom keypoints."
+  },
+  {
     "version": "v1.24.1",
     "notes": "- 标注工具栏的截图菜单沿用设置菜单样式。全屏和区域截图分别显示图标、当前快捷键或未注册状态。",
     "notes_en": "- The capture menu now matches Settings and shows icons and shortcut availability for full-screen and region captures."

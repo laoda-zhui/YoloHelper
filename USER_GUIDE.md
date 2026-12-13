@@ -1,4 +1,4 @@
-# YoloHelper v1.24.1 使用说明
+# YoloHelper v1.25.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.24.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.24.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.24.1)
+1. 下载并运行 `YoloHelper-1.25.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.25.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.25.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -144,6 +144,10 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 ## 训练和识别
 
+在训练配置右上角点击「数据增强」。首次训练建议保留「YOLO 默认」。文字、屏幕截图或固定机位可试「轻度」，背景和角度多变时可试「强度较高」。选「关闭」可做对照实验。拖动滑块切换到「自定义」，点击「应用」后对当前项目生效，重启后恢复默认。
+
+增强只在训练时在线执行，不改动原图、标注和验证集。自定义关键点缺少左右映射，禁用翻转。除 YOLO 默认外，拼图和叠图概率在整个训练期间生效；实际参数见结果目录的 `args.yaml`。
+
 1. 打开「训练模型」，选择项目和模型大小。初次使用可从 `n` 开始。`s`、`m`、`l`、`x` 依次增大，对计算资源的要求也随之提高。
 2. 至少准备两张标有目标的图片，供程序划分训练集与验证集。训练集需要覆盖所有要识别的类别。「训练参数」默认展开，推荐行会根据可用的已标注图片和负样本数量、模型大小及当前 CPU 或 GPU 更新。建议值供首次尝试参考，实际训练采用输入框中的值。
 3. 将鼠标停在每项参数旁的「?」上可查看说明。训练轮数表示完整遍历训练集的次数。图片尺寸是训练输入的缩放目标，须为 32 的正整数倍。批量大小表示每批处理的图片数，较大的批量会占用更多内存或显存。
@@ -186,4 +190,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.24.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.24.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.25.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.25.0)

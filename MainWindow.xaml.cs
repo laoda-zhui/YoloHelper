@@ -548,6 +548,20 @@ public partial class MainWindow : Window
             $"Starting point · {prepared} images ready · {device} · YOLOv8{variant}   {epochs} epochs / {imageSize} px / batch {batch}");
     }
 
+    private readonly Dictionary<string, AugmentationProfile> augmentationByProject = new(StringComparer.OrdinalIgnoreCase);
+    private AugmentationProfile CurrentAugmentation => project is null ? AugmentationProfile.Default :
+        augmentationByProject.GetValueOrDefault(project.DirectoryPath, AugmentationProfile.Default);
+
+    private void Augmentation_Click(object sender, RoutedEventArgs e)
+    {
+        if (project is not { } selected) return;
+        bool customPose = selected.Task == YoloTask.Pose && !selected.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames);
+        var dialog = new AugmentationDialog(CurrentAugmentation, customPose, (Style)TrainPage.FindResource("TrainingHelp")) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        augmentationByProject[selected.DirectoryPath] = dialog.Result;
+        RefreshControls();
+    }
+
     private async void Train_Click(object sender, RoutedEventArgs e)
     {
         if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
@@ -561,13 +575,15 @@ public partial class MainWindow : Window
         var variant = (string)ModelSize.SelectedItem;
         var device = CurrentDevice;
         var modelAtTrainingStart = modelPath;
+        var augmentation = CurrentAugmentation;
         TrainLog.Clear();
+        LogTrain(T($"数据增强 · {augmentation.Name}", $"Augmentation · {augmentation.Name}"));
         TrainProgress.Maximum = epochs;
         TrainProgress.Value = 0;
         TrainDetails.Text = T($"正在用 {DeviceName(device)} 准备数据集。", $"Preparing the dataset for {DeviceName(device)}.");
         await DoAsync(Activity.Train, async ct =>
         {
-            var run = await YoloRunner.TrainAsync(installed, device, selected, variant, epochs, size, batch, LogTrain, (done, total) =>
+            var run = await YoloRunner.TrainAsync(installed, device, selected, variant, epochs, size, batch, augmentation, LogTrain, (done, total) =>
             {
                 _ = Dispatcher.InvokeAsync(() =>
                 {
@@ -905,6 +921,8 @@ public partial class MainWindow : Window
             : T("继续", "Resume");
         StopPredict.IsEnabled = predictionCanStop || predictionReady && installed && modelPath is not null && lastLiveOptions is not null;
         CpuCheck.IsEnabled = idle;
+        AugmentationName.Text = CurrentAugmentation.Name;
+        AugmentationButton.IsEnabled = idle && hasProject;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;

@@ -561,7 +561,16 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Border Style="{StaticResource Card}" Padding="20,15">
                     <StackPanel>
-                        <TextBlock Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
+                        <DockPanel Margin="0,0,0,9">
+                            <Button x:Name="AugmentationButton" DockPanel.Dock="Right" Click="Augmentation_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{l:Text Zh='数据增强', En='Augmentation'}" />
+                                    <TextBlock x:Name="AugmentationName" Foreground="{StaticResource Accent}" Margin="10,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,14,0">
