@@ -87,8 +87,8 @@ public sealed partial class EnvironmentService
             if (!File.Exists(python)) continue;
 
             string packages = Path.Combine(prefix, "Lib", "site-packages");
-            if (!HasDistribution(packages, "torch") || !HasDistribution(packages, "torchvision") ||
-                !HasDistribution(packages, "ultralytics")) continue;
+            if (!HasDistribution(packages, "ultralytics") && !HasDistribution(packages, "torch") &&
+                !Path.GetFileName(prefix).Equals("yolov8", StringComparison.OrdinalIgnoreCase)) continue;
 
             string name = Path.GetFileName(prefix);
             candidates.Add(new ExistingEnvironmentCandidate(python, $"{name} · {prefix}"));

@@ -189,9 +189,10 @@
                                 <Ellipse x:Name="DeployStateDot" Width="8" Height="8" Fill="#B27415" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <TextBlock Text="{l:Text Zh='环境状态', En='Environment status'}" Foreground="{StaticResource Muted}" />
                             </StackPanel>
-                            <TextBlock x:Name="DeployStateTitle" Text="{l:Text Zh='尚未部署', En='Setup required'}" FontSize="26" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock x:Name="DeployDetails" Style="{StaticResource Hint}" Margin="0,5,0,16" />
-                            <WrapPanel>
+                            <TextBlock x:Name="DeployStateTitle" TextWrapping="Wrap" Text="{l:Text Zh='尚未部署', En='Setup required'}" FontSize="26" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock x:Name="DeployDetails" Style="{StaticResource Hint}" Margin="0,5,0,0" />
+                            <TextBlock x:Name="SetupHint" Style="{StaticResource Hint}" Foreground="{StaticResource Accent}" Margin="0,6,0,0" Visibility="Collapsed" />
+                            <WrapPanel Margin="0,14,0,0">
                                 <Button x:Name="DeployButton" Content="{l:Text Zh='一键部署环境', En='Install environment'}" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
                                 <Button x:Name="VerifyButton" Content="{l:Text Zh='环境检测', En='Check environment'}" Click="Verify_Click" Margin="0,0,8,2" />
                                 <Button x:Name="UseExistingButton" Content="{l:Text Zh='查找已有环境', En='Find existing environment'}" Click="UseExisting_Click" Margin="0,0,8,2" />

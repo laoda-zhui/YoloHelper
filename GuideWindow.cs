@@ -42,6 +42,7 @@ internal sealed class GuideWindow : DialogWindow
 
         AddSection(sections, T("部署和检查环境", "Set up and check the environment"),
             T("在「环境部署」点「环境检测」离线检查本机。可通过「查找已有环境」查看 Conda 清单，或手动选择环境里的 python.exe。通过验证后可用于训练和识别。", "Under Environment setup, choose Check environment to check your computer offline. Use Find existing environment to list Conda environments or browse for python.exe. A verified environment can be used for training and prediction."),
+            T("版本过旧或缺少组件时，根据提示更新或修复内置环境。自行安装的环境会保留，选择「部署兼容环境」后，程序将在验证成功后切换。", "Update or repair managed environments when prompted. Set up compatible environment keeps external installations unchanged and switches after verification."),
             T("需要新装时，确认可写的英文工作目录（默认 C:\\YoloHelper），再点「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。PyTorch 下载并校验后，在 yolov8 环境内用 pip 安装。CUDA 不可用时会尝试 CPU。部署页显示安装阶段、下载进度和日志。",
                 "For a new installation, choose a writable ASCII workspace (default C:\\YoloHelper), then select Install environment. Miniconda, conda-forge, and standard pip packages use Tsinghua mirrors first. The app verifies PyTorch downloads and installs them with pip in yolov8. It tries CPU if CUDA is unavailable. Watch installation stages, download progress, and the setup log."));
 

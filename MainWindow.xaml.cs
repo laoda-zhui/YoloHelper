@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private IReadOnlyList<AnnotationProject> projects = [];
     private AnnotationProject? project;
     private EnvironmentStatus? environment;
+    private EnvironmentIssue? environmentIssue;
+    private bool cudaAvailable;
     private IReadOnlyList<TrainingRun> trainingRuns = [];
     private ScreenshotHotkey? hotkey;
     private bool regionHotkeyRegistered;
@@ -90,6 +92,8 @@ public partial class MainWindow : Window
     private void LoadRoot()
     {
         RootPath.Text = settings.Root;
+        environmentIssue = null;
+        cudaAvailable = false;
         environment = null;
         preparedGestureModel = null;
         picturePath = resultPath = modelPath = null;
@@ -180,31 +184,56 @@ public partial class MainWindow : Window
 
     private async Task VerifyAsync(bool showResult = false, string? candidate = null)
     {
+        var service = new EnvironmentService(settings.Root);
+        EnvironmentStatus? result = null;
         var completed = false;
         await DoAsync(Activity.Verify, async ct =>
         {
-            preparedGestureModel = null;
-            if (candidate is null) environment = null;
-            environment = await new EnvironmentService(settings.Root).VerifyAsync(LogDeploy, ct, candidate ?? settings.ExistingPython,
-                searchRegistered: showResult);
-            if (candidate is not null && environment is { } selected)
+            var selectedPath = candidate ?? settings.ExistingPython;
+            result = await service.VerifyAsync(LogDeploy, ct, selectedPath, searchRegistered: showResult);
+            bool gpu = result?.Device == "cpu" && await service.CanEnableCudaAsync(LogDeploy, ct);
+            ct.ThrowIfCancellationRequested();
+            // A failed manual selection must not invalidate the current working interpreter.
+            if (result is not null || candidate is null || environment is null)
             {
-                settings.ExistingPython = selected.PythonExecutable;
+                preparedGestureModel = null;
+                environment = result;
+                environmentIssue = result is null ? service.Issue : null;
+                cudaAvailable = gpu;
+            }
+            if (result is { } selected && (candidate is not null || showResult && selectedPath is null && !selected.IsManaged))
+            {
+                settings.ExistingPython = selected.IsManaged ? null : selected.PythonExecutable;
                 SaveSettings();
             }
             if (showResult)
-                LogDeploy(environment is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}") : T("未找到兼容的 YOLOv8 环境。", "No compatible YOLOv8 environment was found."));
+                LogDeploy(result is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}")
+                    : service.Issue?.Title ?? T("未找到兼容的 YOLOv8 环境。", "No compatible YOLOv8 environment was found."));
             StatusLine.Text = "";
             completed = true;
         }, showError: showResult);
 
-        if (showResult && completed && !closeAfterOperation)
+        if (!showResult || !completed || closeAfterOperation) return;
+        if (result is null && service.Issue is { } issue)
         {
-            var message = environment is { } installed
-                ? $"{(installed.IsManaged ? T("内置环境已就绪。", "The managed environment is ready.") : T("已有环境可直接使用。", "The existing environment is ready to use."))}\n\n{installed.Description}{(settings.ForceCpu ? T("\n当前设置为使用 CPU。", "\nThe app is set to use the CPU.") : "")}\n\n{installed.PythonExecutable}"
-                : T("未找到兼容的 YOLOv8 环境。\n\n点击「查找已有环境」查看 Conda 清单，或手动选择 python.exe。没有环境时可点击「一键部署环境」。", "No compatible YOLOv8 environment was found.\n\nSelect Find existing environment to list Conda environments or choose python.exe manually. Use Install environment to create one.");
-            MessageDialog.ShowNotice(this, T("环境检测", "Check environment"), message, warning: environment is null);
+            if (ConfirmSetup(service, issue)) await InstallEnvironmentAsync(service);
+            return;
         }
+        var message = result is { } installed
+            ? $"{DeployStateTitle.Text}\n\n{DeployDetails.Text}\n\n{installed.PythonExecutable}"
+            : T("未找到兼容环境。可在「查找已有环境」中手动选择 python.exe，或点击「一键部署环境」。",
+                "No compatible environment found. Choose python.exe under Find existing environment or select Install environment.");
+        MessageDialog.ShowNotice(this, T("环境检测", "Check environment"), message, warning: result is null);
+    }
+
+    private bool ConfirmSetup(EnvironmentService service, EnvironmentIssue? issue)
+    {
+        var action = issue?.Action ?? DeployButton.Content.ToString()!;
+        var details = issue is null ? DeployDetails.Text : $"{issue.Details}\n{issue.Python}";
+        var target = service.ManagedPrefix;
+        var plan = T($"内置环境使用 Python 3.11、Ultralytics 8.4.230，按显卡匹配 PyTorch。可能需要联网下载，已有内置组件可能被替换。\n{target}\n\n外部环境、项目和模型保持不变。验证通过后切换到内置环境。",
+            $"Set up Python 3.11, Ultralytics 8.4.230 and matching PyTorch. Managed packages may be downloaded or replaced.\n{target}\n\nExternal environments, projects and models are preserved. Switch after verification.");
+        return MessageDialog.Confirm(this, issue?.Title ?? action, $"{details}\n\n{plan}", action);
     }
 
     private async void Verify_Click(object sender, RoutedEventArgs e) => await VerifyAsync(showResult: true);
@@ -251,6 +280,13 @@ public partial class MainWindow : Window
 
     private async void Deploy_Click(object sender, RoutedEventArgs e)
     {
+        var service = new EnvironmentService(settings.Root);
+        if ((environmentIssue is not null || environment is not null) && !ConfirmSetup(service, environmentIssue)) return;
+        await InstallEnvironmentAsync(service);
+    }
+
+    private async Task InstallEnvironmentAsync(EnvironmentService service)
+    {
         DeployLog.Clear();
         await DoAsync(Activity.Deploy, async ct =>
         {
@@ -260,7 +296,20 @@ public partial class MainWindow : Window
                 if (operation?.Token == ct && !ct.IsCancellationRequested)
                     ShowEnvironmentProgress(step.Stage, step.Percent, step.DownloadPercent);
             });
-            environment = await new EnvironmentService(settings.Root).DeployAsync(LogDeploy, ct, progress);
+            if (environment?.IsManaged == true) environment = null;
+            try
+            {
+                environment = await service.DeployAsync(LogDeploy, ct, progress);
+            }
+            catch
+            {
+                if (environment is null)
+                    environmentIssue = new(Path.Combine(service.ManagedPrefix, "python.exe"), true,
+                        T("部署未完成", "Setup incomplete"), T("查看日志后重试，可复用已完成的步骤。", "Check the log and retry to reuse completed steps."));
+                throw;
+            }
+            environmentIssue = null;
+            cudaAvailable = environment.CudaFallback;
             ShowEnvironmentProgress(T("部署完成", "Installation complete"), 100);
             if (settings.ExistingPython is not null)
             {
@@ -835,6 +884,11 @@ public partial class MainWindow : Window
         RefreshProjectManagement();
         ChooseDirectory.IsEnabled = idle;
         DeployButton.IsEnabled = VerifyButton.IsEnabled = UseExistingButton.IsEnabled = idle && rooted;
+        var offerGpu = cudaAvailable && !settings.ForceCpu && environment?.Device == "cpu";
+        DeployButton.Content = environmentIssue?.Action ?? (offerGpu ? T("部署 GPU 环境", "Set up GPU")
+            : environment is { IsManaged: false } ? T("切换到内置环境", "Use managed environment")
+            : T("一键部署环境", "Install environment"));
+        DeployButton.Visibility = installed && environment!.IsManaged && !offerGpu ? Visibility.Collapsed : Visibility.Visible;
         OpenWheelFolderButton.IsEnabled = idle && rooted;
         ClearExistingButton.IsEnabled = idle;
         ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
@@ -875,6 +929,9 @@ public partial class MainWindow : Window
         {
             Activity.Deploy => (T("正在部署环境", "Installing environment"), T("详细信息见下方日志。", "See the log below for details.")),
             Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在检查本机的 Python、PyTorch 和可用计算设备。", "Checking local Python, PyTorch, and available compute devices.")),
+            _ when environmentIssue is { } issue => (issue.Title, issue.Details),
+            _ when offerGpu && environment is { } cpu => (T("CPU 可用，可启用 GPU", "CPU ready · GPU available"),
+                cpu.Description + T("\n驱动匹配 CUDA，可尝试部署 GPU 环境。", "\nThe driver supports CUDA. You can try GPU setup.")),
             _ when environment is { CudaFallback: true } fallback => (T("已回退到 CPU", "Using CPU fallback"),
                 $"{fallback.Description}\n{T("CUDA 部署未完成。可查看日志，或准备匹配的安装包后重新部署。",
                     "CUDA setup did not complete. Check the log or provide matching wheels and redeploy.")}"),
@@ -882,6 +939,12 @@ public partial class MainWindow : Window
             _ when rooted => (T("未找到兼容环境", "No compatible environment"), T("可离线检测或选择已有环境。新装环境需要联网。", "Check for an existing environment offline. Installing a new one requires internet access.")),
             _ => (T("需要工作目录", "Workspace required"), T("请选择一个可写的英文目录。", "Choose a writable folder with an ASCII path."))
         };
+        var hint = !preparingEnvironment && environmentIssue is { } problem
+            ? problem.Managed ? T("更新或修复内置环境，保留项目和模型。", "Update or repair the managed environment. Projects and models are preserved.")
+                : T("保留原环境，验证通过后切换到内置环境。", "Keep the original environment and switch after verification.")
+            : "";
+        SetupHint.Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SetupHint.Text = hint;
         DeployStateTitle.Text = title;
         DeployDetails.Text = detail;
         DeployStateDot.Fill = preparingEnvironment ? Brushes.RoyalBlue : installed ? Brushes.SeaGreen : Brushes.DarkGoldenrod;

@@ -1,4 +1,4 @@
-# YoloHelper v1.23.1 使用说明
+# YoloHelper v1.24.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.23.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.23.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.23.1)
+1. 下载并运行 `YoloHelper-1.24.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.24.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.24.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -16,9 +16,16 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 如果修改程序安装位置，请选择本机磁盘上当前账户可写的普通文件夹，方便应用内更新。项目图片和模型占用较多空间时，可以在「环境部署」中单独选择空间充足的工作目录。
 
-如果上次部署在 PyTorch 下载时失败，可以升级后沿用同一工作目录，再点「一键部署环境」。程序会检查并复用已创建的 `yolov8` 环境。
+如果上次部署在 PyTorch 下载时失败，可以升级后沿用同一工作目录，再点「修复环境」。程序会检查并复用已创建的 `yolov8` 环境。
 
 使用内置部署环境成功完成训练后，YoloHelper 会清理自动下载的 Miniconda、PyTorch 和 torchvision 安装包。旧版留下的缓存和手动放入 `downloads/wheels` 的离线包会保留。日后修复环境时，缺少的安装包会重新下载。
+
+### 环境更新与修复
+
+- 检测全程离线。版本过旧时会列出当前版本和兼容要求。环境仍能通过验证时，可以继续使用。
+- 内置环境选择「更新环境」或「修复环境」。确认前查看目标目录，内置组件可能被替换。更新中断后可在同一目录重试。
+- 自行安装的 Python 或 Conda 环境选择「部署兼容环境」。原环境保持不变，内置环境通过验证后才切换。工作目录的 `envs\yolov8` 已被其他环境占用时使用 `envs\yolov8-helper`。
+- 当前仅 CPU 可用且驱动符合条件时，可尝试「部署 GPU 环境」。勾选强制 CPU 时隐藏 GPU 建议。
 
 ### 卸载
 
@@ -179,4 +186,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.23.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.23.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.24.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.24.0)

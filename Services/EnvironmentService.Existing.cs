@@ -5,20 +5,24 @@ public sealed partial class EnvironmentService
     public async Task<EnvironmentStatus?> VerifyAsync(Action<string> log, CancellationToken ct, string? existingPython = null,
         bool searchRegistered = false)
     {
+        Issue = null;
         ct.ThrowIfCancellationRequested();
         if (!string.IsNullOrWhiteSpace(existingPython))
         {
-            string python = ResolvePython(existingPython);
+            string python;
+            try { python = ResolvePython(existingPython); }
+            catch (InvalidOperationException error)
+            {
+                log(error.Message);
+                Issue = new(existingPython, false, T("找不到所选环境", "Selected environment unavailable"),
+                    T("请重新选择 python.exe，或恢复自动检测。", "Choose python.exe again or use automatic detection."));
+                return null;
+            }
             if (string.Equals(Path.GetDirectoryName(python), _prefix, StringComparison.OrdinalIgnoreCase) &&
                 File.Exists(OwnerMarker(_prefix)))
-            {
-                return await VerifyManagedAsync(log, ct)
-                    ?? throw new InvalidOperationException(T(
-                        "YoloHelper 管理的环境未通过检测，可使用一键部署修复。",
-                        "The managed YoloHelper environment failed verification. Select Install environment to repair it."));
-            }
+                return await VerifyManagedAsync(log, ct);
 
-            return await VerifyExistingPythonAsync(python, log, ct, reportFailure: true);
+            return await VerifyExistingPythonAsync(python, log, ct);
         }
 
         EnvironmentStatus? managed = await VerifyManagedAsync(log, ct);
@@ -49,8 +53,7 @@ public sealed partial class EnvironmentService
         return null;
     }
 
-    private async Task<EnvironmentStatus?> VerifyExistingPythonAsync(string python, Action<string> log, CancellationToken ct,
-        bool reportFailure = false)
+    private async Task<EnvironmentStatus?> VerifyExistingPythonAsync(string python, Action<string> log, CancellationToken ct)
     {
         string prefix = Path.GetDirectoryName(python)!;
         if (Path.GetFileName(prefix).Equals("Scripts", StringComparison.OrdinalIgnoreCase) &&
@@ -63,22 +66,10 @@ public sealed partial class EnvironmentService
             PythonExecutable = python,
         };
         log(T($"正在离线检测已有环境 · {python}", $"Checking the existing environment offline · {python}"));
-        string? lastDiagnostic = null;
-        ProbeResult? probe = await ProbeAsync(status, checkUltralytics: true, message =>
-        {
-            lastDiagnostic = message;
-            log(message);
-        }, ct);
+        ProbeResult? probe = await ProbeAsync(status, true, log, ct);
         if (probe is null)
         {
-            string summary = T(
-                "需要 Python 3.10+、PyTorch 2.6+、兼容的 torchvision 和 Ultralytics 8.4.230+。",
-                "Requires Python 3.10+, PyTorch 2.6+, a compatible torchvision version, and Ultralytics 8.4.230+.");
-            if (reportFailure)
-                throw new InvalidOperationException(T(
-                    $"所选 Python 环境未通过检测。{summary}\n{lastDiagnostic}",
-                    $"The selected Python environment failed verification. {summary}\n{lastDiagnostic}").TrimEnd());
-            log(T($"已有环境未通过检测。{summary}", $"The existing environment failed verification. {summary}"));
+            Issue ??= FailedCheck(python, false);
             return null;
         }
 
@@ -89,14 +80,15 @@ public sealed partial class EnvironmentService
         {
             Device = probe.Device,
             Description = T(
-                $"已有环境 · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · Ultralytics {probe.Ultralytics}",
-                $"Existing environment · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · Ultralytics {probe.Ultralytics}"),
+                $"已有环境 · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}",
+                $"Existing environment · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}"),
         };
     }
 
     private IEnumerable<string> LocalCondaPrefixes()
     {
         yield return _prefix;
+        yield return Path.Combine(_root, "envs", "yolov8");
 
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string registry = Path.Combine(userProfile, ".conda", "environments.txt");

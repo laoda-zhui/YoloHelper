@@ -69,10 +69,17 @@ public sealed partial class EnvironmentService
         import site
         site.main()
         mode = sys.argv[1]
+        if mode != 'torch':
+            versions = dict(Python=sys.version.split()[0], Torch='', Vision='', Ultralytics='')
+            if sys.version_info[:2] >= (3, 8):
+                from importlib.metadata import PackageNotFoundError, version
+                for key, package in [('Torch', 'torch'), ('Vision', 'torchvision'), ('Ultralytics', 'ultralytics')]:
+                    try:
+                        versions[key] = version(package)
+                    except PackageNotFoundError:
+                        pass
+            print("YOLOHELPER_VERSIONS=" + json.dumps(versions))
         if mode == 'external':
-            from importlib.metadata import PackageNotFoundError, version
-            from packaging.version import Version
-
             if sys.version_info[:2] < (3, 10):
                 python_version = sys.version.split()[0]
                 sys.exit(translate(f'Python {python_version} 版本过低，需要 Python 3.10 或以上。',
@@ -84,6 +91,7 @@ public sealed partial class EnvironmentService
             except PackageNotFoundError as error:
                 sys.exit(translate(f'已有环境缺少依赖：{error.args[0]}。',
                                    f'The existing environment is missing the dependency {error.args[0]}.'))
+            from packaging.version import Version
             if Version(torch_version) < Version('2.6'):
                 sys.exit(translate(f'PyTorch {torch_version} 版本过低，需要 PyTorch 2.6 或以上。',
                                    f'PyTorch {torch_version} is too old. PyTorch 2.6 or later is required.'))
@@ -166,6 +174,9 @@ public sealed partial class EnvironmentService
         }
 
         _prefix = Path.Combine(_root, "envs", "yolov8");
+        string alternate = Path.Combine(_root, "envs", "yolov8-helper");
+        if (!File.Exists(OwnerMarker(_prefix)) && (Directory.Exists(_prefix) || File.Exists(OwnerMarker(alternate))))
+            _prefix = alternate;
         _downloads = Path.Combine(_root, "downloads");
         _automaticInstallers = Path.Combine(_downloads, "automatic-installers");
         _managedConda = Path.Combine(_root, "miniconda3");
@@ -173,11 +184,11 @@ public sealed partial class EnvironmentService
 
     private async Task<EnvironmentStatus?> VerifyManagedAsync(Action<string> log, CancellationToken ct)
     {
-        if (!File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe")))
-            return null;
-
+        if (!File.Exists(OwnerMarker(_prefix))) return null;
         string conda = FindCondaExecutables().FirstOrDefault() ?? string.Empty;
-        return await GetReadyStatusAsync(conda, log, ct);
+        var ready = await GetReadyStatusAsync(conda, log, ct);
+        if (ready is null) Issue ??= FailedCheck(Path.Combine(_prefix, "python.exe"), true);
+        return ready;
     }
 
     public async Task<EnvironmentStatus> DeployAsync(Action<string> log, CancellationToken ct,
@@ -202,6 +213,23 @@ public sealed partial class EnvironmentService
             return existing;
         }
 
+        // A working Python and matching operators only need the Ultralytics package.
+        if (existing is null && File.Exists(OwnerMarker(_prefix)) && File.Exists(Path.Combine(_prefix, "python.exe")))
+        {
+            var current = new EnvironmentStatus(_root, FindCondaExecutables().FirstOrDefault() ?? "", _prefix, "cpu", "");
+            var stack = await ProbeAsync(current, false, log, ct);
+            if (stack?.Python == "3.11" && SupportedWheels.Any(w => Accepts(w, stack)) &&
+                (stack.Device != "cpu" || !hasCudaCandidate) &&
+                await RunAsync(CreatePythonStartInfo(current, ["-m", "pip", "--version"]), log, ct) == 0)
+            {
+                log(T("保留已验证的 Python、PyTorch 和 torchvision，仅更新 Ultralytics 及所需依赖。",
+                    "Keeping verified Python, PyTorch and torchvision. Updating Ultralytics and required dependencies."));
+                var source = await GetUltralyticsArchiveAsync(log, ct, value =>
+                    Report(40, T("正在下载 Ultralytics 源码包", "Downloading the Ultralytics source archive"), value));
+                return await FinishAsync(current, source);
+            }
+        }
+
         ClaimDirectory(_prefix);
         Report(15, T("正在准备 Miniconda", "Preparing Miniconda"));
         string conda = await FindOrInstallCondaAsync(log, ct, (stage, value) => Report(15, stage, value));
@@ -214,6 +242,9 @@ public sealed partial class EnvironmentService
         var installing = new EnvironmentStatus(_root, conda, _prefix, "cpu", string.Empty);
         Report(50, T("正在检查 PyTorch", "Checking PyTorch"));
         ProbeResult? probe = await ProbeAsync(installing, false, log, ct);
+        // Avoid replacing a working CUDA stack for an Ultralytics-only update.
+        var working = candidates.FirstOrDefault(w => w.Cuda.Length > 0 && Accepts(w, probe));
+        if (working is not null) candidates = [working];
         Wheel? selected = null;
         bool triedCuda = false;
         foreach (Wheel candidate in candidates)
@@ -258,30 +289,35 @@ public sealed partial class EnvironmentService
                 "PyTorch 安装失败。请检查上方日志中的网络、可用空间或依赖错误后重试。",
                 "PyTorch installation failed. Check the log above for network, disk space, or dependency errors, then retry."));
 
-        string installingUltralytics = T($"正在安装 Ultralytics {UltralyticsVersion}", $"Installing Ultralytics {UltralyticsVersion}");
-        Report(82, installingUltralytics);
-        log(installingUltralytics);
-        if (await InstallPipAsync(installing, [archive], log, ct) != 0)
-            throw new InvalidOperationException(T(
-                "Ultralytics 或其依赖安装失败。请检查日志后重试。",
-                "Ultralytics or a dependency failed to install. Check the log and try again."));
+        return await FinishAsync(installing, archive);
 
-        Report(95, T("正在验证 Python、PyTorch 和 Ultralytics", "Verifying Python, PyTorch, and Ultralytics"));
-        EnvironmentStatus? ready = await GetReadyStatusAsync(conda, log, ct);
-        if (ready is null)
-            throw new InvalidOperationException(T(
-                "环境安装完成，但 Python、PyTorch 或 Ultralytics 验证失败。请检查日志后重试。",
-                "Installation finished, but Python, PyTorch, or Ultralytics failed verification. Check the log and try again."));
-
-        if (hasCudaCandidate && ready.Device == "cpu")
+        async Task<EnvironmentStatus> FinishAsync(EnvironmentStatus installing, string archive)
         {
-            ready = ready with { CudaFallback = true };
-            log(T("已部署 CPU 环境。修复 CUDA 下载或准备匹配的安装包后，可在原工作目录重新部署以启用显卡。",
-                "A CPU environment is ready. To enable the GPU, resolve the CUDA download error or supply the matching wheels, then redeploy using the same workspace."));
+            string installingUltralytics = T($"正在安装 Ultralytics {UltralyticsVersion}", $"Installing Ultralytics {UltralyticsVersion}");
+            Report(82, installingUltralytics);
+            log(installingUltralytics);
+            if (await InstallPipAsync(installing, [archive], log, ct) != 0)
+                throw new InvalidOperationException(T(
+                    "Ultralytics 或其依赖安装失败。请检查日志后重试。",
+                    "Ultralytics or a dependency failed to install. Check the log and try again."));
+
+            Report(95, T("正在验证 Python、PyTorch 和 Ultralytics", "Verifying Python, PyTorch, and Ultralytics"));
+            EnvironmentStatus? ready = await GetReadyStatusAsync(installing.CondaExecutable, log, ct);
+            if (ready is null)
+                throw new InvalidOperationException(T(
+                    "环境安装完成，但 Python、PyTorch 或 Ultralytics 验证失败。请检查日志后重试。",
+                    "Installation finished, but Python, PyTorch, or Ultralytics failed verification. Check the log and try again."));
+
+            if (hasCudaCandidate && ready.Device == "cpu")
+            {
+                ready = ready with { CudaFallback = true };
+                log(T("已部署 CPU 环境。修复 CUDA 下载或准备匹配的安装包后，可在原工作目录重新部署以启用显卡。",
+                    "A CPU environment is ready. To enable the GPU, resolve the CUDA download error or supply the matching wheels, then redeploy using the same workspace."));
+            }
+            log(T($"部署完成 · {ready.Description}", $"Deployment complete · {ready.Description}"));
+            Report(100, T("部署完成", "Deployment complete"));
+            return ready;
         }
-        log(T($"部署完成 · {ready.Description}", $"Deployment complete · {ready.Description}"));
-        Report(100, T("部署完成", "Deployment complete"));
-        return ready;
     }
 
     public async Task<string?> PrepareAutoAnnotationAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)
@@ -450,7 +486,7 @@ public sealed partial class EnvironmentService
         string compute = probe.Device == "cpu" ? "CPU" : $"{probe.Name} · CUDA {probe.Cuda}";
         if (probe.Device == "cpu" && probe.Cuda.Length > 0)
             log(T("CUDA 当前不可用，已切换到 CPU。", "CUDA is unavailable. Switched to CPU."));
-        return status with { Device = probe.Device, Description = $"{compute} · PyTorch {probe.Torch}" };
+        return status with { Device = probe.Device, Description = $"{compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}" };
     }
 
     private static bool Matches(Wheel wheel, ProbeResult probe) =>
@@ -460,14 +496,14 @@ public sealed partial class EnvironmentService
     private static bool Accepts(Wheel wheel, ProbeResult? probe) =>
         probe is not null && Matches(wheel, probe) && (wheel.Cuda.Length == 0 || probe.Device != "cpu");
 
-    private static async Task<ProbeResult?> ProbeAsync(EnvironmentStatus status, bool checkUltralytics, Action<string> log,
+    private async Task<ProbeResult?> ProbeAsync(EnvironmentStatus status, bool checkUltralytics, Action<string> log,
         CancellationToken ct)
     {
         string packages = Path.Combine(status.Prefix, "Lib", "site-packages");
-        if (!File.Exists(status.PythonExecutable) || status.IsManaged && (!Directory.Exists(Path.Combine(packages, "torch")) ||
-            (checkUltralytics && !Directory.Exists(Path.Combine(packages, "ultralytics")))))
+        if (!File.Exists(status.PythonExecutable) || !checkUltralytics && !Directory.Exists(Path.Combine(packages, "torch")))
             return null;
 
+        PackageVersions? versions = null;
         ProbeResult? result = null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
@@ -479,7 +515,10 @@ public sealed partial class EnvironmentService
                 line =>
                 {
                     const string marker = "YOLOSTUDIO_PROBE=";
-                    if (line.StartsWith(marker, StringComparison.Ordinal))
+                    const string inventory = "YOLOHELPER_VERSIONS=";
+                    if (line.StartsWith(inventory, StringComparison.Ordinal))
+                        versions = JsonSerializer.Deserialize<PackageVersions>(line[inventory.Length..]);
+                    else if (line.StartsWith(marker, StringComparison.Ordinal))
                         result = JsonSerializer.Deserialize<ProbeResult>(line[marker.Length..]);
                     else
                         log(line);
@@ -498,6 +537,8 @@ public sealed partial class EnvironmentService
         }
         finally
         {
+            if (checkUltralytics && !ct.IsCancellationRequested && versions is not null)
+                RecordVersions(status, versions, log);
             try { Directory.Delete(scratch, recursive: true); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
