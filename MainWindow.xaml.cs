@@ -556,7 +556,7 @@ public partial class MainWindow : Window
     {
         if (project is not { } selected) return;
         bool customPose = selected.Task == YoloTask.Pose && !selected.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames);
-        var dialog = new AugmentationDialog(CurrentAugmentation, customPose, (Style)TrainPage.FindResource("TrainingHelp")) { Owner = this };
+        var dialog = new AugmentationDialog(CurrentAugmentation, customPose, selected, (Style)TrainPage.FindResource("TrainingHelp")) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         augmentationByProject[selected.DirectoryPath] = dialog.Result;
         RefreshControls();

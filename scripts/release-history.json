@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.25.1",
+    "notes": "- 数据增强新增原图和效果图实时对比。可切换项目图片、拖动滑块查看变化，或点击「随机预览」按当前设置重新采样。",
+    "notes_en": "- Compare original images and augmentation previews side by side. Adjust sliders, switch to project images or resample using the current settings."
+  },
+  {
     "version": "v1.25.0",
     "notes": "- 训练配置新增数据增强，可选 YOLO 默认、轻度、强度较高、关闭或自定义。支持旋转、平移、缩放、翻转、颜色、Mosaic 和 MixUp 等 10 项设置，提供问号提示。自定义关键点禁用翻转。",
     "notes_en": "- Training now includes YOLO default, Light, Strong, Off and Custom augmentation profiles. Tune ten controls with contextual help, including geometric and color changes, Mosaic and MixUp. Flips are disabled for custom keypoints."

@@ -10,7 +10,7 @@ internal sealed record AugmentationProfile(string Name, IReadOnlyDictionary<stri
     internal static readonly AugmentationProfile Default = new(T("YOLO 默认", "YOLO default"), null);
 }
 
-internal sealed class AugmentationDialog : DialogWindow
+internal sealed partial class AugmentationDialog : DialogWindow
 {
     private readonly Dictionary<string, Slider> controls = [];
     private readonly ComboBox profiles = new() { Width = 168 };
@@ -19,10 +19,10 @@ internal sealed class AugmentationDialog : DialogWindow
     private bool loading, initialized;
     internal AugmentationProfile Result { get; private set; }
 
-    internal AugmentationDialog(AugmentationProfile current, bool customPose, Style helpStyle)
+    internal AugmentationDialog(AugmentationProfile current, bool customPose, Data.AnnotationProject project, Style helpStyle)
     {
         Title = T("数据增强", "Data augmentation");
-        Width = Math.Min(740, SystemParameters.WorkArea.Width);
+        Width = Math.Min(800, SystemParameters.WorkArea.Width);
         SizeToContent = SizeToContent.Height;
         Result = current;
         var root = new DockPanel { Margin = new Thickness(20, 14, 20, 18) };
@@ -53,6 +53,7 @@ internal sealed class AugmentationDialog : DialogWindow
         hint.Margin = new Thickness(14, 0, 0, 0);
         hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         top.Children.Add(hint);
+        AddPreview(body, project);
         var grid = new UniformGrid { Columns = 2 };
         body.Children.Add(grid);
         var geometry = Group(T("位置与方向", "Geometry"), true);
@@ -94,7 +95,7 @@ internal sealed class AugmentationDialog : DialogWindow
 
         void Add(StackPanel parent, string key, string label, double max, double step, string description)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 12, 0, 4) };
+            var row = new DockPanel { Margin = new Thickness(0, 7, 0, 2) };
             parent.Children.Add(row);
             row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             var help = new Button { Style = helpStyle };
@@ -116,7 +117,9 @@ internal sealed class AugmentationDialog : DialogWindow
             slider.ValueChanged += (_, _) =>
             {
                 Update();
-                if (!loading) profiles.SelectedIndex = 4;
+                if (loading) return;
+                profiles.SelectedIndex = 4;
+                ShowPreview(key);
             };
         }
     }
@@ -156,5 +159,6 @@ internal sealed class AugmentationDialog : DialogWindow
         }
         initialized = true;
         loading = false;
+        ShowPreview();
     }
 }
