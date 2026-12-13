@@ -395,6 +395,8 @@ public partial class MainWindow : Window
     {
         var full = $"{T("快速全屏截图", "Full-screen capture")}  {settings.FullScreenScreenshot.Display}{(fullScreenHotkeyRegistered ? "" : T("（未注册）", " (unavailable)"))}";
         var region = $"{T("指定区域截图", "Region capture")}  {settings.Screenshot.Display}{(regionHotkeyRegistered ? "" : T("（未注册）", " (unavailable)"))}";
+        FullScreenItem.InputGestureText = fullScreenHotkeyRegistered ? settings.FullScreenScreenshot.Display : T("未注册", "Unavailable");
+        RegionItem.InputGestureText = regionHotkeyRegistered ? settings.Screenshot.Display : T("未注册", "Unavailable");
         HotkeyButton.ToolTip = T($"{full}\n{region}\n单击更改截图热键。", $"{full}\n{region}\nClick to change the capture shortcuts.");
     }
 

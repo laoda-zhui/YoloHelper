@@ -60,12 +60,17 @@
                     <ControlTemplate TargetType="MenuItem">
                         <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="6" Padding="10,8"
                                 BorderBrush="Transparent" BorderThickness="1">
-                            <StackPanel Orientation="Horizontal">
+                            <DockPanel>
                                 <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" />
+                                <Border x:Name="Shortcut" DockPanel.Dock="Right" Background="{StaticResource Canvas}" Margin="22,0,0,0"
+                                        CornerRadius="5" BorderThickness="1" BorderBrush="{StaticResource Rule}" Padding="7,2">
+                                    <TextBlock Text="{TemplateBinding InputGestureText}" FontSize="12" Foreground="{StaticResource Muted}" />
+                                </Border>
                                 <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
-                            </StackPanel>
+                            </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="InputGestureText" Value=""><Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed" /></Trigger>
                             <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Surface" Property="Background" Value="#EAF0FF" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
                         </ControlTemplate.Triggers>
@@ -458,9 +463,25 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                         <Button x:Name="ScreenshotButton" Content="{l:Text Zh='截图 ▾', En='Capture ▾'}" Click="Screenshot_Click" AutomationProperties.Name="{l:Text Zh='截图模式', En='Screenshot mode'}">
                             <Button.ContextMenu>
-                                <ContextMenu Placement="Bottom">
-                                    <MenuItem Header="{l:Text Zh='快速全屏截图', En='Full-screen capture'}" Tag="FullScreen" Click="ScreenshotMode_Click" />
-                                    <MenuItem Header="{l:Text Zh='指定区域截图', En='Region capture'}" Tag="Region" Click="ScreenshotMode_Click" />
+                                <ContextMenu Placement="Bottom" VerticalOffset="3" HorizontalOffset="-3" MinWidth="234"
+                                             HasDropShadow="False" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
+                                    <ContextMenu.Template>
+                                        <ControlTemplate TargetType="ContextMenu">
+                                            <Border Background="White" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+                                                    CornerRadius="13" Padding="6" Margin="3,3,9,9" SnapsToDevicePixels="True">
+                                                <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.18" Color="#253552" /></Border.Effect>
+                                                <ItemsPresenter />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ContextMenu.Template>
+                                    <MenuItem x:Name="FullScreenItem" Header="{l:Text Zh='快速全屏截图', En='Full-screen capture'}"
+                                              Style="{StaticResource SettingsMenuItem}" Tag="FullScreen" Click="ScreenshotMode_Click">
+                                        <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Foreground="{StaticResource Accent}" Text="&#xE7F4;" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem x:Name="RegionItem" Header="{l:Text Zh='指定区域截图', En='Region capture'}"
+                                              Style="{StaticResource SettingsMenuItem}" Tag="Region" Click="ScreenshotMode_Click">
+                                        <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Foreground="{StaticResource Accent}" Text="&#xE7A8;" /></MenuItem.Icon>
+                                    </MenuItem>
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>

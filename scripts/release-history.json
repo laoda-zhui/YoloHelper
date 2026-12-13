@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.24.1",
+    "notes": "- 标注工具栏的截图菜单沿用设置菜单样式。全屏和区域截图分别显示图标、当前快捷键或未注册状态。",
+    "notes_en": "- The capture menu now matches Settings and shows icons and shortcut availability for full-screen and region captures."
+  },
+  {
     "version": "v1.24.0",
     "notes": "- 环境部署页根据离线检测结果推荐更新、修复或新建环境，列出版本差异和缺失组件。\n- 保留外部 Python 环境，内置环境验证成功后再切换。驱动支持 CUDA 时可从 CPU 环境尝试部署 GPU 环境。",
     "notes_en": "- Environment setup now recommends updates, repairs or installation based on offline checks, listing version differences and missing packages.\n- External Python installations stay intact. Switch after the managed environment passes verification. CPU users with a compatible driver can try GPU setup."
