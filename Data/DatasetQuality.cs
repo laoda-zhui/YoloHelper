@@ -11,7 +11,8 @@ internal sealed record QualityIssue(ProjectImage? Image, string Reason, bool Blo
     public string Name => Image is null ? T("整个项目", "Project") : FileName(Image);
     public string Level => Blocking ? T("需修复", "Required") : T("建议复核", "Review");
     public string Detail => Related is null ? Reason : $"{Reason} · {FileName(Related)}";
-    private static string FileName(ProjectImage image) => string.IsNullOrEmpty(image.OriginalName) ? image.FileName : image.OriginalName;
+    public string Title => $"{Level} · {Reason} · {Name}" + (Related == null ? "" : $" ↔ {FileName(Related)}");
+    internal static string FileName(ProjectImage image) => string.IsNullOrEmpty(image.OriginalName) ? image.FileName : image.OriginalName;
 }
 
 internal sealed record CategoryCount(string Name, int Images, int Labels, string Suggestion);

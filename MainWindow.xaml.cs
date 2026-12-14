@@ -594,12 +594,9 @@ public partial class MainWindow : Window
             if (windowClosed || selected != project) return false;
             if (dialog.Result is { } report)
             {
-                if (accepted) annotation.EndReview();
-                else if (dialog.Target != null || annotation.ReviewActive)
-                {
-                    if (dialog.Target != null) Navigate("label");
-                    annotation.BeginReview(report, dialog.Target);
-                }
+                if (dialog.Target != null) Navigate("label");
+                annotation.SetFindings(report, dialog.SelectedIssue, dialog.Target,
+                    !accepted && (dialog.Target != null || annotation.ReviewActive));
             }
             return accepted;
         }

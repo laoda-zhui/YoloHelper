@@ -6,88 +6,141 @@ namespace YoloStudio.Annotation;
 
 public partial class AnnotationView
 {
-    private sealed record ReviewEntry(ProjectImage Image, string Title, string Details);
-    private ReviewEntry[] snapshot = [];
-    private ReviewEntry[] queue = [];
+    private QualityIssue[] snapshot = [];
+    private QualityIssue[] queue = [];
+    private QualityIssue? currentIssue;
     private bool syncingReview;
-    internal bool ReviewActive => snapshot.Length != 0;
+    internal bool ReviewActive => ReviewBar.Visibility == Visibility.Visible;
     internal event Action? RecheckRequested;
 
-    internal void BeginReview(QualityReport report, ProjectImage? target)
+    internal void SetFindings(QualityReport report, QualityIssue? selected, ProjectImage? target, bool open)
     {
         EndReview();
         if (project == null) return;
-        snapshot = report.Issues.Where(i => i.Image != null).GroupBy(i => i.Image!)
-            .Select(group => new ReviewEntry(group.Key, $"{group.First().Level} · {group.First().Name}",
-                string.Join("  /  ", group.Select(i => i.Detail).Distinct()))).ToArray();
-        if (!ReviewActive) return;
+        snapshot = report.Issues.Where(i => i.Image != null).ToArray();
         RefreshReviewImages(project.Images);
+        UpdateMarkers();
+        if (!open || queue.Length == 0) return;
         RegularNavigation.Visibility = Visibility.Collapsed;
         ReviewBar.Visibility = Visibility.Visible;
-        if (target != null && project.Images.Contains(target))
-        {
-            if (target == image) RefreshLists(preserveImageSelection: false);
-            else ShowImage(target);
-        }
-        else if (ReviewList.SelectedIndex < 0 && queue.Length > 0) ShowImage(queue[0].Image);
-        SyncReview();
-        if (IsVisible && ReviewList.SelectedIndex >= 0) ReviewList.Focus();
+        var issue = selected ?? queue.FirstOrDefault(i => Involves(i, image)) ?? queue[0];
+        Locate(issue, target ?? (Involves(issue, image) ? image : issue.Image));
+        if (IsVisible) ReviewList.Focus();
     }
+
+    private static bool Involves(QualityIssue? issue, ProjectImage? item) =>
+        issue != null && item != null && (issue.Image == item || issue.Related == item);
 
     internal void EndReview()
     {
         snapshot = queue = [];
+        currentIssue = null;
+        UpdateMarkers();
+        ExitReview();
+    }
+
+    private void ExitReview()
+    {
         RegularNavigation.Visibility = Visibility.Visible;
         ReviewBar.Visibility = Visibility.Collapsed;
         ReviewList.ItemsSource = null;
+        currentIssue = null;
     }
 
     private void RefreshReviewImages(IReadOnlyList<ProjectImage> images)
     {
-        if (!ReviewActive) return;
+        if (snapshot.Length == 0) return;
         var available = images.ToHashSet();
-        queue = snapshot.Where(entry => available.Contains(entry.Image)).ToArray();
+        queue = snapshot.Where(i => available.Contains(i.Image!) && (i.Related == null || available.Contains(i.Related))).ToArray();
         syncingReview = true;
         ReviewList.ItemsSource = queue;
+        syncingReview = false;
+        if (currentIssue != null && !queue.Contains(currentIssue))
+        {
+            int previous = Array.IndexOf(snapshot, currentIssue);
+            var retained = queue.ToHashSet();
+            currentIssue = snapshot.Skip(previous + 1).FirstOrDefault(retained.Contains) ?? queue.LastOrDefault();
+        }
         SyncReview();
+    }
+
+    private void UpdateMarkers()
+    {
+        var byImage = new Dictionary<ProjectImage, List<QualityIssue>>();
+        foreach (var issue in queue)
+        {
+            Add(issue.Image!, issue);
+            if (issue.Related != null) Add(issue.Related, issue);
+        }
+        void Add(ProjectImage item, QualityIssue issue)
+        {
+            if (!byImage.TryGetValue(item, out var list)) byImage[item] = list = [];
+            list.Add(issue);
+        }
+        if (ImageList.ItemsSource is System.Windows.Data.ListCollectionView { SourceCollection: List<ImageRow> rows })
+            foreach (var row in rows) row.SetMarker(byImage.GetValueOrDefault(row.Image));
     }
 
     private void SyncReview()
     {
         if (!ReviewActive) return;
-        int index = Array.FindIndex(queue, entry => entry.Image == image);
+        if (!Involves(currentIssue, image) && project?.Images.Contains(image!) == true)
+            currentIssue = queue.FirstOrDefault(i => Involves(i, image)) ?? currentIssue;
+        currentIssue ??= queue.FirstOrDefault();
+        int index = Array.IndexOf(queue, currentIssue);
         syncingReview = true;
         ReviewList.SelectedIndex = index;
         syncingReview = false;
-        ReviewPosition.Text = T("问题图片", "Review") + $"  {index + 1} / {queue.Length}";
+        ReviewPosition.Text = T("问题列表", "Issues") + $"  {index + 1} / {queue.Length}";
         ReviewPrev.IsEnabled = index > 0;
         ReviewNext.IsEnabled = index + 1 < queue.Length;
-        ReviewDetails.Text = index >= 0 ? T("上次检查 · ", "Last check · ") + queue[index].Details :
-            queue.Length == 0 ? T("列表已空，请重新检查。", "No images left. Run the check again.") :
-            T("当前图片不在问题列表中，按 D 回到列表。", "This image is outside the review list. Press D to return.");
+        ReviewList.ToolTip = currentIssue?.Title;
+        ReviewEmpty.Visibility = currentIssue == null ? Visibility.Visible : Visibility.Collapsed;
+        SetLink(FirstImage, FirstName, currentIssue?.Image, T("图片 1", "Image 1"));
+        SetLink(SecondImage, SecondName, currentIssue?.Related, T("图片 2", "Image 2"));
     }
 
-    private ProjectImage? ReviewAfterRemoval()
+    private void SetLink(Button button, TextBlock label, ProjectImage? item, string prefix)
     {
-        if (!ReviewActive || queue.Length == 0) return null;
-        int index = Array.FindIndex(snapshot, entry => entry.Image == image);
-        var remaining = queue.Select(entry => entry.Image).ToHashSet();
-        return snapshot.Skip(index + 1).FirstOrDefault(entry => remaining.Contains(entry.Image))?.Image ?? queue[^1].Image;
+        button.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
+        if (item == null) return;
+        button.Style = (Style)FindResource(item == image ? "PrimaryButton" : "ToolButton");
+        label.Text = prefix + " · " + QualityIssue.FileName(item);
+        button.ToolTip = label.Text;
     }
+
+    private void Locate(QualityIssue issue, ProjectImage? target)
+    {
+        if (target == null || project?.Images.Contains(target) != true) return;
+        if (target != image) ShowImage(target);
+        else
+        {
+            RefreshLists(preserveImageSelection: false);
+            if (ImageList.SelectedItem != null) ImageList.ScrollIntoView(ImageList.SelectedItem);
+        }
+        if (image == target) currentIssue = issue;
+        SyncReview();
+    }
+
+    private ProjectImage? ReviewAfterRemoval() => ReviewActive ? currentIssue?.Image : null;
 
     private void MoveReview(int offset)
     {
         int next = ReviewList.SelectedIndex + offset;
-        if (next >= 0 && next < queue.Length) ShowImage(queue[next].Image);
+        if (next >= 0 && next < queue.Length) Locate(queue[next], queue[next].Image);
     }
 
     private void ReviewSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (syncingReview || !ReviewActive || ReviewList.SelectedItem is not ReviewEntry entry) return;
-        ShowImage(entry.Image);
-        SyncReview();
+        if (!syncingReview && ReviewActive && ReviewList.SelectedItem is QualityIssue issue)
+            Locate(issue, issue.Image);
+    }
+
+    private void LocateImage(object sender, RoutedEventArgs e)
+    {
+        if (currentIssue != null) Locate(currentIssue, sender == FirstImage ? currentIssue.Image : currentIssue.Related);
     }
 
     private void OnRecheck(object sender, RoutedEventArgs e) => RecheckRequested?.Invoke();
-    private void OnExitReview(object sender, RoutedEventArgs e) => EndReview();
+    private void OnExitReview(object sender, RoutedEventArgs e) => ExitReview();
 }

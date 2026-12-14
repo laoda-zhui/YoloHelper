@@ -589,8 +589,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         }
 
         if (UnifiedBoxEditing)
-            return T("空白处拖动画框。点击框或右侧条目选中，拖动框或手柄调整。Shift+拖动可从已有框内新建。A / D 切图。",
-                "Drag empty space to draw. Select a box or its list entry, then drag the box or its handles to edit. Shift+drag draws inside an existing box. A/D switches images.");
+            return T("空白处拖动画框。点击框或右侧条目选中，拖动框或手柄调整。Shift+拖动可从已有框内新建。A / D 切图或切换复核问题。",
+                "Drag empty space to draw. Select a box or its list entry, then drag the box or its handles to edit. Shift+drag draws inside an existing box. A/D switches images or review issues.");
 
         var instruction = adjusting
             ? project.Task == YoloTask.Obb
@@ -608,8 +608,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
                     "Drag to draw a box. Drag the round handle to rotate it, then draw the next box."),
                 _ => string.Empty,
             };
-        return instruction + T(" A / D 切图，W / V 切换工具，滚轮缩放，空格拖动平移。",
-            " A/D to switch images. W/V to switch tools. Scroll to zoom. Hold Space and drag to pan.");
+        return instruction + T(" A / D 切图或切换复核问题，W / V 切换工具，滚轮缩放，空格拖动平移。",
+            " A/D to switch images or review issues. W/V to switch tools. Scroll to zoom. Hold Space and drag to pan.");
     }
 
     private void OnDrawMode(object sender, RoutedEventArgs e) => SetMode(false);

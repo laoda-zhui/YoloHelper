@@ -27,6 +27,18 @@ public partial class AnnotationView
         public bool IsNegative { get; private set; }
         public event PropertyChangedEventHandler? PropertyChanged;
 
+        public bool? Error { get; private set; }
+        public string? Findings { get; private set; }
+
+        public void SetMarker(List<QualityIssue>? issues)
+        {
+            Error = issues?.Any(i => i.Blocking);
+            Findings = issues == null ? null : T("上次检查", "Last check") + "\n" +
+                string.Join("\n", issues.Take(5).Select(i => i.Title)) + (issues.Count > 5 ? "…" : "");
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Error)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Findings)));
+        }
+
         public bool RefreshStatus()
         {
             if (IsNegative != Image.IsNegative)
@@ -67,6 +79,7 @@ public partial class AnnotationView
             view = new ListCollectionView(rows);
             view.GroupDescriptions.Add(sections);
             ImageList.ItemsSource = view;
+            if (snapshot.Length > 0) UpdateMarkers();
             restoreSelection = true;
         }
         else

@@ -8,6 +8,7 @@ namespace YoloStudio;
 
 internal partial class DatasetQualityDialog : DialogWindow
 {
+    internal QualityIssue? SelectedIssue { get; private set; }
     internal ProjectImage? Target { get; private set; }
     internal QualityReport? Result { get; private set; }
     private readonly CancellationTokenSource stop = new();
@@ -52,6 +53,7 @@ internal partial class DatasetQualityDialog : DialogWindow
     private void Open(ProjectImage? image)
     {
         if (image == null) return;
+        SelectedIssue = Issues.SelectedItem as QualityIssue;
         Target = image;
         DialogResult = false;
     }
