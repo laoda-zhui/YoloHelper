@@ -42,6 +42,8 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button DockPanel.Dock="Right" x:Name="Edit" Style="{StaticResource PrimaryButton}" Content="{l:Text Zh='去处理问题 →', En='Resolve issues →'}" Visibility="Collapsed"/>
                         <Button DockPanel.Dock="Right" x:Name="Compare" Content="{l:Text Zh='查看对照图', En='Open reference'}" Visibility="Collapsed" Margin="0,0,8,0"/>
+                        <Button DockPanel.Dock="Right" x:Name="IgnoreIssue" Margin="0,0,8,0" Content="{l:Text Zh='忽略此项', En='Ignore issue'}" ToolTipService.ShowOnDisabled="True"/>
+                        <Button DockPanel.Dock="Left" x:Name="ToggleIgnored" Margin="0,0,10,0"/>
                         <TextBlock x:Name="IssueTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
                     <DataGrid x:Name="Issues">

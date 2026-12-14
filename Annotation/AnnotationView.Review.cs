@@ -51,7 +51,7 @@ public partial class AnnotationView
     {
         if (snapshot.Length == 0) return;
         var available = images.ToHashSet();
-        queue = snapshot.Where(i => available.Contains(i.Image!) && (i.Related == null || available.Contains(i.Related))).ToArray();
+        queue = snapshot.Where(i => project != null && !i.IsIgnored(project) && available.Contains(i.Image!) && (i.Related == null || available.Contains(i.Related))).ToArray();
         syncingReview = true;
         ReviewList.ItemsSource = queue;
         syncingReview = false;
@@ -95,6 +95,9 @@ public partial class AnnotationView
         ReviewPrev.IsEnabled = index > 0;
         ReviewNext.IsEnabled = index + 1 < queue.Length;
         ReviewList.ToolTip = currentIssue?.Title;
+        IgnoreCurrent.IsEnabled = currentIssue?.Key != null && Involves(currentIssue, image);
+        IgnoreCurrent.ToolTip = currentIssue?.Blocking == true ? T("需修复项不能忽略", "Required fixes cannot be ignored") :
+            T("忽略此条提醒。可在检查报告的「已忽略」中恢复。", "Ignore this finding. Restore it under Ignored in the report.");
         ReviewEmpty.Visibility = currentIssue == null ? Visibility.Visible : Visibility.Collapsed;
         SetLink(FirstImage, FirstName, currentIssue?.Image, T("图片 1", "Image 1"));
         SetLink(SecondImage, SecondName, currentIssue?.Related, T("图片 2", "Image 2"));
@@ -139,6 +142,20 @@ public partial class AnnotationView
     private void LocateImage(object sender, RoutedEventArgs e)
     {
         if (currentIssue != null) Locate(currentIssue, sender == FirstImage ? currentIssue.Image : currentIssue.Related);
+    }
+
+    private void IgnoreCurrent_Click(object sender, RoutedEventArgs e)
+    {
+        if (project == null || currentIssue == null || !Involves(currentIssue, image) ||
+            !currentIssue.TrySetIgnored(project, true, Window.GetWindow(this))) return;
+        int index = ReviewList.SelectedIndex;
+        RefreshReviewImages(project.Images);
+        UpdateMarkers();
+        if (queue.Length > 0)
+        {
+            var next = queue[Math.Clamp(index, 0, queue.Length - 1)];
+            Locate(next, next.Image);
+        }
     }
 
     private void OnRecheck(object sender, RoutedEventArgs e) => RecheckRequested?.Invoke();

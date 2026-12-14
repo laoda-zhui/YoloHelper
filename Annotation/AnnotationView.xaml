@@ -90,6 +90,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="ReviewPrev" Style="{StaticResource ToolButton}" Content="{l:Text Zh='上一条 A', En='Prev A'}" Click="OnPreviousImage"/>
                     <Button x:Name="ReviewNext" Style="{StaticResource ToolButton}" Content="{l:Text Zh='下一条 D', En='Next D'}" Click="OnNextImage"/>
+                    <Button x:Name="IgnoreCurrent" Style="{StaticResource ToolButton}" Content="{l:Text Zh='忽略此项', En='Ignore'}" Click="IgnoreCurrent_Click" ToolTipService.ShowOnDisabled="True"/>
                     <Button x:Name="Recheck" Style="{StaticResource PrimaryButton}" Content="{l:Text Zh='重新检查', En='Recheck'}" Click="OnRecheck" Margin="6,0"/>
                     <Button Style="{StaticResource ToolButton}" Content="{l:Text Zh='退出复核', En='Exit review'}" Click="OnExitReview"/>
                 </StackPanel>

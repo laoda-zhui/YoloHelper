@@ -52,6 +52,7 @@ public sealed class AnnotationProject
     public YoloTask Task { get; init; }
     public IReadOnlyList<string> KeypointNames { get; init; } = [];
     public List<LabelCategory> Categories { get; init; } = [];
+    public HashSet<string> IgnoredFindings { get; init; } = [];
     public List<ProjectImage> Images { get; init; } = [];
 
     [JsonInclude]
@@ -122,7 +123,7 @@ public sealed class AnnotationProject
     internal AnnotationProject SnapshotForDatasetImport() => new()
     {
         Name = Name, Task = Task, KeypointNames = KeypointNames, NextCategoryId = NextCategoryId,
-        DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
+        IgnoredFindings = [.. IgnoredFindings], DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
     };
 
     internal IReadOnlyList<ProjectImage> ApplyDatasetImport(AnnotationProject snapshot)

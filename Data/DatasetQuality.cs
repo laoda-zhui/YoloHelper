@@ -6,8 +6,44 @@ using System.Windows.Media.Imaging;
 
 namespace YoloStudio.Data;
 
-internal sealed record QualityIssue(ProjectImage? Image, string Reason, bool Blocking = false, ProjectImage? Related = null)
+internal sealed record QualityIssue(ProjectImage? Image, string Reason, bool Blocking = false, ProjectImage? Related = null, string? Rule = null)
 {
+    // Capture the state at scan time, even when the user edits labels before clicking Ignore.
+    internal string? Key { get; } = Blocking || Image == null || Rule == null ? null : BuildKey(Rule, Image, Related);
+
+    private static string BuildKey(string rule, ProjectImage image, ProjectImage? related)
+    {
+        string Signature(ProjectImage item)
+        {
+            if (rule is not ("missing-label" or "tiny" or "overlap")) return item.Id;
+            var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(item.Annotations);
+            return item.Id + ":" + Convert.ToHexString(SHA256.HashData(bytes));
+        }
+        var first = Signature(image);
+        if (related == null) return rule + ":" + first;
+        var second = Signature(related);
+        if (string.CompareOrdinal(first, second) > 0) (first, second) = (second, first);
+        return $"{rule}:{first}:{second}";
+    }
+
+    internal bool IsIgnored(AnnotationProject project) => !Blocking && Key != null && project.IgnoredFindings.Contains(Key);
+
+    internal bool TrySetIgnored(AnnotationProject project, bool ignore, Window owner)
+    {
+        if (Blocking || Key == null) return false;
+        if (IsIgnored(project) == ignore) return true;
+        if (ignore) project.IgnoredFindings.Add(Key);
+        else project.IgnoredFindings.Remove(Key);
+        try { project.Save(); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (ignore) project.IgnoredFindings.Remove(Key);
+            else project.IgnoredFindings.Add(Key);
+            MessageDialog.ShowNotice(owner, T("无法保存忽略设置", "Could not save review preferences"), ex.Message, true);
+            return false;
+        }
+    }
+
     public string Name => Image is null ? T("整个项目", "Project") : FileName(Image);
     public string Level => Blocking ? T("需修复", "Required") : T("建议复核", "Review");
     public string Detail => Related is null ? Reason : $"{Reason} · {FileName(Related)}";
@@ -18,6 +54,7 @@ internal sealed record QualityIssue(ProjectImage? Image, string Reason, bool Blo
 internal sealed record CategoryCount(string Name, int Images, int Labels, string Suggestion);
 internal sealed record QualityReport(int Positive, int Negative, int Pending, List<QualityIssue> Issues, CategoryCount[] Counts)
 {
+    internal List<QualityIssue> Ignored { get; } = [];
     internal bool Blocked => Issues.Any(i => i.Blocking);
     internal bool NeedsReview => Issues.Count != 0 || Counts.Any(c => c.Suggestion.Length > 0);
 }
@@ -63,26 +100,26 @@ internal static class DatasetQuality
                 file.Position = 0;
                 var bitmap = ProjectImageFile.Decode(file);
                 if (bitmap.PixelWidth != image.Width || bitmap.PixelHeight != image.Height)
-                    issues.Add(new(image, T("图片尺寸与项目记录不一致", "Dimensions differ from project metadata"), used));
+                    issues.Add(new(image, T("图片尺寸与项目记录不一致", "Dimensions differ from project metadata"), used, Rule: "dimensions"));
                 if (Math.Min(image.Width, image.Height) < 160)
-                    issues.Add(new(image, T($"分辨率偏低 · {image.Width} × {image.Height}", $"Low resolution · {image.Width} × {image.Height}")));
+                    issues.Add(new(image, T($"分辨率偏低 · {image.Width} × {image.Height}", $"Low resolution · {image.Width} × {image.Height}"), Rule: "resolution"));
                 var fp = Analyze(image, bitmap, issues);
                 bool duplicate = !exact.TryAdd(digest, image);
                 var reference = duplicate ? exact[digest] : FindSimilar(fp, bands);
                 if (reference != null)
                 {
-                    issues.Add(new(image, duplicate ? T("重复图片", "Duplicate image") : T("相似图片", "Similar image"), false, reference));
+                    issues.Add(new(image, duplicate ? T("重复图片", "Duplicate image") : T("相似图片", "Similar image"), false, reference, duplicate ? "duplicate" : "similar"));
                     var more = image.Annotations.Count >= reference.Annotations.Count ? image : reference;
                     var fewer = more == image ? reference : image;
                     if (!fewer.IsNegative && more.Annotations.Count > fewer.Annotations.Count)
-                        issues.Add(new(fewer, T("疑似漏标，标注数少于相似图", "Possible missing labels compared with similar image"), false, more));
+                        issues.Add(new(fewer, T("疑似漏标，标注数少于相似图", "Possible missing labels compared with similar image"), false, more, "missing-label"));
                     if (duplicate && labeled && !reference.IsNegative && reference.Annotations.Count == 0) exact[digest] = image;
                 }
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or
                 ArgumentException or NotSupportedException or FormatException or System.Runtime.InteropServices.COMException)
             {
-                issues.Add(new(image, T("图片缺失、损坏或无法读取", "Image missing, damaged or unreadable"), used));
+                issues.Add(new(image, T("图片缺失、损坏或无法读取", "Image missing, damaged or unreadable"), used, Rule: "unreadable"));
             }
             if (clock.ElapsedMilliseconds >= 100 || i + 1 == project.Images.Count)
             {
@@ -103,7 +140,10 @@ internal static class DatasetQuality
                 n.Images == 1 ? T("仅一张", "Only one") : "";
             return new CategoryCount(c.Name, n.Images, n.Labels, tip);
         }).OrderByDescending(c => c.Images).ToArray();
-        return new(positives.Count, negative, pending, issues.OrderByDescending(x => x.Blocking).ToList(), counts);
+        var report = new QualityReport(positives.Count, negative, pending, [], counts);
+        foreach (var issue in issues.OrderByDescending(x => x.Blocking))
+            (issue.IsIgnored(project) ? report.Ignored : report.Issues).Add(issue);
+        return report;
     }
 
     private static void InspectLabels(AnnotationProject project, ProjectImage image, List<QualityIssue> issues, CancellationToken ct)
@@ -135,8 +175,8 @@ internal static class DatasetQuality
                 boxes.Add((annotation.ClassId, box));
             }
         }
-        if (tiny) issues.Add(new(image, T("目标外接框短边小于 4 像素", "Object bounds under 4 px on one side")));
-        if (overlap) issues.Add(new(image, T("同类目标外接框高度重叠，检查是否重复标注", "Same-class bounds overlap heavily. Check for duplicate labels.")));
+        if (tiny) issues.Add(new(image, T("目标外接框短边小于 4 像素", "Object bounds under 4 px on one side"), Rule: "tiny"));
+        if (overlap) issues.Add(new(image, T("同类目标外接框高度重叠，检查是否重复标注", "Same-class bounds overlap heavily. Check for duplicate labels."), Rule: "overlap"));
     }
 
     private static Fingerprint Analyze(ProjectImage image, BitmapSource bitmap, List<QualityIssue> issues)
@@ -159,7 +199,7 @@ internal static class DatasetQuality
                     int lap = gray[k - 1] + gray[k + 1] + gray[k - w] + gray[k + w] - 4 * gray[k];
                     energy += lap * lap;
                 }
-            if (energy / ((w - 2) * (h - 2)) < 30) issues.Add(new(image, T("疑似模糊或画面细节偏少", "Possibly blurred or low detail")));
+            if (energy / ((w - 2) * (h - 2)) < 30) issues.Add(new(image, T("疑似模糊或画面细节偏少", "Possibly blurred or low detail"), Rule: "blur"));
         }
         ulong hash = 0;
         byte[] colors = new byte[8 * 8 * 3];

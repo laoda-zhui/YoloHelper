@@ -12,6 +12,7 @@ internal partial class DatasetQualityDialog : DialogWindow
     internal ProjectImage? Target { get; private set; }
     internal QualityReport? Result { get; private set; }
     private readonly CancellationTokenSource stop = new();
+    private bool showingIgnored;
     private bool scanning = true;
 
     internal DatasetQualityDialog(AnnotationProject project, bool training, bool recheck = false)
@@ -33,11 +34,26 @@ internal partial class DatasetQualityDialog : DialogWindow
             Summary.Text = T("正在取消…", "Cancelling…");
         };
         Closed += (_, _) => stop.Dispose();
+        ToggleIgnored.Click += (_, _) => ShowIssues(!showingIgnored, 0);
+        IgnoreIssue.Click += (_, _) =>
+        {
+            if (Result == null || Issues.SelectedItem is not QualityIssue issue ||
+                !issue.TrySetIgnored(project, !showingIgnored, this)) return;
+            int index = Issues.SelectedIndex;
+            var from = showingIgnored ? Result.Ignored : Result.Issues;
+            var to = showingIgnored ? Result.Issues : Result.Ignored;
+            from.RemoveAll(i => i.Key == issue.Key);
+            to.Add(issue);
+            ShowIssues(showingIgnored && from.Count > 0, index);
+        };
         Issues.SelectionChanged += (_, _) =>
         {
             var issue = Issues.SelectedItem as QualityIssue;
-            Edit.Visibility = issue?.Image != null ? Visibility.Visible : Visibility.Collapsed;
-            Compare.Visibility = issue?.Related != null ? Visibility.Visible : Visibility.Collapsed;
+            IgnoreIssue.IsEnabled = issue?.Key != null;
+            IgnoreIssue.ToolTip = issue?.Blocking == true ? T("需修复项不能忽略", "Required fixes cannot be ignored") :
+                T("仅影响当前项目的这条提醒，不移除图片。", "Only this finding in this project is affected. Images are kept.");
+            Edit.Visibility = !showingIgnored && issue?.Image != null ? Visibility.Visible : Visibility.Collapsed;
+            Compare.Visibility = !showingIgnored && issue?.Related != null ? Visibility.Visible : Visibility.Collapsed;
         };
         Issues.MouseDoubleClick += (_, e) =>
         {
@@ -52,7 +68,7 @@ internal partial class DatasetQualityDialog : DialogWindow
 
     private void Open(ProjectImage? image)
     {
-        if (image == null) return;
+        if (showingIgnored || image == null) return;
         SelectedIssue = Issues.SelectedItem as QualityIssue;
         Target = image;
         DialogResult = false;
@@ -107,12 +123,28 @@ internal partial class DatasetQualityDialog : DialogWindow
             ? T($"请先修复 {required} 项问题，再开始训练。", $"Fix {required} required findings before training.")
             : T("建议复核项不影响启动训练。待标注图片会跳过。", "Review findings are optional. Pending images are skipped during training.");
         if (required > 0) Help.Foreground = (Brush)FindResource("Danger");
-        IssueTitle.Text = result.Issues.Count == 0 ? T("图片和标注未发现问题", "No image or annotation issues found")
-            : T($"问题记录 · {result.Issues.Count}   双击图片记录去标注", $"Findings · {result.Issues.Count}   Double-click an image row to annotate");
-        Issues.ItemsSource = result.Issues;
+        ShowIssues(false, Math.Max(0, result.Issues.FindIndex(i => i.Image != null)));
         Classes.ItemsSource = result.Counts;
-        Issues.SelectedItem = result.Issues.FirstOrDefault(i => i.Image != null) ?? result.Issues.FirstOrDefault();
         Report.Visibility = Visibility.Visible;
         if (training && !result.Blocked) Proceed.Visibility = Visibility.Visible;
+    }
+
+    private void ShowIssues(bool ignored, int index)
+    {
+        if (Result == null) return;
+        showingIgnored = ignored;
+        var list = ignored ? Result.Ignored : Result.Issues;
+        ToggleIgnored.Content = ignored ? T("返回问题列表", "Back to issues") :
+            T($"已忽略 ({Result.Ignored.Count})", $"Ignored ({Result.Ignored.Count})");
+        ToggleIgnored.Visibility = Result.Ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        IgnoreIssue.Content = ignored ? T("恢复提醒", "Restore") : T("忽略此项", "Ignore issue");
+        IgnoreIssue.Visibility = list.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        IssueTitle.Text = ignored ? T($"已忽略 · {list.Count}", $"Ignored · {list.Count}") :
+            list.Count == 0 ? T("没有待处理的图片问题", "No pending image issues") :
+            T($"问题记录 · {list.Count}", $"Findings · {list.Count}");
+        Issues.ItemsSource = null;
+        Issues.ItemsSource = list;
+        Issues.SelectedIndex = Math.Min(index, list.Count - 1);
+        if (Issues.SelectedItem != null) Issues.ScrollIntoView(Issues.SelectedItem);
     }
 }

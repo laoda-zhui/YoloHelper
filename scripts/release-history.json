@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.28.3",
+    "notes": "- 检查报告和标注复核栏新增「忽略此项」，按项目记住单条建议。可在报告的「已忽略」列表中恢复提醒。\n- 忽略不影响图片和训练数据。需修复项仍会阻止训练，相关标注变化后会重新判断小框、重叠与疑似漏标。",
+    "notes_en": "- Ignore individual review suggestions in the report or annotation workspace. Choices are saved per project. Restore them under Ignored in the report.\n- Images and training data stay unchanged. Required fixes still block training. Label edits trigger fresh checks for small, overlapping and potentially missing labels."
+  },
+  {
     "version": "v1.28.2",
     "notes": "- 检查报告新增醒目的「去处理问题」入口。用 A、D 逐条切换问题，相似、重复及疑似漏标图片可一键来回定位。\n- 标注页图片列表显示红色错误和橙色警告，悬停可查看上次检查结果。",
     "notes_en": "- Select Resolve issues in the report. Use A/D to navigate findings and switch between both images for similar, duplicate or potentially missing labels.\n- The image list shows red errors and orange warnings. Hover over a marker for details from the last check."
