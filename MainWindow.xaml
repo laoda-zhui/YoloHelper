@@ -3,6 +3,30 @@
         Width="1270" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Canvas}" UseLayoutRounding="True">
     <Window.Resources>
+        <Style x:Key="ModelStar" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" CornerRadius="6" Background="Transparent" Width="30" Height="30">
+                            <TextBlock x:Name="Star" FontFamily="Segoe MDL2 Assets" Text="&#xE734;" FontSize="17" Foreground="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Details.Favorite}" Value="True">
+                                <Setter TargetName="Star" Property="Text" Value="&#xE735;"/>
+                                <Setter TargetName="Star" Property="Foreground" Value="#DB8800"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#FFF0CE"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#FFF0CE"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding FavoriteAction}"/>
+            <Setter Property="ToolTip" Value="{Binding FavoriteAction}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="100"/>
+        </Style>
         <Style x:Key="WorkbenchNav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Width" Value="46" />
             <Setter Property="Height" Value="47" />
@@ -332,10 +356,23 @@
                                      AutomationProperties.Name="{l:Text Zh='项目训练模型', En='Project trained models'}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel ToolTip="{Binding WeightPath}">
-                                            <TextBlock Text="{Binding ModelLabel}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding FinishedAt.LocalDateTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}"
-                                                       Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Normal" Margin="0,3,0,0" />
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource ModelStar}" Click="Favorite_Click"
+                                                        IsEnabled="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
+                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" FontWeight="SemiBold"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding FinishedAt.LocalDateTime, StringFormat={}{0:yyyy-MM-dd HH:mm}}" ToolTip="{Binding WeightPath}"
+                                                       Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Normal"/>
+                                            <Border HorizontalAlignment="Left" Background="{StaticResource AccentSurface}" CornerRadius="4" Padding="6,2" Margin="0,6,0,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers><DataTrigger Binding="{Binding Best}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{l:Text Zh='项目最佳', En='Project best'}" Foreground="{StaticResource Accent}" FontSize="11"/>
+                                            </Border>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -426,27 +463,41 @@
                         </ScrollViewer>
                         <ScrollViewer x:Name="ProjectModelDetails" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel>
-                                <Button Content="{l:Text Zh='‹ 项目详情', En='‹ Project details'}" Click="BackToProject_Click"
-                                        HorizontalAlignment="Left" Margin="0,0,0,12" />
+                                <DockPanel Margin="0,0,0,16">
+                                    <Button x:Name="MarkBest" DockPanel.Dock="Right" Click="Best_Click" Tag="&#xE73E;" Style="{StaticResource ReviewAction}"/>
+                                    <Button Content="{l:Text Zh='项目详情', En='Project'}" Tag="&#xE72B;" Style="{StaticResource ReviewAction}" Click="BackToProject_Click" HorizontalAlignment="Left"/>
+                                </DockPanel>
                                 <TextBlock x:Name="ProjectModelName" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ProjectModelSummary" Style="{StaticResource Hint}" Margin="0,5,0,13" />
-                                <WrapPanel Margin="0,0,0,5">
-                                    <Button x:Name="UseProjectModelButton" Content="{l:Text Zh='用于识别', En='Use for prediction'}" Style="{StaticResource PrimaryButton}"
+                                <TextBlock x:Name="ProjectModelSummary" Style="{StaticResource Hint}" Margin="0,5,0,14" />
+                                <WrapPanel Margin="0,0,0,10">
+                                    <Button x:Name="UseProjectModelButton" Content="{l:Text Zh='用于识别', En='Predict'}" Style="{StaticResource ReviewPrimary}" Tag="&#xE768;"
                                             Click="UseProjectModel_Click" Margin="0,0,8,8" />
-                                    <Button x:Name="EditModel" Click="EditModel_Click" Content="{l:Text Zh='编辑模型信息', En='Edit model info'}" Margin="0,0,8,8"/>
-                                    <Button x:Name="ProjectModelReportButton" Content="{l:Text Zh='查看训练报告', En='View training report'}"
-                                            Click="ProjectModelReport_Click" Margin="0,0,8,8" />
-                                    <Button x:Name="OpenProjectModelFolderButton" Content="{l:Text Zh='打开训练目录', En='Open training folder'}"
-                                            Click="OpenProjectModelFolder_Click" Margin="0,0,8,8" />
-                                    <Button x:Name="DeleteProjectModelButton" Content="{l:Text Zh='删除模型', En='Delete model'}"
-                                            Click="DeleteProjectModel_Click" Foreground="{StaticResource Danger}" BorderBrush="#E6B7B7" Margin="0,0,8,8" />
+                                    <Button x:Name="ProjectModelReportButton" Content="{l:Text Zh='训练报告', En='Report'}" Style="{StaticResource ReviewAction}" Tag="&#xE9D2;"
+                                            Click="ProjectModelReport_Click" Margin="0,0,0,8" />
                                 </WrapPanel>
-                                <TextBlock x:Name="ProjectNotes" Style="{StaticResource Hint}" Margin="0,4,0,8"/>
-                                <Label Content="{l:Text Zh='权重文件', En='Weights file'}" Target="{Binding ElementName=ProjectModelPath}"
-                                       Padding="0" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                <Border Background="{StaticResource Canvas}" CornerRadius="8" Padding="14,10,14,14" Margin="0,0,0,18">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button x:Name="EditModel" DockPanel.Dock="Right" Click="EditModel_Click" Style="{StaticResource ReviewAction}" Tag="&#xE70F;" Content="{l:Text Zh='编辑信息', En='Edit info'}"/>
+                                            <TextBlock Text="{l:Text Zh='模型备注', En='Notes'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="126">
+                                            <TextBlock x:Name="ProjectNotes" Style="{StaticResource Hint}" LineHeight="21"/>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Border>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button x:Name="OpenProjectModelFolderButton" DockPanel.Dock="Right" Content="{l:Text Zh='训练目录', En='Run folder'}"
+                                            Click="OpenProjectModelFolder_Click" Style="{StaticResource ReviewAction}" Tag="&#xE8B7;"/>
+                                    <Label Content="{l:Text Zh='权重文件', En='Weights'}" Target="{Binding ElementName=ProjectModelPath}" Padding="0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </DockPanel>
                                 <TextBox x:Name="ProjectModelPath" IsReadOnly="True" TextWrapping="Wrap" MinHeight="54"
                                          VerticalContentAlignment="Top" FontFamily="Consolas, Microsoft YaHei UI"
                                          ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <Border BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Margin="0,20,0,0" Padding="0,14,0,0">
+                                    <Button x:Name="DeleteProjectModelButton" Content="{l:Text Zh='删除模型', En='Delete model'}" Style="{StaticResource ReviewAction}" Tag="&#xE74D;"
+                                            Click="DeleteProjectModel_Click" Foreground="{StaticResource Danger}" BorderBrush="#E6B7B7" HorizontalAlignment="Right"/>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>

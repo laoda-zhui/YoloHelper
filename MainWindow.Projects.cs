@@ -45,6 +45,9 @@ public partial class MainWindow
 
     private void ProjectModels_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is System.Windows.Media.Visual origin)
+            for (DependencyObject? node = origin; node != null && node != ProjectModelsList; node = System.Windows.Media.VisualTreeHelper.GetParent(node))
+                if (node is Button) return;
         if (e.OriginalSource is not DependencyObject source ||
             ItemsControl.ContainerFromElement(ProjectModelsList, source) is not ListBoxItem { IsSelected: true }) return;
 
@@ -63,13 +66,16 @@ public partial class MainWindow
         ProjectModelDetails.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
         if (run is not null)
         {
-            ProjectModelName.Text = $"{run.ModelLabel}";
+            ProjectModelName.Text = run.Title;
+            MarkBest.Content = run.Best ? T("取消最佳", "Unmark best") : T("设为最佳", "Set as best");
+            MarkBest.ToolTip = T("每个项目可指定一个最佳模型。", "Only one model per project can be marked best.");
             ProjectModelSummary.Text = $"{selected?.Name} · {TrainingRun.TaskName(run.Task)} · {run.FinishedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss}";
             ProjectModelPath.Text = run.WeightPath;
-            ProjectNotes.Text = run.Details?.Notes ?? "";
+            ProjectNotes.Text = string.IsNullOrWhiteSpace(run.Details?.Notes) ?
+                T("还没有备注。可以记录训练条件或测试表现。", "Add training conditions or test results here.") : run.Details.Notes;
         }
         CompareModels.IsEnabled = !IsBusy && ProjectModelsList.Items.Count >= 2;
-        EditModel.IsEnabled = !IsBusy && run != null;
+        MarkBest.IsEnabled = EditModel.IsEnabled = !IsBusy && run != null;
         ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && !IsBusy;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
             ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled =

@@ -23,7 +23,9 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
     [JsonIgnore] public ModelDetails? Details { get; init; }
     [JsonIgnore] public bool Best { get; init; }
     [JsonIgnore] public string ModelLabel => (Best ? T("最佳 · ", "Best · ") : "") + (Details?.Favorite == true ? "★ " : "") +
-        (string.IsNullOrWhiteSpace(Details?.Name) ? Architecture : Details.Name);
+        Title;
+    [JsonIgnore] public string Title => string.IsNullOrWhiteSpace(Details?.Name) ? Architecture : Details.Name;
+    [JsonIgnore] public string FavoriteAction => Details?.Favorite == true ? T("取消收藏", "Remove favorite") : T("收藏模型", "Add favorite");
     [JsonIgnore] public string Architecture => Size == "custom" ? T("导入权重", "Imported weights") : $"YOLOv8{Size}";
 
     [JsonIgnore]

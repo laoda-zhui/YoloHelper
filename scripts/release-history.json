@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.29.1",
+    "notes": "- 模型列表可点星星直接收藏，项目最佳单独显示。\n- 模型详情分区显示识别、训练报告、备注、权重和删除操作。编辑窗口支持备注字数提示。",
+    "notes_en": "- Click the star to favorite a model in the list. Project best has its own badge.\n- Model details separate prediction and reports from notes, weights and deletion. The editor shows a character count."
+  },
+  {
     "version": "v1.29.0",
     "notes": "- 项目管理新增模型对比，查看两次训练的参数、权重大小、末轮指标和叠加曲线，提示验证集差异。\n- 同一张图并排显示两份权重的预测结果和五次纯推理耗时中位数。\n- 支持编辑模型显示名称、备注、收藏和项目最佳标记。",
     "notes_en": "- Compare two models in Projects with training parameters, file sizes, final metrics, overlaid curves and validation set warnings.\n- View side-by-side predictions on one image and median inference time across five runs.\n- Edit display names, notes, favorites and the project best mark."
