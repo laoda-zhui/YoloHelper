@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.26.1",
+    "notes": "- 内置 YOLOv8n 检测权重，解决首次训练下载超时。其他型号支持备用下载源、SHA-256 校验及离线放置提示。\n- 训练日志与实时曲线的切换按钮新增 ⇄ 标记。",
+    "notes_en": "- Bundled YOLOv8n detection weights to avoid first-run download timeouts. Added a fallback source, SHA-256 checks and offline guidance for other models.\n- Added ⇄ to the training log and live chart toggle."
+  },
+  {
     "version": "v1.26.0",
     "notes": "- 训练时可切换实时曲线与日志，逐轮查看精确率、召回率、mAP 和损失。\n- 新增已用时间、上轮耗时和剩余时间估算。显示整机 CPU、内存及可用的 NVIDIA 显卡负载、显存与温度。后台训练结束时发送托盘通知。",
     "notes_en": "- Switch between live training charts and logs. Track precision, recall, mAP and losses after each validation.\n- See elapsed time, last epoch duration, ETA, system CPU and RAM usage, and available NVIDIA GPU, memory and temperature readings. Receive a tray notification when background training finishes."

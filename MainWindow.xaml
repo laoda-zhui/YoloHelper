@@ -652,7 +652,7 @@
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <DockPanel Margin="0,0,0,8">
                             <Button x:Name="MonitorToggle" DockPanel.Dock="Right" Margin="8,0,0,0" Visibility="Collapsed"
-                                    Click="MonitorToggle_Click" Content="{l:Text Zh='训练日志', En='Training log'}"/>
+                                    Click="MonitorToggle_Click" Content="{l:Text Zh='⇄  训练日志', En='⇄  Training log'}"/>
                             <TextBlock x:Name="MonitorTitle" Text="{l:Text Zh='训练日志', En='Training log'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
                             <TextBlock x:Name="HardwareStatus" Margin="14,0,0,0" Style="{StaticResource Hint}" FontSize="12" VerticalAlignment="Center"
                                        ToolTip="{l:Text Zh='整机负载，GPU 按物理编号显示。', En='System-wide usage. GPU numbers are physical indices.'}"/>

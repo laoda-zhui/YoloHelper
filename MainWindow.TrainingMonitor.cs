@@ -24,7 +24,7 @@ public partial class MainWindow
     private void ShowCurves(bool curves)
     {
         MonitorTitle.Text = curves ? T("实时曲线", "Live metrics") : T("训练日志", "Training log");
-        MonitorToggle.Content = curves ? T("训练日志", "Training log") : T("实时曲线", "Live metrics");
+        MonitorToggle.Content = "⇄  " + (curves ? T("训练日志", "Training log") : T("实时曲线", "Live metrics"));
         TrainLog.Visibility = curves ? Visibility.Collapsed : Visibility.Visible;
         LiveScroll.Visibility = curves ? Visibility.Visible : Visibility.Collapsed;
         TrainEmpty.Opacity = curves ? 0 : 1;
