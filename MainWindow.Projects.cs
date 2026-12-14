@@ -28,12 +28,12 @@ public partial class MainWindow
         var models = OnlyFavorites.IsChecked == true ? all.Where(m => m.Details?.Favorite == true).ToArray() : all;
         var wasSynchronizing = synchronizing;
         synchronizing = true;
-        ProjectModelsList.ItemsSource = models;
+        if (pressedModel != null) ProjectModelsList.ReleaseMouseCapture();
+        ProjectModelsList.ItemsSource = new System.Collections.ObjectModel.ObservableCollection<TrainingRun>(models);
         ProjectModelsList.SelectedItem = previous is null ? null : models.FirstOrDefault(run =>
             string.Equals(run.WeightPath, previous.WeightPath, StringComparison.OrdinalIgnoreCase));
         synchronizing = wasSynchronizing;
-        ProjectModelCount.Text = selected is null ? "" : T($"{selected.Name} · {models.Length} 个模型",
-            $"{selected.Name} · {models.Length} {(models.Length == 1 ? "model" : "models")}");
+        RefreshModelCount();
         ProjectModelsEmpty.Text = selected is null
             ? T("从左侧选择一个项目。", "Select a project on the left.")
             : OnlyFavorites.IsChecked == true ? T("暂无收藏，点击星星添加。", "Click a star to add favorites.")

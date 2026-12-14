@@ -3,6 +3,57 @@
         Width="1270" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Canvas}" UseLayoutRounding="True">
     <Window.Resources>
+        <Style x:Key="ModelMenuSurface" TargetType="ContextMenu">
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource Rule}" Background="White" Padding="6" Margin="8">
+                            <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Color="#1D2C54" Opacity="0.18"/></Border.Effect>
+                            <StackPanel>
+                                <TextBlock Text="{TemplateBinding Tag}" Foreground="{StaticResource Muted}" FontWeight="SemiBold"
+                                           MaxWidth="208" TextTrimming="CharacterEllipsis" Margin="12,6,12,8" FontSize="12"/>
+                                <ScrollViewer MaxHeight="400" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ModelCommand" TargetType="MenuItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Face" CornerRadius="6" Background="Transparent" Padding="12,8" Margin="0,1" MinWidth="200">
+                            <DockPanel>
+                                <ContentPresenter ContentSource="Icon" Width="20" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{StaticResource AccentSurface}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="delete"/>
+                                    <Condition Property="IsHighlighted" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Face" Property="Background" Value="#FFEBEA"/>
+                            </MultiTrigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.42"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ModelDivider" TargetType="Separator">
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="Separator"><Border Margin="10,5" Height="1" Background="{StaticResource Rule}"/></ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="ModelStar" TargetType="Button">
             <Setter Property="Template">
                 <Setter.Value>
@@ -97,6 +148,10 @@
                             <Trigger Property="InputGestureText" Value=""><Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed" /></Trigger>
                             <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Surface" Property="Background" Value="#EAF0FF" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
+                            <Trigger Property="Tag" Value="moving">
+                                <Setter TargetName="Surface" Property="Background" Value="#DCE5FF"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -123,6 +178,10 @@
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
+                            <Trigger Property="Tag" Value="moving">
+                                <Setter TargetName="Surface" Property="Background" Value="#DCE5FF"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
