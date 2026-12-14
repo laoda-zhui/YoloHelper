@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.29.5",
+    "notes": "- 修复拖动列表下方模型时半透明预览卡片空白的问题，滚动列表后也能显示模型信息。",
+    "notes_en": "- Fixed blank drag previews for models lower in the list, including after scrolling."
+  },
+  {
     "version": "v1.29.4",
     "notes": "- 模型拖动时半透明卡片跟随鼠标，其他模型平滑让位，浅蓝空位预览落点。\n- 恢复从 v1.29.2 直接增量更新。",
     "notes_en": "- Drag a translucent model card while adjacent models slide aside. A blue slot previews the drop position.\n- Restored direct incremental updates from v1.29.2."

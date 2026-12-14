@@ -25,7 +25,9 @@ public partial class MainWindow
             var dpi = VisualTreeHelper.GetDpi(row);
             var bitmap = new RenderTargetBitmap((int)Math.Ceiling(row.ActualWidth * dpi.DpiScaleX),
                 (int)Math.Ceiling(row.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-            bitmap.Render(row);
+            // Capture the template root. The container itself includes its offset in the scrolling list.
+            row.ApplyTemplate();
+            bitmap.Render((Visual)VisualTreeHelper.GetChild(row, 0));
             bitmap.Freeze();
             snapshot = bitmap;
 
