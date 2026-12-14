@@ -199,12 +199,24 @@ internal sealed class TrainingReportDialog : DialogWindow
         return table;
     }
 
-    private static Border ChartCard(string title, IReadOnlyList<Metric> metrics)
+    internal static IEnumerable<Border> LiveCharts(TrainingMetrics metrics, YoloTask task)
+    {
+        var series = metrics.Series.Select(item =>
+        {
+            bool score = item.Name.StartsWith("metrics/", StringComparison.OrdinalIgnoreCase);
+            var (group, label, description) = Describe(item.Name, task, score);
+            return new Metric(group, label, description, item.Points, null, score);
+        });
+        foreach (var group in series.GroupBy(m => m.Group).OrderByDescending(g => g.First().IsPercent))
+            yield return ChartCard(group.Key, group.ToArray(), 142);
+    }
+
+    private static Border ChartCard(string title, IReadOnlyList<Metric> metrics, double height = 200)
     {
         var content = new StackPanel();
         content.Children.Add(Heading(title));
         var detail = Hint("");
-        content.Children.Add(new EpochChart(title, metrics, detail));
+        content.Children.Add(new EpochChart(title, metrics, detail) { Height = height });
         var legend = new WrapPanel { Margin = new Thickness(2, 2, 0, 5) };
         for (int index = 0; index < metrics.Count; index++)
         {

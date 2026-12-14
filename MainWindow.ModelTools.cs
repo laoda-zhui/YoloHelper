@@ -29,6 +29,7 @@ public partial class MainWindow
         };
         if (output.ShowDialog(this) != true) return;
         TrainDetails.Text = T("正在导出 ONNX（640 × 640）…", "Exporting ONNX (640 × 640)…");
+        ShowCurves(false);
         TrainProgress.IsIndeterminate = true;
         try
         {

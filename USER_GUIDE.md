@@ -1,4 +1,4 @@
-# YoloHelper v1.25.1 使用说明
+# YoloHelper v1.26.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.25.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.25.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.25.1)
+1. 下载并运行 `YoloHelper-1.26.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.26.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.26.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -144,6 +144,11 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 ## 训练和识别
 
+开始训练后，配置区自动收起。首轮验证结束后显示精确率、召回率、mAP 和损失曲线。悬停或使用左右键查看各轮数值，点击「训练日志」切换到文本输出。历史记录和完整曲线保存在训练报告中。
+
+已用时间包括数据准备，预计剩余时间采用最近最多五轮平均耗时，不含最后的权重复验。硬件栏显示整机 CPU 和内存使用率。可用时按物理编号显示 NVIDIA 显卡使用率、显存和温度。应用在后台完成训练时会请求 Windows 托盘通知，显示情况取决于系统设置。
+
+
 在训练配置右上角点击「数据增强」。首次训练建议保留「YOLO 默认」。文字、屏幕截图或固定机位可试「轻度」，背景和角度多变时可试「强度较高」。选「关闭」可做对照实验。拖动滑块切换到「自定义」，点击「应用」后对当前项目生效，重启后恢复默认。
 
 拖动滑块可对比原图与增强示例。「换项目图」可依次查看项目图片。拖动翻转、拼图或叠图概率时，非零值会演示触发效果。点击「随机预览」按概率重新采样。拼图重复当前图片，叠图使用内置示例，实际训练按数据集随机取样。
@@ -192,4 +197,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.25.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.25.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.26.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.26.0)

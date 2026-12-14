@@ -9,6 +9,7 @@ public partial class App : Application
 {
     private DesktopInstance? instance;
     private TrayIcon? trayIcon;
+    internal void TrainingFinished(string project) => trayIcon?.TrainingFinished(project);
     internal static bool SuppressAutomaticUpdateCheck { get; private set; }
 
     protected override async void OnStartup(StartupEventArgs e)

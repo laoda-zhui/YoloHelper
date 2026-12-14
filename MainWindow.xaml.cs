@@ -340,6 +340,7 @@ public partial class MainWindow : Window
         synchronizing = false;
         if (!ReferenceEquals(project, selected))
         {
+            if (activity != Activity.Train) ResetTrainingView();
             project = selected;
             annotation.SetProject(project);
         }
@@ -583,12 +584,14 @@ public partial class MainWindow : Window
         TrainDetails.Text = T($"正在用 {DeviceName(device)} 准备数据集。", $"Preparing the dataset for {DeviceName(device)}.");
         await DoAsync(Activity.Train, async ct =>
         {
-            var run = await YoloRunner.TrainAsync(installed, device, selected, variant, epochs, size, batch, augmentation, LogTrain, (done, total) =>
+            StartTrainingMonitor(epochs);
+            var run = await YoloRunner.TrainAsync(installed, device, selected, variant, epochs, size, batch, augmentation, LogTrain, (done, total, seconds, metrics) =>
             {
                 _ = Dispatcher.InvokeAsync(() =>
                 {
                     if (operation?.Token != ct || ct.IsCancellationRequested) return;
                     TrainProgress.Value = Math.Min(done, total);
+                    UpdateTrainingMonitor(done, seconds, metrics, selected.Task);
                     TrainDetails.Text = T($"{DeviceName(device)} · 已完成 {Math.Min(done, total)} / {total} 轮", $"{DeviceName(device)} · {Math.Min(done, total)} / {total} epochs complete");
                 });
             }, ct);
@@ -598,6 +601,7 @@ public partial class MainWindow : Window
                 lastLiveOptions is not null || resultPath is not null ||
                 !string.Equals(modelPath, modelAtTrainingStart, StringComparison.OrdinalIgnoreCase);
             RefreshHistory(keepPredictionModel ? modelPath : run.WeightPath, selectNewestIfMissing: !keepPredictionModel);
+            if (!IsActive && !closeAfterOperation) (Application.Current as App)?.TrainingFinished(selected.Name);
             ShowSuccess(T("模型训练完成", "Model training complete"));
         });
     }
@@ -836,7 +840,7 @@ public partial class MainWindow : Window
             if (current is Activity.Deploy or Activity.Verify) LogDeploy(error.Message);
             if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署失败，请查看日志", "Installation failed. Check the log."), (int)DeployProgress.Value);
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测失败，请查看日志", "Check failed. See the log."), showBar: false);
-            if (current == Activity.Train) { LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
+            if (current == Activity.Train) { ShowCurves(false); LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
             if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
             if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
             if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别失败。", "Live prediction failed.");
@@ -857,6 +861,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            if (current == Activity.Train) StopTrainingMonitor();
             if (prediction)
             {
                 predictionActivity = Activity.None;

@@ -154,7 +154,7 @@ internal static partial class YoloRunner
     }
 
     public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
-        string size, int epochs, int imageSize, int batch, AugmentationProfile augmentation, Action<string> log, Action<int, int> progress, CancellationToken ct)
+        string size, int epochs, int imageSize, int batch, AugmentationProfile augmentation, Action<string> log, Action<int, int, double, TrainingMetrics?> progress, CancellationToken ct)
     {
         var job = Path.Combine(project.DirectoryPath, "runs", NewId());
         Directory.CreateDirectory(job);
@@ -175,7 +175,8 @@ internal static partial class YoloRunner
         if (project.Task == YoloTask.Pose && !project.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames))
             arguments.Add("--custom-pose");
 
-        var result = await RunAsync(environment, arguments, log, progress, Path.Combine(job, "train.log"), ct).ConfigureAwait(false);
+        var result = await RunAsync(environment, arguments, log,
+            (done, total, seconds) => progress(done, total, seconds, TrainingMetrics.ReadLive(output)), Path.Combine(job, "train.log"), ct).ConfigureAwait(false);
         var weight = Path.Combine(output, "weights", "best.pt");
         if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(T("训练结果里没有可用的 best.pt。", "The training results contain no usable best.pt file."));
@@ -325,7 +326,7 @@ internal static partial class YoloRunner
     }
 
     private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IEnumerable<string> arguments,
-        Action<string> log, Action<int, int>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null,
+        Action<string> log, Action<int, int, double>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null,
         Action<int?>? downloadProgress = null, string? predictionDirectory = null)
     {
         ct.ThrowIfCancellationRequested();
@@ -361,7 +362,10 @@ internal static partial class YoloRunner
                     switch (message.GetProperty("kind").GetString())
                     {
                         case "complete": result = message.Clone(); break;
-                        case "epoch": progress?.Invoke(message.GetProperty("done").GetInt32(), message.GetProperty("total").GetInt32()); break;
+                        case "epoch":
+                            progress?.Invoke(message.GetProperty("done").GetInt32(), message.GetProperty("total").GetInt32(),
+                                message.TryGetProperty("seconds", out var duration) && duration.TryGetDouble(out double seconds) ? seconds : 0);
+                            break;
                         case "progress" when downloadProgress is not null:
                             downloadProgress(message.TryGetProperty("percent", out var value) && value.ValueKind == JsonValueKind.Number
                                 && value.TryGetInt32(out int percent) && percent is >= 0 and <= 100 ? percent : null);

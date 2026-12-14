@@ -569,8 +569,9 @@
                                     <TextBlock x:Name="AugmentationName" Foreground="{StaticResource Accent}" Margin="10,0,0,0" />
                                 </StackPanel>
                             </Button>
-                            <TextBlock Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TrainSetupHeading" TextTrimming="CharacterEllipsis" Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
                         </DockPanel>
+                        <StackPanel x:Name="TrainSetup">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,14,0">
@@ -629,6 +630,7 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                        </StackPanel>
                         <WrapPanel>
                             <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}"
                                     Click="Train_Click" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
@@ -638,16 +640,28 @@
                             <Button x:Name="OpenLastRun" Content="{l:Text Zh='打开结果目录', En='Open results folder'}" Click="OpenLastRun_Click" Margin="0,0,8,0" />
                             <Button x:Name="ExportOnnxButton" Content="{l:Text Zh='导出 ONNX', En='Export ONNX'}" Click="ExportOnnx_Click" IsEnabled="False" />
                         </WrapPanel>
-                        <ProgressBar x:Name="TrainProgress" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
-                        <TextBlock x:Name="TrainDetails" Style="{StaticResource Hint}" />
+                        <ProgressBar x:Name="TrainProgress" Foreground="{StaticResource Accent}" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
+                        <WrapPanel>
+                            <TextBlock x:Name="TrainDetails" Style="{StaticResource Hint}" Margin="0,0,12,0" />
+                            <TextBlock x:Name="TrainTime" Foreground="{StaticResource Accent}" FontSize="13" />
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
                 <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock Text="{l:Text Zh='训练日志', En='Training log'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
+                        <DockPanel Margin="0,0,0,8">
+                            <Button x:Name="MonitorToggle" DockPanel.Dock="Right" Margin="8,0,0,0" Visibility="Collapsed"
+                                    Click="MonitorToggle_Click" Content="{l:Text Zh='训练日志', En='Training log'}"/>
+                            <TextBlock x:Name="MonitorTitle" Text="{l:Text Zh='训练日志', En='Training log'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="HardwareStatus" Margin="14,0,0,0" Style="{StaticResource Hint}" FontSize="12" VerticalAlignment="Center"
+                                       ToolTip="{l:Text Zh='整机负载，GPU 按物理编号显示。', En='System-wide usage. GPU numbers are physical indices.'}"/>
+                        </DockPanel>
+                        <ScrollViewer x:Name="LiveScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                            <UniformGrid x:Name="LiveCharts" Columns="2" />
+                        </ScrollViewer>
                         <TextBox x:Name="TrainLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='训练日志', En='Training log'}" />
-                        <TextBlock Grid.Row="1" Text="{l:Text Zh='开始训练后，可在此查看进度和运行记录。', En='Training progress and output appear here.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock x:Name="TrainEmpty" Grid.Row="1" Text="{l:Text Zh='开始训练后，可在此查看进度和运行记录。', En='Training progress and output appear here.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                                     <Setter Property="Visibility" Value="Collapsed" />

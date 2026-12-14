@@ -75,7 +75,24 @@ def train(args):
          ' '.join(f'{k}={v}' for k, v in options.items()))
     weight = cached_weight(args.task, args.size, args.cache)
     model = YOLO(str(weight), task=args.task)
-    model.add_callback('on_train_epoch_end', lambda trainer: emit('epoch', done=trainer.epoch + 1, total=args.epochs))
+    pending_epoch = None
+
+    def begin_epoch(trainer):
+        nonlocal pending_epoch
+        pending_epoch = trainer.epoch + 1
+
+    def report_epoch(trainer):
+        nonlocal pending_epoch
+        # Final best.pt revalidation also fires this callback.
+        done = pending_epoch
+        if done is None:
+            return
+        pending_epoch = None
+        seconds = getattr(trainer, 'epoch_time', None) or 0
+        emit('epoch', done=done, total=args.epochs, seconds=seconds if math.isfinite(seconds) else 0)
+
+    model.add_callback('on_train_epoch_start', begin_epoch)
+    model.add_callback('on_fit_epoch_end', report_epoch)
     model.train(data=str(args.data), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
                 device=args.device, workers=0, seed=42, project=str(args.output.parent),
                 name=args.output.name, exist_ok=True, **options)

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.26.0",
+    "notes": "- 训练时可切换实时曲线与日志，逐轮查看精确率、召回率、mAP 和损失。\n- 新增已用时间、上轮耗时和剩余时间估算。显示整机 CPU、内存及可用的 NVIDIA 显卡负载、显存与温度。后台训练结束时发送托盘通知。",
+    "notes_en": "- Switch between live training charts and logs. Track precision, recall, mAP and losses after each validation.\n- See elapsed time, last epoch duration, ETA, system CPU and RAM usage, and available NVIDIA GPU, memory and temperature readings. Receive a tray notification when background training finishes."
+  },
+  {
     "version": "v1.25.1",
     "notes": "- 数据增强新增原图和效果图实时对比。可切换项目图片、拖动滑块查看变化，或点击「随机预览」按当前设置重新采样。",
     "notes_en": "- Compare original images and augmentation previews side by side. Adjust sliders, switch to project images or resample using the current settings."

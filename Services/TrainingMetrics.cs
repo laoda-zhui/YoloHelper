@@ -29,6 +29,12 @@ internal sealed record TrainingMetrics(string CsvPath, int LastEpoch, IReadOnlyL
         return null;
     }
 
+    internal static TrainingMetrics? ReadLive(string directory)
+    {
+        try { return ReadCsv(Path.Combine(directory, "results.csv"), directory); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     private static TrainingMetrics? ReadCsv(string csv, string directory)
     {
         using var reader = File.ReadLines(csv).GetEnumerator();

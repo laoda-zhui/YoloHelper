@@ -31,6 +31,12 @@ internal sealed class TrayIcon : IDisposable
         };
     }
 
+    internal void TrainingFinished(string project)
+    {
+        try { notification.ShowBalloonTip(5000, "YoloHelper", T($"训练完成 · {project}", $"Training complete · {project}"), Forms.ToolTipIcon.Info); }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
     public void Dispose()
     {
         notification.Dispose();
