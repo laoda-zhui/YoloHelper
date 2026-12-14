@@ -55,6 +55,7 @@ public sealed class AnnotationProject
     public IReadOnlyList<string> KeypointNames { get; init; } = [];
     public List<LabelCategory> Categories { get; init; } = [];
     public Dictionary<string, ModelDetails> ModelInfo { get; set; } = [];
+    public List<string> ModelOrder { get; set; } = [];
     public string? BestModel { get; set; }
     public HashSet<string> IgnoredFindings { get; init; } = [];
     public List<ProjectImage> Images { get; init; } = [];
@@ -127,7 +128,7 @@ public sealed class AnnotationProject
     internal AnnotationProject SnapshotForDatasetImport() => new()
     {
         Name = Name, Task = Task, KeypointNames = KeypointNames, NextCategoryId = NextCategoryId,
-        ModelInfo = new(ModelInfo), BestModel = BestModel, IgnoredFindings = [.. IgnoredFindings], DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
+        ModelOrder = [.. ModelOrder], ModelInfo = new(ModelInfo), BestModel = BestModel, IgnoredFindings = [.. IgnoredFindings], DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
     };
 
     internal IReadOnlyList<ProjectImage> ApplyDatasetImport(AnnotationProject snapshot)

@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     private void CompareModels_Click(object sender, RoutedEventArgs e)
     {
-        var models = ProjectModelsList.Items.Cast<TrainingRun>().ToArray();
+        var models = OrderedModels(ProjectManagerList.SelectedItem as AnnotationProject);
         if (IsBusy || models.Length < 2) return;
         capturing = true;
         try
@@ -87,7 +87,7 @@ public partial class MainWindow
             MessageDialog.ShowNotice(dialog, T("保存失败", "Save failed"), ex.Message, true);
             return false;
         }
-        var scroll = ProjectModelsList.Template.FindName("PART_ScrollViewer", ProjectModelsList) as ScrollViewer;
+        var scroll = ModelScroll();
         var offset = scroll?.VerticalOffset ?? 0;
         RefreshHistory(selectNewestIfMissing: false);
         scroll?.ScrollToVerticalOffset(offset);

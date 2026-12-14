@@ -103,6 +103,8 @@
             </Setter>
         </Style>
         <Style x:Key="SettingsSectionItem" TargetType="ListBoxItem">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="Margin" Value="0,0,0,4" />
@@ -110,7 +112,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="7" Padding="11,9"
-                                BorderBrush="Transparent" BorderThickness="1">
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -278,6 +280,26 @@
 
             <Grid x:Name="ProjectsPage" Grid.Row="1" Visibility="Collapsed">
                 <Grid.Resources>
+                    <Style x:Key="ColumnHandle" TargetType="GridSplitter">
+                        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                        <Setter Property="ResizeDirection" Value="Columns"/>
+                        <Setter Property="ResizeBehavior" Value="PreviousAndNext"/>
+                        <Setter Property="Cursor" Value="SizeWE"/>
+                        <Setter Property="ToolTip" Value="{l:Text Zh='拖动调整列宽，双击恢复默认', En='Drag to resize, double-click to reset'}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="GridSplitter">
+                                    <Grid Background="Transparent">
+                                        <Border x:Name="Line" Width="1" Background="#C1CBDE" Margin="0,6"/>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="{StaticResource Accent}"/><Setter TargetName="Line" Property="Width" Value="3"/></Trigger>
+                                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Line" Property="Background" Value="{StaticResource Accent}"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
                     <Style x:Key="ProjectFolderRow" TargetType="Border" BasedOn="{StaticResource SettingsRow}">
                         <Setter Property="Padding" Value="0,9" />
                     </Style>
@@ -318,6 +340,8 @@
                     <Button x:Name="ProjectsRootButton" Content="{l:Text Zh='打开项目总目录', En='Open projects folder'}"
                             Click="OpenProjectsRoot_Click" IsEnabled="False" />
                 </WrapPanel>
+                <GridSplitter Grid.Row="1" Grid.Column="1" Style="{StaticResource ColumnHandle}" MouseDoubleClick="ResetColumns"/>
+                <GridSplitter Grid.Row="1" Grid.Column="3" Style="{StaticResource ColumnHandle}" MouseDoubleClick="ResetColumns"/>
                 <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,16">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='项目列表', En='Project list'}" Style="{StaticResource PanelTitle}" Margin="1,0,0,12" />
@@ -347,9 +371,11 @@
                         <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='训练模型', En='Trained models'}"
                                    Style="{StaticResource PanelTitle}" Margin="1,0,0,6" />
                         <Button x:Name="CompareModels" DockPanel.Dock="Top" Click="CompareModels_Click" Style="{StaticResource ReviewAction}" Tag="&#xE9D2;" Content="{l:Text Zh='模型对比', En='Compare models'}" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="OnlyFavorites" DockPanel.Dock="Top" Margin="2,3,0,8" Click="FilterModels_Click" Content="{l:Text Zh='只看收藏', En='Favorites only'}"/>
                         <TextBlock x:Name="ProjectModelCount" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="1,0,0,10" />
                         <Grid>
-                            <ListBox x:Name="ProjectModelsList" PreviewMouseLeftButtonDown="ProjectModels_PreviewMouseLeftButtonDown"
+                            <ListBox x:Name="ProjectModelsList" PreviewMouseLeftButtonDown="ModelDown" PreviewMouseLeftButtonUp="ModelUp" PreviewMouseMove="ModelMove"
+                                     PreviewMouseRightButtonUp="ModelMenu" LostMouseCapture="ModelCaptureLost" PreviewKeyDown="ModelKeys"
                                      SelectionChanged="ProjectModels_SelectionChanged"
                                      ItemContainerStyle="{StaticResource SettingsSectionItem}" Background="Transparent" BorderThickness="0" Padding="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"

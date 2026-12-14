@@ -21,8 +21,11 @@ public partial class MainWindow
     {
         var previous = preserveSelection ? ProjectModelsList.SelectedItem as TrainingRun : null;
         var selected = ProjectManagerList.SelectedItem as AnnotationProject;
-        var models = selected is null ? [] : trainingRuns.Where(run =>
-            string.Equals(run.ProjectDirectory, selected.DirectoryPath, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var all = OrderedModels(selected);
+        int count = all.Count(m => m.Details?.Favorite == true);
+        OnlyFavorites.Content = T($"只看收藏 ({count})", $"Favorites ({count})");
+        if (!preserveSelection) OnlyFavorites.IsChecked = false;
+        var models = OnlyFavorites.IsChecked == true ? all.Where(m => m.Details?.Favorite == true).ToArray() : all;
         var wasSynchronizing = synchronizing;
         synchronizing = true;
         ProjectModelsList.ItemsSource = models;
@@ -33,6 +36,7 @@ public partial class MainWindow
             $"{selected.Name} · {models.Length} {(models.Length == 1 ? "model" : "models")}");
         ProjectModelsEmpty.Text = selected is null
             ? T("从左侧选择一个项目。", "Select a project on the left.")
+            : OnlyFavorites.IsChecked == true ? T("暂无收藏，点击星星添加。", "Click a star to add favorites.")
             : T("该项目还没有训练好的模型。", "This project has no trained models yet.");
         ProjectModelsEmpty.Visibility = models.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         RefreshProjectManagement();
@@ -41,18 +45,6 @@ public partial class MainWindow
     private void ProjectModels_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ready && !synchronizing) RefreshProjectManagement();
-    }
-
-    private void ProjectModels_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is System.Windows.Media.Visual origin)
-            for (DependencyObject? node = origin; node != null && node != ProjectModelsList; node = System.Windows.Media.VisualTreeHelper.GetParent(node))
-                if (node is Button) return;
-        if (e.OriginalSource is not DependencyObject source ||
-            ItemsControl.ContainerFromElement(ProjectModelsList, source) is not ListBoxItem { IsSelected: true }) return;
-
-        ProjectModelsList.SelectedIndex = -1;
-        e.Handled = true;
     }
 
     private void RefreshProjectManagement()
@@ -74,7 +66,7 @@ public partial class MainWindow
             ProjectNotes.Text = string.IsNullOrWhiteSpace(run.Details?.Notes) ?
                 T("还没有备注。可以记录训练条件或测试表现。", "Add training conditions or test results here.") : run.Details.Notes;
         }
-        CompareModels.IsEnabled = !IsBusy && ProjectModelsList.Items.Count >= 2;
+        CompareModels.IsEnabled = !IsBusy && OrderedModels(selected).Length >= 2;
         MarkBest.IsEnabled = EditModel.IsEnabled = !IsBusy && run != null;
         ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && !IsBusy;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =

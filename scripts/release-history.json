@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.29.2",
+    "notes": "- 项目管理新增「只看收藏」和模型右键菜单。\n- 拖动模型调整顺序，按项目保存。拖动两条分隔线调整列宽，双击恢复默认布局。",
+    "notes_en": "- Filter favorites and right-click models for quick actions.\n- Drag models to reorder within a project. Drag column dividers to resize or double-click to reset."
+  },
+  {
     "version": "v1.29.1",
     "notes": "- 模型列表可点星星直接收藏，项目最佳单独显示。\n- 模型详情分区显示识别、训练报告、备注、权重和删除操作。编辑窗口支持备注字数提示。",
     "notes_en": "- Click the star to favorite a model in the list. Project best has its own badge.\n- Model details separate prediction and reports from notes, weights and deletion. The editor shows a character count."
