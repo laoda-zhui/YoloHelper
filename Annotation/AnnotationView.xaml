@@ -83,13 +83,35 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Background="White" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" Padding="9,7">
+        <StackPanel Grid.Row="0">
+        <Border x:Name="ReviewBar" Visibility="Collapsed" Background="{DynamicResource AccentSurface}" Padding="10,6">
+            <StackPanel>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ReviewPrev" Style="{StaticResource ToolButton}" Content="{l:Text Zh='上一张 A', En='Prev A'}" Click="OnPreviousImage"/>
+                    <Button x:Name="ReviewNext" Style="{StaticResource ToolButton}" Content="{l:Text Zh='下一张 D', En='Next D'}" Click="OnNextImage"/>
+                    <Button x:Name="Recheck" Style="{StaticResource PrimaryButton}" Content="{l:Text Zh='重新检查', En='Recheck'}" Click="OnRecheck" Margin="6,0"/>
+                    <Button Style="{StaticResource ToolButton}" Content="{l:Text Zh='退出复核', En='Exit review'}" Click="OnExitReview"/>
+                </StackPanel>
+                <TextBlock x:Name="ReviewPosition" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="ReviewList" Margin="0,0,8,0" SelectionChanged="ReviewSelected" DisplayMemberPath="Title"
+                          AutomationProperties.Name="{l:Text Zh='问题图片', En='Images to review'}" MaxDropDownHeight="300"
+                          ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True">
+                    <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                </ComboBox>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="54" Margin="0,4,0,0">
+                <TextBlock x:Name="ReviewDetails" TextWrapping="Wrap" FontSize="13"/>
+            </ScrollViewer>
+            </StackPanel>
+        </Border>
+        <Border Background="White" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" Padding="9,7">
             <WrapPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
                     <Button Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='导入图片', En='Import images'}" Click="OnAddImages"/>
                     <Button Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='导入文件夹', En='Import folder'}" Click="OnAddFolder"/>
                 </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,9,0" IsEnabled="{Binding IsEnabled, ElementName=CanvasCommands}">
+                    <StackPanel x:Name="RegularNavigation" Orientation="Horizontal" Margin="0,0,9,0" IsEnabled="{Binding IsEnabled, ElementName=CanvasCommands}">
                         <Border Width="1" Background="{DynamicResource Rule}" Margin="0,3,9,3"/>
                         <Button Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='← 上一张', En='← Previous'}" Click="OnPreviousImage" ToolTip="{l:Text Zh='A 或左方向键', En='A or Left Arrow'}"/>
                         <Button Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='下一张 →', En='Next →'}" Click="OnNextImage" ToolTip="{l:Text Zh='D 或右方向键', En='D or Right Arrow'}"/>
@@ -115,6 +137,7 @@
                     </StackPanel>
             </WrapPanel>
         </Border>
+        </StackPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="270"/>

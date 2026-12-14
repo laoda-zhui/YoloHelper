@@ -590,7 +590,7 @@ public partial class AnnotationView
             return;
         }
 
-        if (Keyboard.FocusedElement is TextBoxBase)
+        if (ReviewList.IsDropDownOpen || Keyboard.FocusedElement is TextBoxBase)
         {
             return;
         }

@@ -33,7 +33,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0" LastChildFill="False">
             <Button x:Name="Proceed" DockPanel.Dock="Right" Content="{l:Text Zh='继续训练', En='Continue training'}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Visibility="Collapsed"/>
             <Button x:Name="Dismiss" DockPanel.Dock="Right" Content="{l:Text Zh='取消检查', En='Cancel check'}"/>
-            <Button x:Name="Edit" Content="{l:Text Zh='去标注', En='Annotate'}" Visibility="Collapsed"/>
+            <Button x:Name="Edit" Content="{l:Text Zh='逐张复核', En='Review images'}" Visibility="Collapsed"/>
             <Button x:Name="Compare" Content="{l:Text Zh='查看对照图', En='Open reference'}" Visibility="Collapsed" Margin="8,0,0,0"/>
         </DockPanel>
         <Grid x:Name="Report" Visibility="Collapsed">

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.28.1",
+    "notes": "- 检查报告新增「逐张复核」。标注页按图片合并问题，按 A、D 切换问题图，也可直接选图。\n- 移除和撤回移除同步更新复核列表。改完后可在标注页重新检查，符合条件时直接继续训练。",
+    "notes_en": "- Review flagged images directly in the annotation workspace. Findings are grouped by image. Use A/D or select an image from the list.\n- Removal and undo update the review list. Recheck from the workspace and continue training when ready."
+  },
+  {
     "version": "v1.28.0",
     "notes": "- 训练页新增数据集检查，统计各类别图片和标注数量，提醒样本失衡。\n- 检查重复、相似、疑似模糊、损坏和低分辨率图片，提示异常标注和疑似漏标。双击图片记录前往标注。\n- 开始新训练前自动检查，支持取消。建议复核项允许继续训练，断点续训沿用原快照。",
     "notes_en": "- Check dataset on the training page shows class counts and imbalance warnings.\n- Review duplicate, similar, blurry, damaged or low-resolution images, unusual annotations and possible missing labels. Double-click an image finding to annotate.\n- Cancellable checks run before new training jobs. Optional findings allow training to continue. Resuming uses the existing snapshot."

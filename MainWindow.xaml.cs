@@ -53,6 +53,15 @@ public partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         AnnotationHost.Content = annotation;
+        annotation.RecheckRequested += async () =>
+        {
+            if (!QualityButton.IsEnabled || project is not { } selected) return;
+            if (CheckDataset(selected, TrainButton.IsEnabled, recheck: true))
+            {
+                Navigate("train");
+                await StartCheckedTrainingAsync(true);
+            }
+        };
         annotation.CurrentImageChanged += (_, _) => RefreshControls();
         annotation.AutoRegionSelected += (name, region) => _ = RunAutoAnnotationAsync(null, null, 0, new AutoAnnotationRegion(name, region));
         annotation.AutoStrokeSelected += (name, points) => _ = RunAutoAnnotationAsync(null, null, 0, stroke: new AutoAnnotationStroke(name, points));
@@ -575,25 +584,31 @@ public partial class MainWindow : Window
         if (project is { } selected) CheckDataset(selected, false);
     }
 
-    private bool CheckDataset(AnnotationProject selected, bool training)
+    private bool CheckDataset(AnnotationProject selected, bool training, bool recheck = false)
     {
         capturing = true;
         try
         {
-            var dialog = new DatasetQualityDialog(selected, training) { Owner = this };
+            var dialog = new DatasetQualityDialog(selected, training, recheck) { Owner = this };
             bool accepted = dialog.ShowDialog() == true;
             if (windowClosed || selected != project) return false;
-            if (dialog.Target is { } target)
+            if (dialog.Result is { } report)
             {
-                Navigate("label");
-                annotation.ShowImage(target);
+                if (accepted) annotation.EndReview();
+                else if (dialog.Target != null || annotation.ReviewActive)
+                {
+                    if (dialog.Target != null) Navigate("label");
+                    annotation.BeginReview(report, dialog.Target);
+                }
             }
             return accepted;
         }
         finally { capturing = false; }
     }
 
-    private async void Train_Click(object sender, RoutedEventArgs e)
+    private async void Train_Click(object sender, RoutedEventArgs e) => await StartCheckedTrainingAsync(false);
+
+    private async Task StartCheckedTrainingAsync(bool alreadyChecked)
     {
         if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
         if (!int.TryParse(Epochs.Text, out var epochs) || epochs < 1 ||
@@ -603,7 +618,7 @@ public partial class MainWindow : Window
             ShowError(T("轮数和批量大小须为正整数，图片尺寸须为 32 的正整数倍。", "Epochs and batch size must be positive integers. Image size must be a positive multiple of 32."));
             return;
         }
-        if (!CheckDataset(selected, true)) return;
+        if (!alreadyChecked && !CheckDataset(selected, true)) return;
         SaveTraining();
         await RunTrainingAsync(config with { Imported = initialWeight != null }, null);
     }
@@ -976,7 +991,7 @@ public partial class MainWindow : Window
         StopPredict.IsEnabled = predictionCanStop || predictionReady && installed && modelPath is not null && lastLiveOptions is not null;
         CpuCheck.IsEnabled = idle;
         AugmentationName.Text = CurrentAugmentation.Name;
-        QualityButton.IsEnabled = AugmentationButton.IsEnabled = idle && hasProject;
+        annotation.Recheck.IsEnabled = QualityButton.IsEnabled = AugmentationButton.IsEnabled = idle && hasProject;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;

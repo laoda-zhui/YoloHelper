@@ -9,10 +9,11 @@ namespace YoloStudio;
 internal partial class DatasetQualityDialog : DialogWindow
 {
     internal ProjectImage? Target { get; private set; }
+    internal QualityReport? Result { get; private set; }
     private readonly CancellationTokenSource stop = new();
     private bool scanning = true;
 
-    internal DatasetQualityDialog(AnnotationProject project, bool training)
+    internal DatasetQualityDialog(AnnotationProject project, bool training, bool recheck = false)
     {
         InitializeComponent();
         MaxWidth = SystemParameters.WorkArea.Width;
@@ -45,7 +46,7 @@ internal partial class DatasetQualityDialog : DialogWindow
         Edit.Click += (_, _) => Open((Issues.SelectedItem as QualityIssue)?.Image);
         Compare.Click += (_, _) => Open((Issues.SelectedItem as QualityIssue)?.Related);
         Proceed.Click += (_, _) => DialogResult = true;
-        Loaded += async (_, _) => await ScanAsync(project, training);
+        Loaded += async (_, _) => await ScanAsync(project, training, recheck);
     }
 
     private void Open(ProjectImage? image)
@@ -55,7 +56,7 @@ internal partial class DatasetQualityDialog : DialogWindow
         DialogResult = false;
     }
 
-    private async Task ScanAsync(AnnotationProject project, bool training)
+    private async Task ScanAsync(AnnotationProject project, bool training, bool recheck)
     {
         var ct = stop.Token;
         var progress = new Progress<int>(n =>
@@ -90,7 +91,8 @@ internal partial class DatasetQualityDialog : DialogWindow
             Dismiss.IsEnabled = true;
         }
 
-        if (training && !result.NeedsReview)
+        Result = result;
+        if (training && !recheck && !result.NeedsReview)
         {
             DialogResult = true;
             return;
@@ -107,7 +109,7 @@ internal partial class DatasetQualityDialog : DialogWindow
             : T($"问题记录 · {result.Issues.Count}   双击图片记录去标注", $"Findings · {result.Issues.Count}   Double-click an image row to annotate");
         Issues.ItemsSource = result.Issues;
         Classes.ItemsSource = result.Counts;
-        Issues.SelectedIndex = result.Issues.Count > 0 ? 0 : -1;
+        Issues.SelectedItem = result.Issues.FirstOrDefault(i => i.Image != null) ?? result.Issues.FirstOrDefault();
         Report.Visibility = Visibility.Visible;
         if (training && !result.Blocked) Proceed.Visibility = Visibility.Visible;
     }

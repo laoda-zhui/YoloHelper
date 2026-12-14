@@ -59,6 +59,7 @@ public partial class AnnotationView
         bool restoreSelection;
         if (rows is null || !rows.Select(row => row.Image).SequenceEqual(images))
         {
+            RefreshReviewImages(images);
             rows = images.Select(item => new ImageRow(item)).ToList();
             var sections = new PropertyGroupDescription(nameof(ImageRow.Section));
             sections.GroupNames.Add(PendingImages);
@@ -135,7 +136,7 @@ public partial class AnnotationView
         history.Push(new ImageRemoval(removed, categories));
         foreach (var entry in removed) hiddenAnnotations.ExceptWith(entry.Image.Annotations);
         if (image is null || targets.Contains(image))
-            LoadImage(currentProject.Images.Count == 0 ? null : currentProject.Images[Math.Min(removed[0].Index, currentProject.Images.Count - 1)]);
+            LoadImage(ReviewAfterRemoval() ?? (currentProject.Images.Count == 0 ? null : currentProject.Images[Math.Min(removed[0].Index, currentProject.Images.Count - 1)]));
         UpdateImageActions();
         Hint.Text = T($"已从项目移除 {removed.Length} 张图片。点「撤回移除」可恢复。",
             $"Removed {removed.Length} image(s) from the project. Use Undo removal to restore them.");

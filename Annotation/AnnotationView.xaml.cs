@@ -40,6 +40,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             return;
         }
 
+        EndReview();
         project = value;
         annotationHistory.Clear();
         hiddenAnnotations.Clear();
@@ -199,6 +200,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         {
             Surface.Focus();
         }
+        SyncReview();
         CurrentImageChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -251,6 +253,11 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
             return;
         }
 
+        if (ReviewActive)
+        {
+            MoveReview(offset);
+            return;
+        }
         var index = image is null ? 0 : Math.Clamp(project.Images.IndexOf(image) + offset, 0, project.Images.Count - 1);
         ShowImage(project.Images[index]);
     }
