@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Documents;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Media;
 using YoloStudio.Data;
 using YoloStudio.Services;
@@ -9,6 +12,96 @@ namespace YoloStudio;
 
 public partial class MainWindow
 {
+    private sealed class DragPreview : Adorner
+    {
+        private readonly BitmapSource snapshot;
+        private readonly Point grip;
+        private readonly TranslateTransform position = new();
+
+        internal DragPreview(ListBox list, ListBoxItem row, Point pointer) : base(list)
+        {
+            IsHitTestVisible = false;
+            grip = list.TranslatePoint(pointer, row);
+            var dpi = VisualTreeHelper.GetDpi(row);
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(row.ActualWidth * dpi.DpiScaleX),
+                (int)Math.Ceiling(row.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            bitmap.Render(row);
+            bitmap.Freeze();
+            snapshot = bitmap;
+
+            Opacity = .88;
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 4,
+                Color = Color.FromRgb(29, 44, 84), Opacity = .28 };
+        }
+
+        internal void Follow(Point pointer)
+        {
+            position.X = pointer.X - grip.X;
+            position.Y = pointer.Y - grip.Y;
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            var bounds = new Rect(0, 0, snapshot.Width, snapshot.Height);
+            dc.PushTransform(position);
+            dc.DrawRoundedRectangle(Brushes.White, null, bounds, 7, 7);
+            dc.DrawImage(snapshot, bounds);
+            dc.DrawRoundedRectangle(null, new Pen((Brush)FindResource("Accent"), 1), bounds, 7, 7);
+            dc.Pop();
+        }
+    }
+
+    private DragPreview? preview;
+    private AdornerLayer? previewLayer;
+
+    private void LiftModel()
+    {
+        if (ProjectModelsList.ItemContainerGenerator.ContainerFromIndex(originalIndex) is not ListBoxItem row ||
+            AdornerLayer.GetAdornerLayer(ProjectModelsList) is not { } layer) return;
+        preview = new DragPreview(ProjectModelsList, row, pressPoint);
+        previewLayer = layer;
+        layer.Add(preview);
+    }
+
+    private IEnumerable<ListBoxItem> RenderedRows()
+    {
+        foreach (var child in FindPanel(ProjectModelsList)?.Children.OfType<ListBoxItem>() ?? [])
+            yield return child;
+
+        static Panel? FindPanel(DependencyObject node)
+        {
+            if (node is Panel { IsItemsHost: true } host) return host;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                if (FindPanel(VisualTreeHelper.GetChild(node, i)) is { } result) return result;
+            return null;
+        }
+    }
+
+    private void SlideModels(int from, int to)
+    {
+        // Measure the current visual positions, including any unfinished slide.
+        var old = new Dictionary<TrainingRun, double>();
+        foreach (var row in RenderedRows())
+            if (row.Content is TrainingRun run && run != pressedModel)
+                old[run] = row.TranslatePoint(default, ProjectModelsList).Y;
+        VisibleModels.Move(from, to);
+        ProjectModelsList.UpdateLayout();
+        foreach (var row in RenderedRows())
+        {
+            row.ClearValue(RenderTransformProperty);
+            if (!SystemParameters.ClientAreaAnimation || row.Content is not TrainingRun run || !old.TryGetValue(run, out var y)) continue;
+            var offset = y - row.TranslatePoint(default, ProjectModelsList).Y;
+            if (Math.Abs(offset) < .5) continue;
+            var shift = new TranslateTransform();
+            row.RenderTransform = shift;
+            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(offset, 0, TimeSpan.FromMilliseconds(165))
+            {
+                FillBehavior = FillBehavior.Stop,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        }
+    }
+
     private TrainingRun? pressedModel;
     private Point pressPoint;
     private bool sorting;
@@ -80,7 +173,8 @@ public partial class MainWindow
         if (!sorting)
         {
             sorting = true;
-            ProjectModelsList.Cursor = Cursors.SizeNS;
+            LiftModel();
+            ProjectModelsList.Cursor = Cursors.Hand;
             edgeScroll = new() { Interval = TimeSpan.FromMilliseconds(140) };
             edgeScroll.Tick += ScrollDuringDrag;
             edgeScroll.Start();
@@ -103,30 +197,29 @@ public partial class MainWindow
 
     private void PreviewModel(Point point)
     {
+        preview?.Follow(point);
         if (pressedModel == null || !InModelList(point)) return;
         int from = VisibleModels.IndexOf(pressedModel);
         if (from < 0) return;
         int to = from;
-        var row = ModelRow(point, true);
-        if (row?.Content is TrainingRun target)
+        // Hit-test layout slots, never the animating pixels.
+        foreach (var row in RenderedRows())
         {
-            int index = VisibleModels.IndexOf(target);
-            double y = ProjectModelsList.TranslatePoint(point, row).Y;
-            // Only move after crossing the neighbour's midpoint. The new slot then stays stable.
-            if (index < from) to = index + (y > row.ActualHeight / 2 ? 1 : 0);
-            if (index > from) to = index - (y < row.ActualHeight / 2 ? 1 : 0);
+            int index = ProjectModelsList.ItemContainerGenerator.IndexFromContainer(row);
+            if (index < 0 || index == from) continue;
+            double middle = row.TranslatePoint(default, ProjectModelsList).Y -
+                ((row.RenderTransform as TranslateTransform)?.Y ?? 0) + row.ActualHeight / 2;
+            if (index < from && point.Y < middle) to = Math.Min(to, index);
+            if (index > from && point.Y > middle) to = Math.Max(to, index);
         }
-        else if (ProjectModelsList.ItemContainerGenerator.ContainerFromIndex(VisibleModels.Count - 1) is ListBoxItem last &&
-                 ProjectModelsList.TranslatePoint(point, last).Y >= last.ActualHeight)
-            to = VisibleModels.Count - 1;
-        if (from != to)
+        if (from != to) SlideModels(from, to);
+        var slot = ProjectModelsList.ItemContainerGenerator.ContainerFromIndex(to) as ListBoxItem;
+        if (movingRow != slot)
         {
-            VisibleModels.Move(from, to);
-            ProjectModelsList.UpdateLayout();
+            movingRow?.ClearValue(TagProperty);
+            movingRow = slot;
+            if (slot != null) slot.Tag = preview == null ? "moving" : "placeholder";
         }
-        movingRow?.ClearValue(TagProperty);
-        movingRow = ProjectModelsList.ItemContainerGenerator.ContainerFromIndex(to) as ListBoxItem;
-        if (movingRow != null) movingRow.Tag = "moving";
         ProjectModelCount.Text = T($"移动到第 {to + 1} 位 · Esc 取消", $"Position {to + 1} · Esc to cancel");
     }
 
@@ -143,6 +236,11 @@ public partial class MainWindow
         edgeScroll = null;
         movingRow?.ClearValue(TagProperty);
         movingRow = null;
+        if (preview != null) previewLayer?.Remove(preview);
+        preview = null;
+        previewLayer = null;
+        if (sorting)
+            foreach (var item in RenderedRows()) item.ClearValue(RenderTransformProperty);
         ProjectModelsList.ClearValue(CursorProperty);
         if (!sorting) return;
         sorting = false;

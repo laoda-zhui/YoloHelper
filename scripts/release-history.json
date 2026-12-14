@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.29.4",
+    "notes": "- 模型拖动时半透明卡片跟随鼠标，其他模型平滑让位，浅蓝空位预览落点。\n- 恢复从 v1.29.2 直接增量更新。",
+    "notes_en": "- Drag a translucent model card while adjacent models slide aside. A blue slot previews the drop position.\n- Restored direct incremental updates from v1.29.2."
+  },
+  {
     "version": "v1.29.3",
     "notes": "- 模型右键菜单采用圆角分组布局，顶部显示模型名称。\n- 拖动模型时列表实时让位并预览顺序，移除双排序线。松开保存，按 Esc 或在列表外松开取消。",
     "notes_en": "- Restyled the grouped model menu with a model name header.\n- Preview reordering as models move aside, without double insertion lines. Drop inside to save, or press Esc or drop outside to cancel."
