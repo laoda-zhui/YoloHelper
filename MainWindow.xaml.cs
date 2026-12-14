@@ -996,6 +996,7 @@ public partial class MainWindow : Window
         AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
         ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
+        LabelTools.IsEnabled = idle && hasProject;
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
         AdvancedTrainingButton.IsEnabled = idle && hasProject;
         ResumeTrainingButton.IsEnabled = TrainButton.IsEnabled = CanStartTraining && installed && hasProject;

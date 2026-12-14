@@ -85,6 +85,8 @@ internal sealed class GuideWindow : DialogWindow
                 "Choose Mark an object with a stroke under Auto-label. Select Load model to see progress and logs. Once ready, select Start marking objects, then draw a short line inside the object. Review the suggested box or outline and select Apply selected. Text prompts, task-specific YOLO weights, and box prompts for segmentation are also available."),
             T("矩形框项目中，拖动画布空白处可画框，点击已有框或右侧条目可显示调整手柄。拖框移动，拖手柄改变大小。要从已有框内画新框，按住 Shift 拖动。",
                 "For bounding boxes, drag from empty space to draw. Click a box or its list entry to show the handles. Drag the box to move it or a handle to resize it. Hold Shift to draw inside another box."),
+            T("「标注工具」支持批量预标注、视频抽帧、批量改类和恢复最近 10 次保存前的标注。候选确认后才保存，切换项目会清空待审核候选。", "Label tools supports batch pre-labeling, video frame extraction, class replacement and restoring the last 10 snapshots. Confirm suggestions to save them before switching projects."),
+            T("C 复制上一张同尺寸图片的标注到待标注图片，1–9 切换类别。", "C copies labels from the previous same-size image to a pending image. Press 1–9 to select a class."),
             T("A / D 切换图片，N 跳到待标注图片。其它标注任务使用 W / V 切换工具。滚轮缩放，空格拖动画布。Ctrl+Z 撤销，Ctrl+Y 重做。",
                 "Use A / D to switch images or N to jump to an unlabeled image. W / V switch tools for other annotation tasks. Scroll to zoom and hold Space to pan. Ctrl+Z undoes an edit. Ctrl+Y redoes it."));
 

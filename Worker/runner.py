@@ -338,6 +338,49 @@ def export_onnx(args):
     emit('complete', output=str(args.output))
 
 
+def batch_labels(args):
+    from auto_annotation import from_yolo
+    paths = json.loads(args.manifest.read_text(encoding='utf-8-sig'))
+    model = YOLO(str(args.model))
+    for index, path in enumerate(paths):
+        with Image.open(path) as source:
+            image = source.convert('RGB')
+        shapes = from_yolo(args, image, model)
+        if shapes:
+            data = dict(width=image.width, height=image.height, shapes=shapes)
+            (args.folder / f'{index}.json').write_text(json.dumps(data, allow_nan=False), encoding='utf-8')
+        emit('epoch', done=index + 1, total=len(paths))
+    emit('complete', count=len(paths))
+
+
+def extract_frames(args):
+    import cv2
+    video = cv2.VideoCapture(str(args.video))
+    try:
+        fps = video.get(cv2.CAP_PROP_FPS)
+        if not video.isOpened() or (args.seconds and not (math.isfinite(fps) and fps > 0)):
+            raise ValueError(translate('无法打开视频或读取帧率。', 'Could not open video or read frame rate.'))
+        step = max(1, args.interval * fps if args.seconds else args.interval)
+        index = count = 0
+        while count < args.limit and video.grab():
+            if index == round(count * step):
+                ok, frame = video.retrieve()
+                if not ok:
+                    raise ValueError(translate('视频解码失败', 'Frame decoding failed'))
+                ok, encoded = cv2.imencode('.png', frame)
+                if not ok:
+                    raise ValueError(translate('图片编码失败', 'Frame encoding failed'))
+                (args.folder / f'frame-{index:09d}.png').write_bytes(encoded.tobytes())
+                count += 1
+                emit('epoch', done=count, total=args.limit)
+            index += 1
+        if not count:
+            raise ValueError(translate('没有读到视频帧', 'No readable video frames'))
+        emit('complete', count=count)
+    finally:
+        video.release()
+
+
 def main():
     if not hasattr(torch.serialization, 'get_unsafe_globals_in_checkpoint') or not tasks._SafeLoad.SUPPORTED:
         raise RuntimeError(translate('受限权重加载需要 PyTorch 2.6 或以上版本。请重新部署环境。',
@@ -378,7 +421,24 @@ def main():
     for command in (training, inference, realtime):
         command.add_argument('--device', required=True)
         command.add_argument('--output', type=Path, required=True)
+    batch = commands.add_parser('batch-labels')
+    batch.add_argument('--model', type=Path, required=True)
+    batch.add_argument('--manifest', type=Path, required=True)
+    batch.add_argument('--folder', type=Path, required=True)
+    batch.add_argument('--task', required=True)
+    batch.add_argument('--device', required=True)
+    batch.add_argument('--confidence', type=float, required=True)
+    video = commands.add_parser('frames')
+    video.add_argument('--video', type=Path, required=True)
+    video.add_argument('--folder', type=Path, required=True)
+    video.add_argument('--interval', type=float, required=True)
+    video.add_argument('--limit', type=int, required=True)
+    video.add_argument('--seconds', action='store_true')
     args = parser.parse_args()
+    if args.command == 'batch-labels':
+        return batch_labels(args)
+    if args.command == 'frames':
+        return extract_frames(args)
     if args.command == 'train':
         train(args)
     elif args.command == 'predict':

@@ -130,10 +130,11 @@ def pose_points(raw, bounds):
     return points
 
 
-def from_yolo(args, image):
+def from_yolo(args, image, model=None):
     if args.model.suffix.lower() != '.pt' or not args.model.is_file():
         raise ValueError(translate('请选择存在的 Ultralytics .pt 权重。', 'Select an existing Ultralytics .pt weights file.'))
-    model = YOLO(str(args.model))
+    if model is None:
+        model = YOLO(str(args.model))
     if model.task != args.task:
         raise ValueError(translate(f'权重任务为 {model.task}，当前项目任务为 {args.task}。请选择同类任务的权重。',
                                    f'These weights are for {model.task}. Choose weights for the project task, {args.task}.'))

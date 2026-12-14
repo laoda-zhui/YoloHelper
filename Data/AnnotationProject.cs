@@ -117,7 +117,23 @@ public sealed class AnnotationProject
         {
             using (FileStream stream = File.Create(temporary))
                 JsonSerializer.Serialize(stream, this, JsonOptions);
-            File.Move(temporary, destination, overwrite: true);
+            if (File.Exists(destination))
+            {
+                var backup = Path.Combine(DirectoryPath, "backups");
+                Directory.CreateDirectory(backup);
+                var file = Path.Combine(backup, $"labels-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}.json");
+                File.Copy(destination, file);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+                File.Move(temporary, destination, overwrite: true);
+                try
+                {
+                    foreach (var old in Directory.GetFiles(backup, "labels-*.json")
+                        .Where(path => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path), @"^labels-[0-9]{8}-[0-9]{6}-[0-9]{7}\.json$"))
+                        .OrderDescending().Skip(10)) File.Delete(old);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            else File.Move(temporary, destination);
         }
         finally
         {
@@ -147,7 +163,7 @@ public sealed class AnnotationProject
         return updated;
     }
 
-    public ImportResult ImportFiles(IEnumerable<string> paths, Func<string, ProjectImage?>? findRemoved = null)
+    public ImportResult ImportFiles(IEnumerable<string> paths, Func<string, ProjectImage?>? findRemoved = null, Action<string>? onCreated = null)
     {
         var added = new List<ProjectImage>();
         var errors = new List<string>();
@@ -183,7 +199,10 @@ public sealed class AnnotationProject
                     Width = bitmap.PixelWidth,
                     Height = bitmap.PixelHeight
                 };
-                ProjectImageFile.WritePng(bitmap, GetImagePath(image));
+                string target = GetImagePath(image);
+                bool existed = File.Exists(target);
+                ProjectImageFile.WritePng(bitmap, target);
+                if (!existed) onCreated?.Invoke(target);
                 Images.Add(image);
                 added.Add(image);
                 existing.Add(id);

@@ -604,7 +604,7 @@
                                   ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
                         <Button x:Name="NewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Margin="6,0,0,0" Click="NewProject_Click" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <WrapPanel Margin="0,0,0,6">
                         <Button x:Name="ScreenshotButton" Content="{l:Text Zh='截图 ▾', En='Capture ▾'}" Click="Screenshot_Click" AutomationProperties.Name="{l:Text Zh='截图模式', En='Screenshot mode'}">
                             <Button.ContextMenu>
                                 <ContextMenu Placement="Bottom" VerticalOffset="3" HorizontalOffset="-3" MinWidth="234"
@@ -633,9 +633,10 @@
                         <Button x:Name="ImportDatasetButton" Content="{l:Text Zh='导入数据集', En='Import dataset'}" Margin="12,0,0,0" Click="ImportDataset_Click"
                                 IsEnabled="False" ToolTip="{l:Text Zh='将已有 YOLO 数据集导入当前项目', En='Import an existing YOLO dataset into the selected project'}" />
                         <Button x:Name="ExportButton" Content="{l:Text Zh='导出数据集', En='Export dataset'}" Margin="6,0,0,0" Click="Export_Click" ToolTip="{l:Text Zh='导出为 YOLO 格式', En='Export in YOLO format'}" />
+                        <Button x:Name="LabelTools" Click="LabelTools_Click" Style="{StaticResource ReviewAction}" Tag="&#xE90F;" Margin="6,0,0,0" Content="{l:Text Zh='标注工具', En='Label tools'}"/>
                         <Button x:Name="StopAutoAnnotation" Content="{l:Text Zh='停止', En='Stop'}" Margin="6,0,0,0" Click="Cancel_Click" Visibility="Collapsed" />
                         <Button x:Name="AutoAnnotationButton" Content="{l:Text Zh='自动标注', En='Auto-label'}" Margin="6,0,0,0" Click="AutoAnnotation_Click" Style="{StaticResource PrimaryButton}" />
-                    </StackPanel>
+                    </WrapPanel>
                 </WrapPanel>
                 <Border x:Name="ImportDatasetProgressPanel" Grid.Row="1" Visibility="Collapsed" Margin="0,0,0,8"
                         Style="{StaticResource Card}" Padding="11,8">

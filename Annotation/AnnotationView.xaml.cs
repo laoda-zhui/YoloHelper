@@ -41,6 +41,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         }
 
         EndReview();
+        batch.Clear();
         project = value;
         annotationHistory.Clear();
         hiddenAnnotations.Clear();
@@ -547,6 +548,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         var currentKeypoint = PosePointSelection.SelectedIndex;
         updatingLists = true;
         RefreshImageList(preserveImageSelection);
+        UpdateProgress();
         ClassList.ItemsSource = project?.Categories.ToList();
         ClassList.SelectedItem = selectedClass is not null && project?.Categories.Contains(selectedClass) == true
             ? selectedClass : project?.Categories.FirstOrDefault();

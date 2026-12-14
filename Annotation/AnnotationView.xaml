@@ -84,6 +84,11 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
+        <DockPanel Margin="10,3">
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="{l:Text Zh='复制上一张  C', En='Copy previous  C'}" Click="CopyPrevious_Click"/>
+            <Button DockPanel.Dock="Right" x:Name="NextBatch" Style="{StaticResource ToolButton}" Visibility="Collapsed" Click="NextBatch_Click"/>
+            <TextBlock x:Name="LabelProgress" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
         <Border x:Name="ReviewBar" Visibility="Collapsed" Background="{DynamicResource Canvas}" Padding="12,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Rule}">
             <StackPanel>
             <DockPanel>

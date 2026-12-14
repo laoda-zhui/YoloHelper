@@ -1,4 +1,4 @@
-# YoloHelper v1.29.5 使用说明
+# YoloHelper v1.30.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.29.5-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.29.5-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.29.5)
+1. 下载并运行 `YoloHelper-1.30.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.30.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.30.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -122,6 +122,14 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 选中类别后，从图片空白处拖动可画新框。点击现有框，或在右侧「当前图片的标注」中点击对应项，即可选中框并显示控制点。拖动框内可移动，拖动控制点可调整大小。要从已有框内开始画新框，按住 `Shift` 拖动。
 
+### 标注工具
+
+- **批量预标注**。完成环境检测后，选择历史权重或本地同任务 .pt 文件，调整置信度（默认 0.40）。可选整个项目或选中图片。已标注图片和负样本自动跳过。检查橙色候选，取消勾选错误目标，点击「应用所选」或「丢弃候选」进入下一张。未审核候选仅在当前项目打开期间保留。
+- **视频抽帧**。选择本机可解码的视频，设置秒数或整数帧间隔，每次最多提取 1000 张。从首帧开始，秒数按平均帧率换算。相同图片会跳过，原视频不变。
+- **连续标注**。C 将项目中上一张图的标注复制到同尺寸待标注图。请检查位置，Ctrl+Z 可撤销。1–9 切换前九个类别。顶部显示完成数和待标注数，负样本计入完成数。
+- **批量修改类别**。按 Ctrl 或 Shift 多选图片，选择原类别、目标类别并核对数量。也可指定整个项目。
+- **恢复标注**。项目 backups 文件夹保留最近 10 次保存前的记录。恢复匹配图片的标注和负样本状态，不还原已移除图片、原始文件或模型。删除项目时备份也会删除。
+
 ### 自动标注
 
 打开图片后点击「自动标注」，根据项目任务选择方式。
@@ -229,4 +237,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.29.5 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.29.5)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.30.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.30.0)

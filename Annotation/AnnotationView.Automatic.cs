@@ -216,8 +216,10 @@ public partial class AnnotationView
     private void OnApplyAutoCandidates(object sender, RoutedEventArgs e) => ApplyAutoAnnotations();
     private void OnDiscardAutoCandidates(object sender, RoutedEventArgs e)
     {
+        var batchItem = reviewing;
         ClearAutoAnnotations();
         Hint.Text = AutoReviewHint(T("已丢弃自动标注候选。", "Auto-label suggestions discarded."));
+        FinishCandidate(batchItem);
     }
 
     private string AutoReviewHint(string message) => autoStrokeClass is null ? message : $"{message} {AutoStrokeHint()}";
@@ -264,13 +266,16 @@ public partial class AnnotationView
             RefreshLists();
             return;
         }
+        var batchItem = reviewing;
         ClearAutoAnnotations();
         Hint.Text = AutoReviewHint(T($"已应用并保存 {shapes.Length} 个候选，按 Ctrl+Z 可撤销本次操作。",
             $"Applied and saved {shapes.Length} suggestion(s). Press Ctrl+Z to undo."));
+        FinishCandidate(batchItem);
     }
 
     private void ClearAutoAnnotations()
     {
+        reviewing = null;
         autoCandidates.Clear();
         AutoCandidatesList.ItemsSource = null;
         AutoReviewPanel.Visibility = Visibility.Collapsed;

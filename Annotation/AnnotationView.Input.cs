@@ -609,8 +609,24 @@ public partial class AnnotationView
             return;
         }
 
+        int digit = e.Key switch
+        {
+            >= Key.D1 and <= Key.D9 => e.Key - Key.D1,
+            >= Key.NumPad1 and <= Key.NumPad9 => e.Key - Key.NumPad1,
+            _ => -1
+        };
+        if (digit >= 0 && digit < ClassList.Items.Count && modifiers == ModifierKeys.None)
+        {
+            ClassList.SelectedIndex = digit;
+            ClassList.ScrollIntoView(ClassList.SelectedItem);
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
+            case Key.C when modifiers == ModifierKeys.None:
+                CopyPrevious();
+                break;
             case Key.Left:
             case Key.A:
                 MoveImage(-1);

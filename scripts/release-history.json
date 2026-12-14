@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.30.0",
+    "notes": "- 标注工具新增 YOLO 批量预标注，支持调整置信度并逐张审核。\n- 支持按秒或帧间隔导入视频画面，多选图片批量改类。\n- C 复制上一张标注，1–9 切换类别。新增进度统计和最近 10 份自动备份恢复。",
+    "notes_en": "- Batch pre-label pending images using YOLO with adjustable confidence and per-image review.\n- Extract video frames by time or frame interval and replace classes across selected images.\n- Press C to copy previous labels and 1–9 to select a class. Track progress and restore up to 10 snapshots."
+  },
+  {
     "version": "v1.29.5",
     "notes": "- 修复拖动列表下方模型时半透明预览卡片空白的问题，滚动列表后也能显示模型信息。",
     "notes_en": "- Fixed blank drag previews for models lower in the list, including after scrolling."
