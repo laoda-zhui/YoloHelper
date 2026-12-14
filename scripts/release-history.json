@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.27.1",
+    "notes": "- 后台训练成功的托盘通知改用一声清脆的「叮」，保留项目名称和通知样式。",
+    "notes_en": "- Background training completion notifications now play a single bright chime and retain the project name and notification style."
+  },
+  {
     "version": "v1.27.0",
     "notes": "- 高级设置支持用历史模型或本地权重新建训练，自定义优化器、学习率和提前停止等待轮数。\n- 新任务中断后可从已保存的断点恢复原数据集和优化器，训练及增强参数按项目保存。\n- 训练成功后可选择提示休眠或关机，默认仅通知，电源操作须再次确认。",
     "notes_en": "- Start a separate training run from history or local weights. Configure optimizer, learning rate and early stopping patience.\n- Resume interrupted new runs with their original dataset and optimizer. Save training and augmentation settings per project.\n- Optional hibernate or shutdown prompts after success. Notifications only by default. Power actions require confirmation."
