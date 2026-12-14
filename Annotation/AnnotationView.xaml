@@ -84,15 +84,12 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
-        <Border x:Name="ReviewBar" Visibility="Collapsed" Background="{DynamicResource AccentSurface}" Padding="10,6">
+        <Border x:Name="ReviewBar" Visibility="Collapsed" Background="{DynamicResource Canvas}" Padding="12,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Rule}">
             <StackPanel>
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="ReviewPrev" Style="{StaticResource ToolButton}" Content="{l:Text Zh='上一条 A', En='Prev A'}" Click="OnPreviousImage"/>
-                    <Button x:Name="ReviewNext" Style="{StaticResource ToolButton}" Content="{l:Text Zh='下一条 D', En='Next D'}" Click="OnNextImage"/>
-                    <Button x:Name="IgnoreCurrent" Style="{StaticResource ToolButton}" Content="{l:Text Zh='忽略此项', En='Ignore'}" Click="IgnoreCurrent_Click" ToolTipService.ShowOnDisabled="True"/>
-                    <Button x:Name="Recheck" Style="{StaticResource PrimaryButton}" Content="{l:Text Zh='重新检查', En='Recheck'}" Click="OnRecheck" Margin="6,0"/>
-                    <Button Style="{StaticResource ToolButton}" Content="{l:Text Zh='退出复核', En='Exit review'}" Click="OnExitReview"/>
+                    <Button x:Name="ReviewPrev" Style="{StaticResource ReviewAction}" Tag="&#xE76B;" Content="{l:Text Zh='上一条  A', En='Prev  A'}" Click="OnPreviousImage" Margin="0,0,5,0"/>
+                    <Button x:Name="ReviewNext" Style="{StaticResource ReviewAction}" Tag="&#xE76C;" Content="{l:Text Zh='下一条  D', En='Next  D'}" Click="OnNextImage"/>
                 </StackPanel>
                 <TextBlock x:Name="ReviewPosition" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="ReviewList" Margin="0,0,8,0" SelectionChanged="ReviewSelected" DisplayMemberPath="Title"
@@ -101,17 +98,25 @@
                     <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
                 </ComboBox>
             </DockPanel>
-            <Grid Margin="0,5,0,0">
+            <DockPanel Margin="0,7,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Border Width="1" Background="{DynamicResource Rule}" Margin="12,4"/>
+                    <Button x:Name="IgnoreCurrent" Style="{StaticResource ReviewAction}" Tag="&#xED1A;" Content="{l:Text Zh='忽略此项', En='Ignore'}" Click="IgnoreCurrent_Click" ToolTipService.ShowOnDisabled="True"/>
+                    <Button x:Name="Recheck" Style="{StaticResource ReviewPrimary}" Tag="&#xE72C;" Content="{l:Text Zh='重新检查', En='Recheck'}" Click="OnRecheck" Margin="8,0"/>
+                    <Button Style="{StaticResource ReviewAction}" Tag="&#xE711;" Content="{l:Text Zh='退出复核', En='Exit review'}" Click="OnExitReview"/>
+                </StackPanel>
+                <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <TextBlock Text="{l:Text Zh='定位图片', En='Locate'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <Button Grid.Column="1" x:Name="FirstImage" Click="LocateImage" Margin="0,0,6,0">
+                <Button Grid.Column="1" x:Name="FirstImage" Tag="&#xEB9F;" Click="LocateImage" Margin="0,0,6,0">
                     <TextBlock x:Name="FirstName" TextTrimming="CharacterEllipsis"/>
                 </Button>
-                <Button Grid.Column="2" x:Name="SecondImage" Click="LocateImage">
+                <Button Grid.Column="2" x:Name="SecondImage" Tag="&#xEB9F;" Click="LocateImage">
                     <TextBlock x:Name="SecondName" TextTrimming="CharacterEllipsis"/>
                 </Button>
                 <TextBlock x:Name="ReviewEmpty" Grid.Column="1" Grid.ColumnSpan="2" Text="{l:Text Zh='列表已空，请重新检查。', En='No issues left. Run the check again.'}"/>
-            </Grid>
+                </Grid>
+            </DockPanel>
             </StackPanel>
         </Border>
         <Border Background="White" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" Padding="9,7">

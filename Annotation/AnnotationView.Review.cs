@@ -99,15 +99,20 @@ public partial class AnnotationView
         IgnoreCurrent.ToolTip = currentIssue?.Blocking == true ? T("需修复项不能忽略", "Required fixes cannot be ignored") :
             T("忽略此条提醒。可在检查报告的「已忽略」中恢复。", "Ignore this finding. Restore it under Ignored in the report.");
         ReviewEmpty.Visibility = currentIssue == null ? Visibility.Visible : Visibility.Collapsed;
-        SetLink(FirstImage, FirstName, currentIssue?.Image, T("图片 1", "Image 1"));
-        SetLink(SecondImage, SecondName, currentIssue?.Related, T("图片 2", "Image 2"));
+        SetLink(FirstImage, FirstName, currentIssue?.Image, "1");
+        SetLink(SecondImage, SecondName, currentIssue?.Related, "2");
     }
 
     private void SetLink(Button button, TextBlock label, ProjectImage? item, string prefix)
     {
         button.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         if (item == null) return;
-        button.Style = (Style)FindResource(item == image ? "PrimaryButton" : "ToolButton");
+        button.Style = (Style)FindResource("ReviewAction");
+        button.SetResourceReference(BackgroundProperty, item == image ? "AccentSurface" : "Canvas");
+        button.SetResourceReference(ForegroundProperty, item == image ? "Accent" : "Ink");
+        button.SetResourceReference(BorderBrushProperty, item == image ? "Accent" : "Rule");
+        button.Tag = item == image ? "\uE73E" : "\uEB9F";
+        Grid.SetColumnSpan(FirstImage, currentIssue?.Related == null ? 2 : 1);
         label.Text = prefix + " · " + QualityIssue.FileName(item);
         button.ToolTip = label.Text;
     }

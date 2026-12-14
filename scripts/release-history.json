@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.28.4",
+    "notes": "- 优化数据集检查报告和标注复核栏按钮，分开问题翻页与处理操作，用蓝色对勾标出当前图片，增强悬停和键盘焦点提示。",
+    "notes_en": "- Refined the dataset report and review controls. Navigation and actions are grouped separately, a blue check identifies the current image, and hover and keyboard focus are clearer."
+  },
+  {
     "version": "v1.28.3",
     "notes": "- 检查报告和标注复核栏新增「忽略此项」，按项目记住单条建议。可在报告的「已忽略」列表中恢复提醒。\n- 忽略不影响图片和训练数据。需修复项仍会阻止训练，相关标注变化后会重新判断小框、重叠与疑似漏标。",
     "notes_en": "- Ignore individual review suggestions in the report or annotation workspace. Choices are saved per project. Restore them under Ignored in the report.\n- Images and training data stay unchanged. Required fixes still block training. Label edits trigger fresh checks for small, overlapping and potentially missing labels."
