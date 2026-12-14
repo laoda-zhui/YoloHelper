@@ -37,6 +37,8 @@ public sealed class ProjectImage
 
 public sealed record ImportResult(IReadOnlyList<ProjectImage> Added, int SkippedCount, IReadOnlyList<string> Errors);
 
+public sealed record ModelDetails(string Name, string Notes, bool Favorite);
+
 public sealed class AnnotationProject
 {
     internal const string MetadataFile = "project.json";
@@ -52,6 +54,8 @@ public sealed class AnnotationProject
     public YoloTask Task { get; init; }
     public IReadOnlyList<string> KeypointNames { get; init; } = [];
     public List<LabelCategory> Categories { get; init; } = [];
+    public Dictionary<string, ModelDetails> ModelInfo { get; set; } = [];
+    public string? BestModel { get; set; }
     public HashSet<string> IgnoredFindings { get; init; } = [];
     public List<ProjectImage> Images { get; init; } = [];
 
@@ -123,7 +127,7 @@ public sealed class AnnotationProject
     internal AnnotationProject SnapshotForDatasetImport() => new()
     {
         Name = Name, Task = Task, KeypointNames = KeypointNames, NextCategoryId = NextCategoryId,
-        IgnoredFindings = [.. IgnoredFindings], DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
+        ModelInfo = new(ModelInfo), BestModel = BestModel, IgnoredFindings = [.. IgnoredFindings], DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
     };
 
     internal IReadOnlyList<ProjectImage> ApplyDatasetImport(AnnotationProject snapshot)

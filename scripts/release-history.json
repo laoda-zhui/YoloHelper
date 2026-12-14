@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.29.0",
+    "notes": "- 项目管理新增模型对比，查看两次训练的参数、权重大小、末轮指标和叠加曲线，提示验证集差异。\n- 同一张图并排显示两份权重的预测结果和五次纯推理耗时中位数。\n- 支持编辑模型显示名称、备注、收藏和项目最佳标记。",
+    "notes_en": "- Compare two models in Projects with training parameters, file sizes, final metrics, overlaid curves and validation set warnings.\n- View side-by-side predictions on one image and median inference time across five runs.\n- Edit display names, notes, favorites and the project best mark."
+  },
+  {
     "version": "v1.28.4",
     "notes": "- 优化数据集检查报告和标注复核栏按钮，分开问题翻页与处理操作，用蓝色对勾标出当前图片，增强悬停和键盘焦点提示。",
     "notes_en": "- Refined the dataset report and review controls. Navigation and actions are grouped separately, a blue check identifies the current image, and hover and keyboard focus are clearer."

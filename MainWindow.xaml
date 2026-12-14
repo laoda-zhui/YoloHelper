@@ -322,6 +322,7 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='训练模型', En='Trained models'}"
                                    Style="{StaticResource PanelTitle}" Margin="1,0,0,6" />
+                        <Button x:Name="CompareModels" DockPanel.Dock="Top" Click="CompareModels_Click" Style="{StaticResource ReviewAction}" Tag="&#xE9D2;" Content="{l:Text Zh='模型对比', En='Compare models'}" Margin="0,0,0,8"/>
                         <TextBlock x:Name="ProjectModelCount" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="1,0,0,10" />
                         <Grid>
                             <ListBox x:Name="ProjectModelsList" PreviewMouseLeftButtonDown="ProjectModels_PreviewMouseLeftButtonDown"
@@ -332,7 +333,7 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel ToolTip="{Binding WeightPath}">
-                                            <TextBlock Text="{Binding Size, StringFormat={}YOLOv8{0}}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ModelLabel}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding FinishedAt.LocalDateTime, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}"
                                                        Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Normal" Margin="0,3,0,0" />
                                         </StackPanel>
@@ -432,6 +433,7 @@
                                 <WrapPanel Margin="0,0,0,5">
                                     <Button x:Name="UseProjectModelButton" Content="{l:Text Zh='用于识别', En='Use for prediction'}" Style="{StaticResource PrimaryButton}"
                                             Click="UseProjectModel_Click" Margin="0,0,8,8" />
+                                    <Button x:Name="EditModel" Click="EditModel_Click" Content="{l:Text Zh='编辑模型信息', En='Edit model info'}" Margin="0,0,8,8"/>
                                     <Button x:Name="ProjectModelReportButton" Content="{l:Text Zh='查看训练报告', En='View training report'}"
                                             Click="ProjectModelReport_Click" Margin="0,0,8,8" />
                                     <Button x:Name="OpenProjectModelFolderButton" Content="{l:Text Zh='打开训练目录', En='Open training folder'}"
@@ -439,6 +441,7 @@
                                     <Button x:Name="DeleteProjectModelButton" Content="{l:Text Zh='删除模型', En='Delete model'}"
                                             Click="DeleteProjectModel_Click" Foreground="{StaticResource Danger}" BorderBrush="#E6B7B7" Margin="0,0,8,8" />
                                 </WrapPanel>
+                                <TextBlock x:Name="ProjectNotes" Style="{StaticResource Hint}" Margin="0,4,0,8"/>
                                 <Label Content="{l:Text Zh='权重文件', En='Weights file'}" Target="{Binding ElementName=ProjectModelPath}"
                                        Padding="0" FontWeight="SemiBold" Margin="0,0,0,5" />
                                 <TextBox x:Name="ProjectModelPath" IsReadOnly="True" TextWrapping="Wrap" MinHeight="54"

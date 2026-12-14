@@ -278,10 +278,21 @@ def predict(args):
     model = load_model(args.model)
     with Image.open(args.image) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
-    result = model.predict(source=image, device=args.device, verbose=False)[0].cpu()
+    milliseconds = None
+    if args.benchmark:
+        import statistics
+        options = dict(device=args.device, imgsz=640, conf=0.25, iou=0.7, half=False, verbose=False)
+        model.predict(source=image, **options)
+        timings = []
+        for _ in range(5):
+            result = model.predict(source=image, **options)[0].cpu()
+            timings.append(float(result.speed['inference']))
+        milliseconds = statistics.median(timings)
+    else:
+        result = model.predict(source=image, device=args.device, verbose=False)[0].cpu()
     count = render(result, image, model)
     image.save(args.output, 'PNG')
-    emit('complete', output=str(args.output), task=model.task, count=count)
+    emit('complete', output=str(args.output), task=model.task, count=count, milliseconds=milliseconds)
 
 
 def live(args):
@@ -350,6 +361,7 @@ def main():
     training.add_argument('--lr', type=float, default=0.01)
     training.add_argument('--custom-pose', action='store_true')
     inference = commands.add_parser('predict')
+    inference.add_argument('--benchmark', action='store_true')
     inference.add_argument('--model', type=Path, required=True)
     inference.add_argument('--image', type=Path, required=True)
     classes = commands.add_parser('classes')

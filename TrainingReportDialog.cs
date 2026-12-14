@@ -211,6 +211,14 @@ internal sealed class TrainingReportDialog : DialogWindow
             yield return ChartCard(group.Key, group.ToArray(), 142);
     }
 
+    internal static Border ComparisonChart(string name, YoloTask task, TrainingMetricSeries a, TrainingMetricSeries b)
+    {
+        bool score = name.StartsWith("metrics/", StringComparison.OrdinalIgnoreCase);
+        var (group, label, description) = Describe(name, task, score);
+        return ChartCard($"{group} · {label}", [new Metric(group, "A", description, a.Points, null, score),
+            new Metric(group, "B", description, b.Points, null, score)]);
+    }
+
     private static Border ChartCard(string title, IReadOnlyList<Metric> metrics, double height = 200)
     {
         var content = new StackPanel();

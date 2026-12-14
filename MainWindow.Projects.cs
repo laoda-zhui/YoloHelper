@@ -66,7 +66,10 @@ public partial class MainWindow
             ProjectModelName.Text = $"{run.ModelLabel}";
             ProjectModelSummary.Text = $"{selected?.Name} · {TrainingRun.TaskName(run.Task)} · {run.FinishedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss}";
             ProjectModelPath.Text = run.WeightPath;
+            ProjectNotes.Text = run.Details?.Notes ?? "";
         }
+        CompareModels.IsEnabled = !IsBusy && ProjectModelsList.Items.Count >= 2;
+        EditModel.IsEnabled = !IsBusy && run != null;
         ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && !IsBusy;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
             ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled =

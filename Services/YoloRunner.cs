@@ -19,10 +19,15 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
     public IReadOnlyDictionary<string, double>? BestCheckpointMetrics { get; init; }
 
     [JsonIgnore]
-    public string ModelLabel => Size == "custom" ? T("导入权重", "Imported weights") : $"YOLOv8{Size}";
+    public string Key => Path.GetFileName(OutputDirectory) + "-" + FinishedAt.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    [JsonIgnore] public ModelDetails? Details { get; init; }
+    [JsonIgnore] public bool Best { get; init; }
+    [JsonIgnore] public string ModelLabel => (Best ? T("最佳 · ", "Best · ") : "") + (Details?.Favorite == true ? "★ " : "") +
+        (string.IsNullOrWhiteSpace(Details?.Name) ? Architecture : Details.Name);
+    [JsonIgnore] public string Architecture => Size == "custom" ? T("导入权重", "Imported weights") : $"YOLOv8{Size}";
 
     [JsonIgnore]
-    public string DisplayName => $"{Project} · {TaskName(Task)} · {ModelLabel} · {FinishedAt.LocalDateTime:MM-dd HH:mm}";
+    public string DisplayName => $"{Project} · {TaskName(Task)} · {ModelLabel} · {FinishedAt.LocalDateTime:MM-dd HH:mm:ss}";
 
     public static string TaskName(YoloTask task) => task switch
     {
@@ -34,7 +39,7 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
     };
 }
 
-internal sealed record Prediction(string Output, string Task, int Count);
+internal sealed record Prediction(string Output, string Task, int Count, double? Milliseconds = null);
 internal sealed record AutoAnnotationShape(string ClassName, double Score, double[][] Points, double[][] Keypoints, string[] KeypointNames);
 internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotationShape[] Shapes)
 {
@@ -84,7 +89,9 @@ internal static partial class YoloRunner
                         var matching = projects.Where(project => project.Name == item.Project && project.Task == item.Task).Take(2).ToArray();
                         if (matching.Length == 1) projectDirectory = matching[0].DirectoryPath;
                     }
-                    history.Add(item with { ProjectDirectory = projectDirectory });
+                    var project = owner ?? projects.FirstOrDefault(p => p.DirectoryPath == projectDirectory);
+                    history.Add(item with { ProjectDirectory = projectDirectory, Details = project?.ModelInfo.GetValueOrDefault(item.Key),
+                        Best = project?.BestModel == item.Key });
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
                 {
@@ -243,7 +250,7 @@ internal static partial class YoloRunner
     }
 
     public static async Task<Prediction> PredictAsync(EnvironmentStatus environment, string device, string model,
-        string image, Action<string> log, CancellationToken ct, string? projectDirectory = null)
+        string image, Action<string> log, CancellationToken ct, string? projectDirectory = null, bool benchmark = false)
     {
         var job = Path.Combine(environment.Root, "temp", "predict-" + NewId());
         Directory.CreateDirectory(job);
@@ -262,9 +269,10 @@ internal static partial class YoloRunner
             Directory.CreateDirectory(outputDirectory);
             var output = Path.Combine(outputDirectory, Path.GetFileName(job) + ".png");
             var result = await RunAsync(environment, ["predict", "--model", modelCopy, "--image", imageCopy, "--device", device,
-                "--output", output], log, null, null, ct, predictionDirectory: job).ConfigureAwait(false);
+                "--output", output, .. (benchmark ? new[] { "--benchmark" } : Array.Empty<string>())], log, null, null, ct, predictionDirectory: job).ConfigureAwait(false);
             if (!File.Exists(output)) throw new InvalidOperationException(T("识别结束后未找到结果图。", "Prediction finished without producing a result image."));
-            return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32());
+            return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32(),
+                benchmark ? result.GetProperty("milliseconds").GetDouble() : null);
         }
         finally
         {
