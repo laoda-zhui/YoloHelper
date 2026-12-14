@@ -63,7 +63,7 @@ public partial class MainWindow
         ProjectModelDetails.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
         if (run is not null)
         {
-            ProjectModelName.Text = $"YOLOv8{run.Size}";
+            ProjectModelName.Text = $"{run.ModelLabel}";
             ProjectModelSummary.Text = $"{selected?.Name} · {TrainingRun.TaskName(run.Task)} · {run.FinishedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss}";
             ProjectModelPath.Text = run.WeightPath;
         }

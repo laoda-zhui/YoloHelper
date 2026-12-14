@@ -41,7 +41,7 @@ internal sealed class TrainingReportDialog : DialogWindow
         heading.Children.Add(new TextBlock { Text = run.Project, FontSize = 22, FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = run.Project });
         string device = run.Device == "cpu" ? "CPU" : T($"CUDA 显卡 {run.Device}", $"CUDA GPU {run.Device}");
-        heading.Children.Add(Hint($"YOLOv8{run.Size} · {TrainingRun.TaskName(run.Task)} · {device} · {run.FinishedAt.LocalDateTime:g}"));
+        heading.Children.Add(Hint($"{run.ModelLabel} · {TrainingRun.TaskName(run.Task)} · {device} · {run.FinishedAt.LocalDateTime:g}"));
         if (metrics?.Parameters is { } parameters)
         {
             var details = new List<string>();

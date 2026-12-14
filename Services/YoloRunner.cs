@@ -10,6 +10,8 @@ namespace YoloStudio.Services;
 
 internal sealed record TrainingRun(string Project, YoloTask Task, string Size, DateTimeOffset FinishedAt, string Device, string WeightPath, string OutputDirectory)
 {
+    public int? CompletedEpochs { get; init; }
+
     [JsonIgnore]
     public string? ProjectDirectory { get; init; }
 
@@ -17,7 +19,10 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
     public IReadOnlyDictionary<string, double>? BestCheckpointMetrics { get; init; }
 
     [JsonIgnore]
-    public string DisplayName => $"{Project} · {TaskName(Task)} · YOLOv8{Size} · {FinishedAt.LocalDateTime:MM-dd HH:mm}";
+    public string ModelLabel => Size == "custom" ? T("导入权重", "Imported weights") : $"YOLOv8{Size}";
+
+    [JsonIgnore]
+    public string DisplayName => $"{Project} · {TaskName(Task)} · {ModelLabel} · {FinishedAt.LocalDateTime:MM-dd HH:mm}";
 
     public static string TaskName(YoloTask task) => task switch
     {
@@ -180,25 +185,37 @@ internal static partial class YoloRunner
     }
 
     public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
-        string size, int epochs, int imageSize, int batch, AugmentationProfile augmentation, Action<string> log, Action<int, int, double, TrainingMetrics?> progress, CancellationToken ct)
+        TrainingConfig config, string? initial, string? resumeJob, Action<string> log, Action<int, int, double, TrainingMetrics?> progress, CancellationToken ct)
     {
-        var job = Path.Combine(project.DirectoryPath, "runs", NewId());
-        Directory.CreateDirectory(job);
-        var dataset = await Task.Run(() => DatasetExporter.Export(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
-        log(T(
-            $"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。",
-            $"Training images: {dataset.TrainCount}, validation images: {dataset.ValidationCount}, pending labels: {dataset.PendingCount}."));
-        if (project.Task == YoloTask.Detect && size == "n")
-            await PrepareBundledWeightAsync(environment.Root, ct).ConfigureAwait(false);
+        string size = config.Size;
+        var job = resumeJob ?? Path.Combine(project.DirectoryPath, "runs", NewId());
+        var yaml = Path.Combine(job, "dataset", "data.yaml");
+        if (resumeJob is null)
+        {
+            Directory.CreateDirectory(job);
+            var dataset = await Task.Run(() => DatasetExporter.Export(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
+            log(T(
+                $"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。",
+                $"Training images: {dataset.TrainCount}, validation images: {dataset.ValidationCount}, pending labels: {dataset.PendingCount}."));
+            TrainingConfig.Save(job, config);
+            if (initial is null && project.Task == YoloTask.Detect && size == "n")
+                await PrepareBundledWeightAsync(environment.Root, ct).ConfigureAwait(false);
+        }
+        else if (!File.Exists(yaml) || File.Exists(Path.Combine(job, "history.json")))
+            throw new InvalidOperationException(T("原训练数据集缺失或训练已完成。", "Original dataset missing or training already completed."));
         var output = Path.Combine(job, "trained");
         var arguments = new List<string>
         {
             "train", "--task", project.Task.ToString().ToLowerInvariant(), "--size", size,
-            "--cache", Path.Combine(environment.Root, "weights"), "--data", dataset.YamlPath,
-            "--epochs", epochs.ToString(CultureInfo.InvariantCulture), "--imgsz", imageSize.ToString(CultureInfo.InvariantCulture),
-            "--batch", batch.ToString(CultureInfo.InvariantCulture), "--device", device, "--output", output
+            "--cache", Path.Combine(environment.Root, "weights"), "--data", yaml,
+            "--epochs", config.Epochs.ToString(CultureInfo.InvariantCulture), "--imgsz", config.ImageSize.ToString(CultureInfo.InvariantCulture),
+            "--batch", config.Batch.ToString(CultureInfo.InvariantCulture), "--device", device, "--output", output
         };
-        if (augmentation.Options is { } options)
+        arguments.AddRange(["--optimizer", config.Optimizer, "--lr", config.LearningRate.ToString(CultureInfo.InvariantCulture),
+            "--patience", config.Patience.ToString(CultureInfo.InvariantCulture)]);
+        if (resumeJob is not null) arguments.Add("--resume");
+        else if (initial is not null) arguments.AddRange(["--initial", initial]);
+        if (config.Augmentation.Options is { } options)
             arguments.AddRange(["--augmentation", JsonSerializer.Serialize(options)]);
         if (project.Task == YoloTask.Pose && !project.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames))
             arguments.Add("--custom-pose");
@@ -208,9 +225,12 @@ internal static partial class YoloRunner
         var weight = Path.Combine(output, "weights", "best.pt");
         if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(T("训练结果里没有可用的 best.pt。", "The training results contain no usable best.pt file."));
+        if (config.Imported) size = result.GetProperty("scale").GetString() is "n" or "s" or "m" or "l" or "x"
+            ? result.GetProperty("scale").GetString()! : "custom";
         var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job)
         {
             ProjectDirectory = project.DirectoryPath,
+            CompletedEpochs = result.GetProperty("completed").GetInt32(),
             BestCheckpointMetrics = result.TryGetProperty("bestMetrics", out var metrics)
                 ? metrics.Deserialize<Dictionary<string, double>>() : null
         };
@@ -371,7 +391,7 @@ internal static partial class YoloRunner
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        using var file = logPath is null ? null : new StreamWriter(logPath) { AutoFlush = true };
+        using var file = logPath is null ? null : new StreamWriter(logPath, append: true) { AutoFlush = true };
         using var synchronizedLog = file is null ? null : TextWriter.Synchronized(file);
         JsonElement? result = null;
         var errors = new Queue<string>();

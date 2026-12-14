@@ -3,6 +3,7 @@ import json
 import math
 import os
 import hashlib
+import shutil
 from http.client import HTTPException
 import sys
 from pathlib import Path
@@ -113,27 +114,56 @@ def train(args):
     emit('state', message=translate('数据增强', 'Augmentation') + ' · ' +
          (translate('YOLO 默认', 'YOLO defaults') if not args.augmentation else '') +
          ' '.join(f'{k}={v}' for k, v in options.items()))
-    weight = cached_weight(args.task, args.size, args.cache)
-    model = YOLO(str(weight), task=args.task)
+    last = args.output / 'weights' / 'last.pt'
+    backup = last.with_name('resume.pt')
+    weight = last if args.resume else args.initial or cached_weight(args.task, args.size, args.cache)
+    try:
+        model = load_model(weight)
+    except Exception:
+        if not args.resume or not backup.exists():
+            raise
+        emit('state', message=translate('正在读取上一份完整断点。', 'Reading previous complete checkpoint.'))
+        model = load_model(backup)
+    if model.task != args.task:
+        raise ValueError(translate('所选权重与项目任务类型不匹配。', 'The selected weights do not match this task.'))
+    if args.resume:
+        epoch = model.ckpt.get('epoch', -1)
+        if not 0 <= epoch < args.epochs - 1 or not model.ckpt.get('optimizer'):
+            raise ValueError(translate('断点已完成或缺少优化器，无法续训。可用已有权重新建训练。',
+                                       'Completed checkpoint or missing optimizer. Start a new run from weights.'))
+        if Path(model.ckpt['train_args']['save_dir']).resolve() != args.output.resolve():
+            raise ValueError(translate('断点目录已移动，请从权重新建训练。', 'Checkpoint moved. Start a new run from weights.'))
+        emit('state', message=translate(f'恢复优化器并从第 {epoch + 2} 轮继续。', f'Resuming optimizer at epoch {epoch + 2}.'))
+    elif args.initial:
+        emit('state', message=translate(f'从已有权重开始新训练 · {weight}', f'Starting a new run from {weight}'))
     pending_epoch = None
+    last_done = 0
 
     def begin_epoch(trainer):
         nonlocal pending_epoch
         pending_epoch = trainer.epoch + 1
+        if args.resume and (trainer.start_epoch != epoch + 1 or not trainer.optimizer.state):
+            raise RuntimeError(translate('无法恢复原轮次或优化器状态。', 'Epoch or optimizer state was not restored.'))
 
     def report_epoch(trainer):
-        nonlocal pending_epoch
+        nonlocal pending_epoch, last_done
         # Final best.pt revalidation also fires this callback.
         done = pending_epoch
         if done is None:
             return
         pending_epoch = None
+        last_done = done
+        if done < args.epochs and last.is_file():
+            temporary = backup.with_suffix('.tmp')
+            shutil.copyfile(last, temporary)
+            os.replace(temporary, backup)
         seconds = getattr(trainer, 'epoch_time', None) or 0
         emit('epoch', done=done, total=args.epochs, seconds=seconds if math.isfinite(seconds) else 0)
 
     model.add_callback('on_train_epoch_start', begin_epoch)
     model.add_callback('on_fit_epoch_end', report_epoch)
     model.train(data=str(args.data), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
+                patience=args.patience, optimizer=args.optimizer, lr0=args.lr, resume=args.resume,
                 device=args.device, workers=0, seed=42, project=str(args.output.parent),
                 name=args.output.name, exist_ok=True, **options)
     best = args.output / 'weights' / 'best.pt'
@@ -142,7 +172,9 @@ def train(args):
     # The trainer revalidates best.pt after the last epoch without writing that row to results.csv.
     best_metrics = {key: float(value) for key, value in (model.trainer.metrics or {}).items()
                     if key.startswith('metrics/') and math.isfinite(value)}
-    emit('complete', output=str(best), bestMetrics=best_metrics or None)
+    backup.unlink(missing_ok=True)
+    emit('complete', output=str(best), bestMetrics=best_metrics or None,
+         scale=model.model.yaml.get('scale') or '', completed=last_done)
 
 
 def get_font(size):
@@ -311,6 +343,11 @@ def main():
     training.add_argument('--imgsz', type=int, required=True)
     training.add_argument('--batch', type=int, required=True)
     training.add_argument('--augmentation')
+    training.add_argument('--initial', type=Path)
+    training.add_argument('--resume', action='store_true')
+    training.add_argument('--patience', type=int, default=100)
+    training.add_argument('--optimizer', choices=['auto', 'SGD', 'Adam', 'AdamW'], default='auto')
+    training.add_argument('--lr', type=float, default=0.01)
     training.add_argument('--custom-pose', action='store_true')
     inference = commands.add_parser('predict')
     inference.add_argument('--model', type=Path, required=True)

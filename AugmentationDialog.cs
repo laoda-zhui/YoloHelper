@@ -15,7 +15,7 @@ internal sealed partial class AugmentationDialog : DialogWindow
     private readonly Dictionary<string, Slider> controls = [];
     private readonly ComboBox profiles = new() { Width = 168 };
     private readonly TextBlock hint = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly string[] names = [AugmentationProfile.Default.Name, T("轻度", "Light"), T("强度较高", "Strong"), T("关闭", "Off"), T("自定义", "Custom")];
+    internal static readonly string[] Names = [AugmentationProfile.Default.Name, T("轻度", "Light"), T("强度较高", "Strong"), T("关闭", "Off"), T("自定义", "Custom")];
     private bool loading, initialized;
     internal AugmentationProfile Result { get; private set; }
 
@@ -47,7 +47,7 @@ internal sealed partial class AugmentationDialog : DialogWindow
         root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         body.Children.Add(top);
-        profiles.ItemsSource = names;
+        profiles.ItemsSource = Names;
         AutomationProperties.SetName(profiles, T("增强方案", "Augmentation profile"));
         top.Children.Add(profiles);
         hint.Margin = new Thickness(14, 0, 0, 0);
@@ -71,11 +71,11 @@ internal sealed partial class AugmentationDialog : DialogWindow
         Add(color, "mixup", T("叠图概率 · MixUp", "MixUp probability"), 100, 1, T("混合两张图片及标注，过高可能使小目标难以辨认。", "Blend two images and labels. High rates can obscure small objects."));
 
         profiles.SelectionChanged += (_, _) => LoadProfile();
-        profiles.SelectedIndex = Array.IndexOf(names, current.Name);
+        profiles.SelectedIndex = Array.IndexOf(Names, current.Name);
         apply.Click += (_, _) =>
         {
             Result = profiles.SelectedIndex == 0 ? AugmentationProfile.Default :
-                new(names[profiles.SelectedIndex], controls.ToDictionary(x => x.Key,
+                new(Names[profiles.SelectedIndex], controls.ToDictionary(x => x.Key,
                     x => Math.Round(x.Value.Value / (x.Key == "degrees" ? 1 : 100), 4)));
             DialogResult = true;
         };

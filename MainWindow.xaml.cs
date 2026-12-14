@@ -58,6 +58,8 @@ public partial class MainWindow : Window
         annotation.AutoStrokeSelected += (name, points) => _ = RunAutoAnnotationAsync(null, null, 0, stroke: new AutoAnnotationStroke(name, points));
         ModelSize.ItemsSource = new[] { "n", "s", "m", "l", "x" };
         ModelSize.SelectedIndex = 0;
+        foreach (var field in new[] { Epochs, Batch, ImageSize }) field.LostFocus += SaveTraining;
+        ModelSize.SelectionChanged += SaveTraining;
         CpuCheck.IsChecked = settings.ForceCpu;
         SourceInitialized += (_, _) =>
         {
@@ -342,6 +344,7 @@ public partial class MainWindow : Window
         {
             if (activity != Activity.Train) ResetTrainingView();
             project = selected;
+            RestoreTraining();
             annotation.SetProject(project);
         }
         NoProject.Visibility = project is null ? Visibility.Visible : Visibility.Collapsed;
@@ -505,6 +508,11 @@ public partial class MainWindow : Window
     private void RefreshTrainingRecommendation()
     {
         if (TrainingRecommendation is null || TrainPage.Visibility != Visibility.Visible) return;
+        if (initialWeight != null)
+        {
+            TrainingRecommendation.Text = T("将沿用初始权重的模型结构，新建独立训练记录。","Uses the selected model architecture and creates a separate run.");
+            return;
+        }
         if (project is not { } selected || ModelSize.SelectedItem is not string variant)
         {
             TrainingRecommendation.Text = T("选择项目后查看训练参数建议。", "Choose a project to see suggested settings.");
@@ -549,9 +557,7 @@ public partial class MainWindow : Window
             $"Starting point · {prepared} images ready · {device} · YOLOv8{variant}   {epochs} epochs / {imageSize} px / batch {batch}");
     }
 
-    private readonly Dictionary<string, AugmentationProfile> augmentationByProject = new(StringComparer.OrdinalIgnoreCase);
-    private AugmentationProfile CurrentAugmentation => project is null ? AugmentationProfile.Default :
-        augmentationByProject.GetValueOrDefault(project.DirectoryPath, AugmentationProfile.Default);
+    private AugmentationProfile CurrentAugmentation => config.Augmentation;
 
     private void Augmentation_Click(object sender, RoutedEventArgs e)
     {
@@ -559,7 +565,8 @@ public partial class MainWindow : Window
         bool customPose = selected.Task == YoloTask.Pose && !selected.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames);
         var dialog = new AugmentationDialog(CurrentAugmentation, customPose, selected, (Style)TrainPage.FindResource("TrainingHelp")) { Owner = this };
         if (dialog.ShowDialog() != true) return;
-        augmentationByProject[selected.DirectoryPath] = dialog.Result;
+        config = config with { Profile = Array.IndexOf(AugmentationDialog.Names,dialog.Result.Name), Values = dialog.Result.Options };
+        SaveTraining();
         RefreshControls();
     }
 
@@ -573,10 +580,19 @@ public partial class MainWindow : Window
             ShowError(T("轮数和批量大小须为正整数，图片尺寸须为 32 的正整数倍。", "Epochs and batch size must be positive integers. Image size must be a positive multiple of 32."));
             return;
         }
-        var variant = (string)ModelSize.SelectedItem;
+        SaveTraining();
+        await RunTrainingAsync(config with { Imported = initialWeight != null }, null);
+    }
+
+    private async Task RunTrainingAsync(TrainingConfig job, string? resume)
+    {
+        if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
         var device = CurrentDevice;
         var modelAtTrainingStart = modelPath;
-        var augmentation = CurrentAugmentation;
+        var epochs = job.Epochs;
+        var augmentation = job.Augmentation;
+        var action = completionAction;
+        bool completed = false;
         TrainLog.Clear();
         LogTrain(T($"数据增强 · {augmentation.Name}", $"Augmentation · {augmentation.Name}"));
         TrainProgress.Maximum = epochs;
@@ -585,7 +601,9 @@ public partial class MainWindow : Window
         await DoAsync(Activity.Train, async ct =>
         {
             StartTrainingMonitor(epochs);
-            var run = await YoloRunner.TrainAsync(installed, device, selected, variant, epochs, size, batch, augmentation, LogTrain, (done, total, seconds, metrics) =>
+            TrainSetupHeading.Text = $"{selected.Name} · " + (resume != null ? T("断点续训","Resuming") :
+                job.Imported ? T("增量训练","Fine-tuning") : $"YOLOv8{job.Size}");
+            var run = await YoloRunner.TrainAsync(installed, device, selected, job, initialWeight, resume, LogTrain, (done, total, seconds, metrics) =>
             {
                 _ = Dispatcher.InvokeAsync(() =>
                 {
@@ -595,7 +613,9 @@ public partial class MainWindow : Window
                     TrainDetails.Text = T($"{DeviceName(device)} · 已完成 {Math.Min(done, total)} / {total} 轮", $"{DeviceName(device)} · {Math.Min(done, total)} / {total} epochs complete");
                 });
             }, ct);
-            TrainDetails.Text = T("训练完成。点击「查看训练报告」可查看验证指标。", "Training complete. Select View training report to see validation metrics.");
+            TrainDetails.Text = run.CompletedEpochs is int actual && actual < epochs
+                ? T($"已提前停止 · 完成 {actual}/{epochs} 轮。", $"Stopped early · {actual}/{epochs} epochs completed.")
+                : T("训练完成。点击「查看训练报告」可查看验证指标。", "Training complete. Select View training report to see validation metrics.");
             StatusLine.Text = T($"模型已保存至 {run.WeightPath}", $"Model saved to {run.WeightPath}");
             bool keepPredictionModel = predictionOperation is not null || capturing || PredictPage.Visibility == Visibility.Visible ||
                 lastLiveOptions is not null || resultPath is not null ||
@@ -603,7 +623,12 @@ public partial class MainWindow : Window
             RefreshHistory(keepPredictionModel ? modelPath : run.WeightPath, selectNewestIfMissing: !keepPredictionModel);
             if (!IsActive && !closeAfterOperation) (Application.Current as App)?.TrainingFinished(selected.Name);
             ShowSuccess(T("模型训练完成", "Model training complete"));
+            completed = true;
         });
+        completionAction = 0;
+        RefreshAdvanced();
+        FindInterrupted();
+        if (completed) await ConfirmPowerAsync(action);
     }
 
     private static string DeviceName(string device) => device == "cpu" ? "CPU" : T($"CUDA 显卡 {device}", $"CUDA GPU {device}");
@@ -936,7 +961,8 @@ public partial class MainWindow : Window
         ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
-        TrainButton.IsEnabled = CanStartTraining && installed && hasProject;
+        AdvancedTrainingButton.IsEnabled = idle && hasProject;
+        ResumeTrainingButton.IsEnabled = TrainButton.IsEnabled = CanStartTraining && installed && hasProject;
         TrainButton.ToolTip = GpuPredictionBlocksTraining
             ? T("请先停止正在使用显卡的识别，再开始训练。", "Stop GPU prediction before starting training.")
             : null;
@@ -1016,6 +1042,7 @@ public partial class MainWindow : Window
             }
             e.Cancel = false;
         }
+        SaveTraining();
         hotkey?.Dispose();
     }
 
