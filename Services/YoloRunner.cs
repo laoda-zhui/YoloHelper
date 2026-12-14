@@ -153,6 +153,32 @@ internal static partial class YoloRunner
         }
     }
 
+    // Older update helpers only accept the two Python scripts under Worker.
+    internal static async Task PrepareBundledWeightAsync(string root, CancellationToken ct)
+    {
+        var directory = Path.Combine(root, "weights", "bundled");
+        Directory.CreateDirectory(directory);
+        var target = Path.Combine(directory, "yolov8n.pt");
+        using var resource = typeof(YoloRunner).Assembly.GetManifestResourceStream("YoloHelper.yolov8n.pt")
+            ?? throw new InvalidDataException(T("内置权重缺失，请修复安装。", "Bundled weights missing. Repair the installation."));
+        if (File.Exists(target))
+        {
+            await using var current = File.OpenRead(target);
+            if (current.Length == resource.Length &&
+                Enumerable.SequenceEqual(await System.Security.Cryptography.SHA256.HashDataAsync(current, ct),
+                    await System.Security.Cryptography.SHA256.HashDataAsync(resource, ct))) return;
+            resource.Position = 0;
+        }
+        var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var stream = File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                await resource.CopyToAsync(stream, ct);
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
+    }
+
     public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
         string size, int epochs, int imageSize, int batch, AugmentationProfile augmentation, Action<string> log, Action<int, int, double, TrainingMetrics?> progress, CancellationToken ct)
     {
@@ -162,6 +188,8 @@ internal static partial class YoloRunner
         log(T(
             $"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。",
             $"Training images: {dataset.TrainCount}, validation images: {dataset.ValidationCount}, pending labels: {dataset.PendingCount}."));
+        if (project.Task == YoloTask.Detect && size == "n")
+            await PrepareBundledWeightAsync(environment.Root, ct).ConfigureAwait(false);
         var output = Path.Combine(job, "trained");
         var arguments = new List<string>
         {

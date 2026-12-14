@@ -98,7 +98,7 @@ The accompanying Ultralytics $upstreamVersion archive contains its upstream sour
     }
 
     foreach ($name in @('coreclr.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll',
-        'licenses/CsWinRT-LICENSE.txt', 'licenses/CsWinRT-NOTICE.txt', 'licenses/Unicode-Pinyin.txt', 'Worker/weights.json', 'Worker/yolov8n.pt', 'Worker/runner.py', 'Worker/auto_annotation.py',
+        'licenses/CsWinRT-LICENSE.txt', 'licenses/CsWinRT-NOTICE.txt', 'licenses/Unicode-Pinyin.txt', 'YoloHelper.weights.json', 'Worker/runner.py', 'Worker/auto_annotation.py',
         'licenses/YoloHelper-LICENSE.txt', 'licenses/YoloHelper-THIRD-PARTY-NOTICES.txt', 'licenses/YoloHelper-SOURCE.txt')) {
         if (!(Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) {
             throw "Required portable file $name is missing."
@@ -110,6 +110,9 @@ The accompanying Ultralytics $upstreamVersion archive contains its upstream sour
         foreach ($file in (Get-ChildItem -LiteralPath $app -Recurse -File | Sort-Object FullName)) {
             if ($file.Extension -in '.pdb', '.pyc') { continue }
             $relative = [IO.Path]::GetRelativePath($app, $file.FullName).Replace('\', '/')
+            if ($relative.StartsWith('Worker/') -and $relative -notin 'Worker/runner.py','Worker/auto_annotation.py') {
+                throw "Older update helpers reject this Worker file: $relative"
+            }
             # The WebView2 SDK ships IntelliSense files that are not used at runtime.
             if ($relative -cmatch '^Microsoft\.Web\.WebView2\.(Core|WinForms|Wpf)\.xml$') { continue }
             if ($relative -cnotmatch '^[a-zA-Z0-9._/-]+$') { throw "Invalid portable file path $relative." }

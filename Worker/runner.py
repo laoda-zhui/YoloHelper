@@ -33,7 +33,7 @@ def emit(kind, **values):
 
 def cached_weight(task, size, cache):
     filename = f'yolov8{size}{TASK_SUFFIX[task]}.pt'
-    expected = json.loads(Path(__file__).with_name('weights.json').read_text(encoding='utf-8'))[filename]
+    expected = json.loads((Path(__file__).resolve().parent.parent / 'YoloHelper.weights.json').read_text(encoding='utf-8'))[filename]
     cache.mkdir(parents=True, exist_ok=True)
     weight = cache / filename
 
@@ -55,7 +55,7 @@ def cached_weight(task, size, cache):
         weight.parent.mkdir(exist_ok=True)
         if verified(weight):
             return weight
-    bundled = Path(__file__).with_name(filename)
+    bundled = cache / "bundled" / filename
     if verified(bundled):
         emit('state', message=translate(f'使用内置权重 {filename}', f'Using bundled weights {filename}'))
         return bundled

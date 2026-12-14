@@ -13,7 +13,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</WebView2NeverCopyLoaderDllToOutputDirectory>
     <AssemblyName>YoloHelper</AssemblyName>
-    <Version>1.26.1</Version>
+    <Version>1.26.2</Version>
     <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
     <RootNamespace>YoloStudio</RootNamespace>
   </PropertyGroup>
@@ -36,8 +36,8 @@
     <Using Include="System.Threading" />
     <Using Include="System.Threading.Tasks" />
     <Using Include="YoloStudio.L10n" Static="true" />
-    <None Update="Assets\yolov8n.pt" TargetPath="Worker\yolov8n.pt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="Worker\weights.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Assets\yolov8n.pt" LogicalName="YoloHelper.yolov8n.pt" />
+    <None Update="Worker\weights.json" TargetPath="YoloHelper.weights.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Worker\runner.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Worker\auto_annotation.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

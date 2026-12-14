@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.26.2",
+    "notes": "- 修复旧版更新器同时拒绝增量包和完整包的问题。可直接跳过 v1.26.1 更新，保留 YOLOv8n 内置检测权重。",
+    "notes_en": "- Fixed package layout compatibility with older updaters for both incremental and full updates. Upgrade directly past v1.26.1 while retaining bundled YOLOv8n detection weights."
+  },
+  {
     "version": "v1.26.1",
     "notes": "- 内置 YOLOv8n 检测权重，解决首次训练下载超时。其他型号支持备用下载源、SHA-256 校验及离线放置提示。\n- 训练日志与实时曲线的切换按钮新增 ⇄ 标记。",
     "notes_en": "- Bundled YOLOv8n detection weights to avoid first-run download timeouts. Added a fallback source, SHA-256 checks and offline guidance for other models.\n- Added ⇄ to the training log and live chart toggle."
