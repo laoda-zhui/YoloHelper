@@ -582,7 +582,10 @@
                                     <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='项目说明', En='Project help'}"
                                             AutomationProperties.HelpText="{l:Text Zh='选择要训练的标注项目。已标注图片和确认的负样本会进入数据集，待标注图片会跳过。', En='Choose an annotation project. Labeled images and confirmed negative samples enter the dataset. Images awaiting labels are skipped.'}" />
                                 </StackPanel>
-                                <ComboBox x:Name="TrainProjects" DisplayMemberPath="Name" SelectionChanged="TrainProjects_Changed" AutomationProperties.Name="{l:Text Zh='训练项目', En='Training project'}" />
+                                <DockPanel>
+                                    <Button x:Name="QualityButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="Quality_Click" Content="{l:Text Zh='数据集检查', En='Check dataset'}" />
+                                    <ComboBox x:Name="TrainProjects" DisplayMemberPath="Name" SelectionChanged="TrainProjects_Changed" AutomationProperties.Name="{l:Text Zh='训练项目', En='Training project'}" />
+                                </DockPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">

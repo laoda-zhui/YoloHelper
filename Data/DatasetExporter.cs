@@ -143,7 +143,7 @@ public static class DatasetExporter
     internal static int TargetValidationCount(int sampleCount) =>
         Math.Max(1, (int)Math.Round(sampleCount * 0.2, MidpointRounding.AwayFromZero));
 
-    private static string FormatLabel(AnnotationProject project, ProjectImage image, ImageAnnotation annotation, int classIndex)
+    internal static string FormatLabel(AnnotationProject project, ProjectImage image, ImageAnnotation annotation, int classIndex)
     {
         InvalidOperationException Invalid(string problem) => new(T($"图片“{image.OriginalName}”：{problem}", $"Image “{image.OriginalName}”: {problem}"));
         List<LabelPoint> points = annotation.Points;

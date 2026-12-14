@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.28.0",
+    "notes": "- 训练页新增数据集检查，统计各类别图片和标注数量，提醒样本失衡。\n- 检查重复、相似、疑似模糊、损坏和低分辨率图片，提示异常标注和疑似漏标。双击图片记录前往标注。\n- 开始新训练前自动检查，支持取消。建议复核项允许继续训练，断点续训沿用原快照。",
+    "notes_en": "- Check dataset on the training page shows class counts and imbalance warnings.\n- Review duplicate, similar, blurry, damaged or low-resolution images, unusual annotations and possible missing labels. Double-click an image finding to annotate.\n- Cancellable checks run before new training jobs. Optional findings allow training to continue. Resuming uses the existing snapshot."
+  },
+  {
     "version": "v1.27.1",
     "notes": "- 后台训练成功的托盘通知改用一声清脆的「叮」，保留项目名称和通知样式。",
     "notes_en": "- Background training completion notifications now play a single bright chime and retain the project name and notification style."

@@ -170,7 +170,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
                 bitmap.Freeze();
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
-                or NotSupportedException or FormatException)
+                or NotSupportedException or FormatException or ArgumentException or System.Runtime.InteropServices.COMException)
             {
                 Hint.Text = T($"无法打开图片。{exception.Message}", $"Could not open the image. {exception.Message}");
             }
@@ -212,7 +212,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private bool Confirm(string message, string? action = null) => MessageDialog.Confirm(Window.GetWindow(this),
         T("标注工作台", "Annotation workspace"), message, action ?? T("放弃", "Discard"));
 
-    private void ShowImage(ProjectImage? value, bool preserveImageSelection = false)
+    internal void ShowImage(ProjectImage? value, bool preserveImageSelection = false)
     {
         if (ReferenceEquals(value, image))
         {

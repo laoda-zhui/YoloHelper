@@ -570,6 +570,29 @@ public partial class MainWindow : Window
         RefreshControls();
     }
 
+    private void Quality_Click(object sender, RoutedEventArgs e)
+    {
+        if (project is { } selected) CheckDataset(selected, false);
+    }
+
+    private bool CheckDataset(AnnotationProject selected, bool training)
+    {
+        capturing = true;
+        try
+        {
+            var dialog = new DatasetQualityDialog(selected, training) { Owner = this };
+            bool accepted = dialog.ShowDialog() == true;
+            if (windowClosed || selected != project) return false;
+            if (dialog.Target is { } target)
+            {
+                Navigate("label");
+                annotation.ShowImage(target);
+            }
+            return accepted;
+        }
+        finally { capturing = false; }
+    }
+
     private async void Train_Click(object sender, RoutedEventArgs e)
     {
         if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
@@ -580,6 +603,7 @@ public partial class MainWindow : Window
             ShowError(T("轮数和批量大小须为正整数，图片尺寸须为 32 的正整数倍。", "Epochs and batch size must be positive integers. Image size must be a positive multiple of 32."));
             return;
         }
+        if (!CheckDataset(selected, true)) return;
         SaveTraining();
         await RunTrainingAsync(config with { Imported = initialWeight != null }, null);
     }
@@ -952,7 +976,7 @@ public partial class MainWindow : Window
         StopPredict.IsEnabled = predictionCanStop || predictionReady && installed && modelPath is not null && lastLiveOptions is not null;
         CpuCheck.IsEnabled = idle;
         AugmentationName.Text = CurrentAugmentation.Name;
-        AugmentationButton.IsEnabled = idle && hasProject;
+        QualityButton.IsEnabled = AugmentationButton.IsEnabled = idle && hasProject;
         LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
