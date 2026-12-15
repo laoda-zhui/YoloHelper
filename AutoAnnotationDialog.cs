@@ -36,7 +36,7 @@ internal sealed partial class AutoAnnotationDialog : DialogWindow
 
     public AutoAnnotationDialog(AnnotationProject project, IReadOnlyList<TrainingRun> runs, string? previousPrompt,
         string? previousModel, string? previousMode, string? previousClass,
-        Func<Action<string>, Action<int?>, CancellationToken, Task> prepareGestureModel, bool gestureModelReady = false)
+        Func<Action<string>, Action<int?>, CancellationToken, Task> prepareGestureModel, bool gestureModelReady = false, bool autoPrepare = false)
     {
         this.prepareGestureModel = prepareGestureModel;
         this.gestureModelReady = gestureModelReady;
@@ -106,6 +106,17 @@ internal sealed partial class AutoAnnotationDialog : DialogWindow
 
         modes.SelectionChanged += (_, _) => RefreshMode();
         modes.SelectedItem = sources.FirstOrDefault(mode => mode.Kind.ToString() == previousMode) ?? sources[0];
+        if (autoPrepare && !gestureModelReady)
+        {
+            async void WarmUp(object? sender, EventArgs e)
+            {
+                if (!IsLoaded || CurrentMode is not (Source.Stroke or Source.Region) || preparation != null || this.gestureModelReady) return;
+                modes.SelectionChanged -= WarmUp;
+                await PrepareModelAsync();
+            }
+            Loaded += WarmUp;
+            modes.SelectionChanged += WarmUp;
+        }
         Loaded += (_, _) =>
         {
             if (CurrentMode == Source.Prompt) prompt.Focus();

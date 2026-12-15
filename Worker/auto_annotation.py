@@ -304,7 +304,7 @@ def segment_stroke(client, frame, stroke, original_size, task):
     return result_contour(result, scale)
 
 
-def from_osam(args, image, emit):
+def from_osam(args, image, emit, session=None):
     if args.task not in ('detect', 'segment'):
         raise ValueError(translate('划线和文字辅助适用于矩形框检测和实例分割。关键点和旋转框请选择本地模型。',
                                    'Stroke and text prompts support bounding box detection and instance segmentation. Use a local model for keypoints or oriented boxes.'))
@@ -323,9 +323,10 @@ def from_osam(args, image, emit):
                                      'Auto-labeling dependencies are missing. Set up the auto-labeling environment again.')) from exc
 
     # In-process CPU inference keeps source images on this PC and works without CUDA.
-    with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
+    from contextlib import nullcontext
+    with (nullcontext(session[0]) if session else osam.Client(in_process=True, device='cpu', auto_pull=False)) as client:
         if stroke is not None:
-            frame = model_image(image, load_model(client, SEGMENTER, emit, offline=args.offline_model))
+            frame = model_image(image, session[1] if session else load_model(client, SEGMENTER, emit, offline=args.offline_model))
             emit('state', message=translate('正在根据笔迹定位目标。', 'Finding the object from the stroke.'))
             points = segment_stroke(client, frame, stroke, image.size, args.task)
             return [] if points is None else [shape(args.label.strip(), 1, points)]
@@ -334,7 +335,7 @@ def from_osam(args, image, emit):
             box = rectangle(args.box, image.size)
             if box is None:
                 raise ValueError(translate('框选范围太小，请重新框选目标。', 'The selected area is too small. Draw a new box around the object.'))
-            frame = model_image(image, load_model(client, SEGMENTER, emit, offline=args.offline_model))
+            frame = model_image(image, session[1] if session else load_model(client, SEGMENTER, emit, offline=args.offline_model))
             contour = segment_box(client, frame, box, image.size)
             return [] if contour is None else [shape(args.label.strip(), 1, contour)]
 
@@ -364,12 +365,28 @@ def from_osam(args, image, emit):
         return shapes
 
 
-def run(args, emit):
+def serve(parser, emit):
+    import osam
+    import sys
+    with osam.Client(in_process=True, device='cpu', auto_pull=False) as client:
+        info = load_model(client, SEGMENTER, emit)
+        emit('complete')
+        for line in sys.stdin:
+            try:
+                args = parser.parse_args(json.loads(line))
+                if args.command != 'annotate' or not args.offline_model:
+                    raise ValueError('Invalid gesture request')
+                run(args, emit, (client, info))
+            except Exception as error:
+                emit('error', message=str(error))
+
+
+def run(args, emit, session=None):
     if not 0 <= args.confidence <= 1:
         raise ValueError(translate('置信度必须在 0 到 1 之间。', 'Confidence must be between 0 and 1.'))
     with Image.open(args.image) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
-    shapes = from_yolo(args, image) if args.model is not None else from_osam(args, image, emit)
+    shapes = from_yolo(args, image) if args.model is not None else from_osam(args, image, emit, session)
     output = {'width': image.width, 'height': image.height, 'shapes': shapes}
     args.output.write_text(json.dumps(output, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     emit('complete', output=str(args.output), task=args.task, count=len(shapes))

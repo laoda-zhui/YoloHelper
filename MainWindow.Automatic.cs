@@ -11,6 +11,11 @@ public partial class MainWindow
     private string? lastAutoClass;
     private string? lastAutoClassProject;
     private PreparedGestureModel? preparedGestureModel;
+    private void ReleaseGesture()
+    {
+        preparedGestureModel?.Dispose();
+        preparedGestureModel = null;
+    }
 
     private async void AutoAnnotation_Click(object sender, RoutedEventArgs e)
     {
@@ -27,9 +32,10 @@ public partial class MainWindow
         var dialog = new AutoAnnotationDialog(current, history, lastAutoPrompt, lastAutoModel, lastAutoMode, previousClass,
             async (log, progress, ct) =>
             {
-                preparedGestureModel = null;
+                ReleaseGesture();
                 preparedGestureModel = await YoloRunner.PrepareGestureModelAsync(installed, log, progress, ct);
-            }, preparedGestureModel?.Environment == installed) { Owner = this };
+            }, preparedGestureModel is { Alive: true } && preparedGestureModel.Environment == installed,
+            File.Exists(PreparedGestureModel.Marker(installed))) { Owner = this };
         capturing = true;
         bool accepted;
         try { accepted = dialog.ShowDialog() == true; }
@@ -77,10 +83,13 @@ public partial class MainWindow
                         if (activity == Activity.AutoAnnotation && !string.IsNullOrWhiteSpace(message)) StatusLine.Text = message;
                     }), ct, region, stroke, preparedGestureModel);
             }
-            catch (Exception error) when ((region is not null || stroke is not null) && error is not OperationCanceledException)
+            catch (Exception) when (region is not null || stroke is not null)
             {
-                preparedGestureModel = null;
-                annotation.CancelAutoGesture();
+                if (preparedGestureModel?.Alive != true || ct.IsCancellationRequested)
+                {
+                    ReleaseGesture();
+                    annotation.CancelAutoGesture();
+                }
                 throw;
             }
             ct.ThrowIfCancellationRequested();

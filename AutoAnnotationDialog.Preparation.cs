@@ -49,7 +49,7 @@ internal sealed partial class AutoAnnotationDialog
         gestureFields.Children.Add(card);
 
         SetIdleStatus(gestureModelReady
-            ? T("模型已就绪，可以开始标注。", "Model ready. You can start labeling.")
+            ? T("模型已驻留，可连续划线或框选。", "Model ready for repeated strokes and boxes.")
             : T("首次需准备组件并下载约 40 MiB 的模型。", "First use installs the components and downloads a model of about 40 MiB."));
         loadModel.Click += async (_, _) =>
         {
@@ -93,7 +93,7 @@ internal sealed partial class AutoAnnotationDialog
             gestureModelReady = true;
             modelProgress.IsIndeterminate = false;
             modelProgress.Value = 100;
-            SetIdleStatus(T("模型已就绪，可以开始标注。", "Model ready. You can start labeling."));
+            SetIdleStatus(T("模型已驻留，可连续划线或框选。", "Model ready for repeated strokes and boxes."));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -117,7 +117,7 @@ internal sealed partial class AutoAnnotationDialog
     private void SetIdleStatus(string text)
     {
         preparationStatus.Text = text;
-        loadModel.Content = gestureModelReady ? T("重新检查", "Check again") : T("加载模型", "Load model");
+        loadModel.Content = gestureModelReady ? T("重新加载", "Reload") : T("加载模型", "Load model");
     }
 
     private void UpdateModelProgress(int? percent)

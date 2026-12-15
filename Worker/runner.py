@@ -411,6 +411,7 @@ def main():
     classes.add_argument('--model', type=Path, required=True)
     add_annotation_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
     commands.add_parser('prepare-annotation')
+    commands.add_parser('gesture-session')
     realtime = commands.add_parser('live')
     realtime.add_argument('--model', type=Path, required=True)
     realtime.add_argument('--image', type=Path, required=True)
@@ -435,6 +436,9 @@ def main():
     video.add_argument('--limit', type=int, required=True)
     video.add_argument('--seconds', action='store_true')
     args = parser.parse_args()
+    if args.command == 'gesture-session':
+        from auto_annotation import serve
+        return serve(parser, emit)
     if args.command == 'batch-labels':
         return batch_labels(args)
     if args.command == 'frames':

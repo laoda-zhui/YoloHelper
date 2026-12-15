@@ -24,8 +24,12 @@ public partial class MainWindow
         var view = new StackPanel { Margin = new Thickness(20) };
         var dialog = new ToolsWindow { Owner = this, Title = T("标注工具", "Label tools") + " · " + p.Name,
             Width = 600, SizeToContent = SizeToContent.Height, Content = new ScrollViewer { Content = view, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
-        var modes = new ComboBox { ItemsSource = new[] { T("批量预标注", "Batch pre-labeling"), T("视频抽帧", "Extract video frames"),
-            T("批量修改类别", "Replace class"), T("恢复标注", "Restore annotations") } };
+        var modes = new ListBox { ItemsSource = new[] { T("批量预标注", "Pre-label"), T("视频抽帧", "Video frames"),
+            T("批量修改类别", "Replace class"), T("恢复标注", "Restore") }, BorderThickness = new Thickness(0),
+            Background = System.Windows.Media.Brushes.Transparent, ItemContainerStyle = (Style)FindResource("SettingsSectionItem") };
+        var tabs = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.UniformGrid));
+        tabs.SetValue(System.Windows.Controls.Primitives.UniformGrid.RowsProperty, 1);
+        modes.ItemsPanel = new ItemsPanelTemplate(tabs);
         view.Children.Add(modes);
         var form = new StackPanel();
         view.Children.Add(new Border { Style = (Style)FindResource("Card"), Margin = new Thickness(0,12,0,12), Child = form });
@@ -36,9 +40,41 @@ public partial class MainWindow
         var go = new Button { Style = (Style)FindResource("PrimaryButton") };
         var cancel = new Button { Content = T("关闭", "Close"), Margin = new Thickness(0,0,8,0) };
         view.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, go } });
-        var selected = annotation.SelectedImages;
-        var scope = new ComboBox { ItemsSource = new[] { T($"整个项目 · {p.Images.Count} 张", $"Whole project · {p.Images.Count}"),
-            T($"已选图片 · {selected.Length} 张", $"Selected images · {selected.Length}") } };
+        var initial = annotation.SelectedImages;
+        var pendingImages = p.Images.Where(i => !i.IsNegative && i.Annotations.Count == 0).ToArray();
+        var labeledImages = p.Images.Where(i => i.Annotations.Count > 0).ToArray();
+        var chosen = new[] { initial.Intersect(pendingImages).ToArray(), initial.Intersect(labeledImages).ToArray() };
+        bool[] custom = [initial.Length > 1, true];
+        var scope = new ComboBox();
+        var choose = new Button { Content = T("选择图片", "Choose images"), Style = (Style)FindResource("ReviewAction"),
+            Tag = "\uEB9F", Margin = new Thickness(10,0,0,0) };
+        var row = new DockPanel();
+        DockPanel.SetDock(choose, Dock.Right);
+        row.Children.Add(choose);
+        row.Children.Add(scope);
+        void Scope(int index)
+        {
+            bool useSelection = custom[index];
+            scope.ItemsSource = new[] { index == 0 ? T($"全部待标注 · {pendingImages.Length}", $"All pending · {pendingImages.Length}") :
+                T($"全部已标注 · {labeledImages.Length}", $"All labeled · {labeledImages.Length}"),
+                T($"自选图片 · {chosen[index].Length}", $"Selected · {chosen[index].Length}") };
+            scope.SelectedIndex = useSelection ? 1 : 0;
+            form.Children.Add(new Label { Content = T("图片范围", "Image scope"), Target = scope, FontWeight = FontWeights.SemiBold });
+            form.Children.Add(row);
+        }
+        scope.SelectionChanged += (_, _) =>
+        {
+            if (scope.SelectedIndex >= 0) custom[modes.SelectedIndex == 0 ? 0 : 1] = scope.SelectedIndex == 1;
+        };
+        choose.Click += (_, _) =>
+        {
+            int index = modes.SelectedIndex == 0 ? 0 : 1;
+            var picker = new ImageScopeDialog(p, chosen[index], index == 0) { Owner = dialog };
+            if (picker.ShowDialog() != true) return;
+            chosen[index] = picker.Selection;
+            scope.ItemsSource = new[] { (string)scope.Items[0], T($"自选图片 · {chosen[index].Length}", $"Selected · {chosen[index].Length}") };
+            scope.SelectedIndex = 1;
+        };
         var runs = trainingRuns.Where(m => m.Task == p.Task).ToArray();
         var weights = new ComboBox { ItemsSource = runs, DisplayMemberPath = "DisplayName", SelectedIndex = 0 };
         string? local = null, video = null;
@@ -80,9 +116,8 @@ public partial class MainWindow
             switch (modes.SelectedIndex)
             {
                 case 0:
-                    scope.SelectedIndex = selected.Length > 1 ? 1 : 0;
-                    Field(T("范围", "Scope"), scope);
-                    Field(T("历史模型", "Trained model"), weights);
+                    Scope(0);
+                    if (runs.Length > 0) Field(T("历史模型", "Trained model"), weights);
                     browse.Margin = new Thickness(0,8,0,0);
                     form.Children.Add(browse);
                     form.Children.Add(confLabel);
@@ -100,11 +135,10 @@ public partial class MainWindow
                     go.Content = T("抽帧并导入", "Extract and import");
                     break;
                 case 2:
-                    scope.SelectedIndex = 1;
-                    Field(T("范围", "Scope"), scope);
+                    Scope(1);
                     Field(T("原类别", "From"), from);
                     Field(T("改为", "To"), to);
-                    hint.Text = T("在图片列表中按 Ctrl 或 Shift 多选。只修改匹配的标注，不删除类别。", "Ctrl/Shift-select images in the list. Only matching labels change. Classes are kept.");
+                    hint.Text = T("点击「选择图片」搜索或勾选，只修改匹配的标注。", "Choose images to search or check files. Only matching labels change.");
                     go.Content = T("修改类别", "Replace class");
                     go.IsEnabled = p.Categories.Count > 1;
                     break;
@@ -141,7 +175,7 @@ public partial class MainWindow
             string? success = null;
             try
             {
-                var targets = scope.SelectedIndex == 0 ? p.Images.ToArray() : selected;
+                var targets = scope.SelectedIndex == 0 ? p.Images.ToArray() : chosen[modes.SelectedIndex == 0 ? 0 : 1];
                 switch (modes.SelectedIndex)
                 {
                     case 0:

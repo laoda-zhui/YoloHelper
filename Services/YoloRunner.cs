@@ -49,7 +49,7 @@ internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotatio
 }
 internal sealed record AutoAnnotationRegion(string Label, System.Windows.Rect Bounds);
 internal sealed record AutoAnnotationStroke(string Label, IReadOnlyList<System.Windows.Point> Points);
-internal sealed record PreparedGestureModel(EnvironmentStatus Environment, string? PackagesDirectory);
+
 
 internal static partial class YoloRunner
 {
@@ -295,10 +295,13 @@ internal static partial class YoloRunner
             var packages = await new EnvironmentService(environment.Root).PrepareAutoAnnotationAsync(environment, log, timeout.Token)
                 .ConfigureAwait(false);
             log(T("标注组件已就绪，正在准备 EfficientSAM 模型…", "Components are ready. Preparing the EfficientSAM model…"));
-            await RunAsync(environment, ["prepare-annotation"], log, null, null, timeout.Token, packages, progress)
-                .ConfigureAwait(false);
-            timeout.Token.ThrowIfCancellationRequested();
-            return new PreparedGestureModel(environment, packages);
+            var session = new PreparedGestureModel(environment, packages);
+            try
+            {
+                await session.SendAsync(null, log, progress, timeout.Token).ConfigureAwait(false);
+                return session;
+            }
+            catch { session.Dispose(); throw; }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -328,7 +331,7 @@ internal static partial class YoloRunner
             {
                 if (preparedGesture?.Environment != environment)
                     throw new InvalidOperationException(T("请先在「自动标注」窗口点击「加载模型」。", "Select Load model in the Auto-label dialog first."));
-                packagesDirectory = preparedGesture.PackagesDirectory;
+
                 arguments.Add("--offline-model");
             }
             if (model is not null)
@@ -357,7 +360,10 @@ internal static partial class YoloRunner
             }
             else throw new ArgumentException(T("请选择自动标注方式。", "Choose an auto-labeling method."));
 
-            await RunAsync(environment, arguments, log, null, null, ct, packagesDirectory).ConfigureAwait(false);
+            if (region != null || stroke != null)
+                await preparedGesture!.SendAsync(arguments, log, null, ct).ConfigureAwait(false);
+            else
+                await RunAsync(environment, arguments, log, null, null, ct, packagesDirectory).ConfigureAwait(false);
             if (!File.Exists(output)) throw new InvalidOperationException(T(
                 "自动标注结束后未找到候选结果。",
                 "Auto-labeling finished without producing candidate annotations."));

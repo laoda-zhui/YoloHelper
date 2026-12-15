@@ -83,6 +83,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             windowClosed = true;
+            ReleaseGesture();
             successToastTimer.Stop();
             updateCheck?.Cancel();
             cameraRefresh?.Cancel();
@@ -106,7 +107,7 @@ public partial class MainWindow : Window
         environmentIssue = null;
         cudaAvailable = false;
         environment = null;
-        preparedGestureModel = null;
+        ReleaseGesture();
         picturePath = resultPath = modelPath = null;
         lastLiveOptions = null;
         PredictionImage.Source = null;
@@ -207,7 +208,7 @@ public partial class MainWindow : Window
             // A failed manual selection must not invalidate the current working interpreter.
             if (result is not null || candidate is null || environment is null)
             {
-                preparedGestureModel = null;
+                if (preparedGestureModel?.Environment != result) ReleaseGesture();
                 environment = result;
                 environmentIssue = result is null ? service.Issue : null;
                 cudaAvailable = gpu;
@@ -301,7 +302,7 @@ public partial class MainWindow : Window
         DeployLog.Clear();
         await DoAsync(Activity.Deploy, async ct =>
         {
-            preparedGestureModel = null;
+            ReleaseGesture();
             var progress = new Progress<DeploymentProgress>(step =>
             {
                 if (operation?.Token == ct && !ct.IsCancellationRequested)
