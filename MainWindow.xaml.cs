@@ -106,6 +106,19 @@ public partial class MainWindow : Window
         ready = true;
         if (!StudioSettings.TryPrepare(settings.Root, out _)) settings.Root = StudioSettings.DefaultRoot();
         LoadRoot();
+        var workspace = settings.Root;
+        int days = settings.Days(workspace);
+        if (days > 0 && workspace.Length > 0)
+        {
+            try
+            {
+                var removed = await Task.Run(() => PredictionHistory.Expire(workspace, days));
+                if (removed > 0 && !windowClosed)
+                    ShowSuccess(T($"已清理 {removed} 组过期识别结果", $"Removed {removed} expired prediction sets"));
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Prediction cleanup: {0}", ex.Message); }
+            if (windowClosed) return;
+        }
         if (!App.SuppressAutomaticUpdateCheck) _ = CheckForUpdatesAsync(manual: false);
         if (settings.Root.Length > 0) await VerifyAsync();
     }

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.32.3",
+    "notes": "- 存储与备份单列识别结果占用，可手动清理旧版自动单图结果。\n- 支持永久保留（默认）、7 天和 30 天。启动时按工作目录清理过期记录，保留手动导出和来源不明的文件。",
+    "notes_en": "- View prediction storage and clear legacy automatic single-image results.\n- Keep forever by default, or expire after 7 or 30 days at startup per workspace. Manual and unidentified exports are retained."
+  },
+  {
     "version": "v1.32.2",
     "notes": "- 单图、模型对比、视频和文件夹默认仅预览，保留旧版历史文件。实时识别可手动保存当前帧。\n- 视频和文件夹可提前勾选仅本次保存。事后保存完整结果会重新识别。",
     "notes_en": "- Preview images, comparisons, videos and folders without automatic exports. Save live frames manually. Previous files are kept.\n- Opt into saving for one video or folder run. Exporting full results later reruns prediction."

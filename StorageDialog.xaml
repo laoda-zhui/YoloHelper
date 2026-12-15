@@ -21,6 +21,16 @@
                 <Button DockPanel.Dock="Right" x:Name="Clean" Click="Clean_Click" Content="{l:Text Zh='清理缓存', En='Clean cache'}" Margin="14,0,0,0"/>
                 <TextBlock x:Name="Reclaim" TextWrapping="Wrap" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
             </DockPanel>
+            <Border Background="White" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="ClearHistory" DockPanel.Dock="Right" Content="{l:Text Zh='清理历史结果', En='Clear history'}" Click="ClearHistory_Click" IsEnabled="False"/>
+                        <ComboBox x:Name="Retention" DockPanel.Dock="Right" Width="135" Margin="8,0,12,0" AutomationProperties.Name="{l:Text Zh='历史结果保留时间', En='History retention'}"/>
+                        <TextBlock Text="{l:Text Zh='识别结果保留时间', En='Prediction history'}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <TextBlock x:Name="HistorySummary" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
             <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,16,0,0">
                 <StackPanel>
                     <TextBlock x:Name="ProjectTitle" FontWeight="SemiBold" FontSize="17" TextTrimming="CharacterEllipsis"/>

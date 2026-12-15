@@ -12,12 +12,35 @@ internal partial class StorageDialog : DialogWindow
     private readonly string root;
     private CancellationTokenSource? running;
     private Usage? usage;
+    private List<PredictionHistory.Batch> history = [];
     internal AnnotationProject? Restored { get; private set; }
 
-    internal StorageDialog(string root, IReadOnlyList<AnnotationProject> projects, AnnotationProject? project)
+    internal StorageDialog(string root, IReadOnlyList<AnnotationProject> projects, AnnotationProject? project, StudioSettings? settings = null)
     {
         InitializeComponent();
         this.root = root;
+        settings ??= new StudioSettings();
+        Retention.ItemsSource = new[] { T("永久保留", "Keep forever"), T("7 天", "7 days"), T("30 天", "30 days") };
+        int Index() => settings.Days(root) switch { 7 => 1, 30 => 2, _ => 0 };
+        Retention.SelectedIndex = Index();
+        Retention.SelectionChanged += (_, _) =>
+        {
+            if (Retention.SelectedIndex == Index()) return;
+            int days = Retention.SelectedIndex switch { 1 => 7, 2 => 30, _ => 0 };
+            if (days > 0 && !MessageDialog.Confirm(this, T("开启自动清理", "Enable automatic cleanup"),
+                T($"每次启动时，永久删除当前工作目录及其项目中超过 {days} 天的旧版自动单图结果。保留手动导出和来源不明的文件。",
+                  $"On startup, permanently remove legacy automatic image results older than {days} days in this workspace and its projects. Manual exports and unidentified files are kept."),
+                T("开启", "Enable"))) { Retention.SelectedIndex = Index(); return; }
+            int previous = settings.Days(root);
+            settings.HistoryRetention[root] = days;
+            try { settings.Save(); Status.Text = T("保留设置已保存", "Retention saved"); }
+            catch (Exception ex)
+            {
+                settings.HistoryRetention[root] = previous;
+                Retention.SelectedIndex = Index();
+                MessageDialog.ShowNotice(this, T("保存失败", "Save failed"), ex.Message, true);
+            }
+        };
         ProjectList.ItemsSource = projects;
         ProjectList.SelectionChanged += (_, _) => Backup.IsEnabled = ProjectList.SelectedItem != null;
         ProjectList.SelectedItem = project ?? projects.FirstOrDefault();
@@ -73,7 +96,7 @@ internal partial class StorageDialog : DialogWindow
         Disk.Text = T($"{root}  ·  可用 {Size(free)}", $"{root}  ·  {Size(free)} free") +
             (low ? T("  ·  空间不足，建议先清理", "  ·  Low disk space") : "");
         string[] names = [T("运行环境", "Environment"), T("缓存与临时文件", "Cache and temp"),
-            T("项目与训练数据", "Projects and runs"), T("模型权重", "Model weights"), T("其他文件", "Other files")];
+            T("项目与训练数据", "Projects and runs"), T("模型权重", "Model weights"), T("其他文件", "Other files"), T("识别结果", "Predictions")];
         Bars.Children.Clear();
         for (int i = 0; i < names.Length; i++)
         {
@@ -85,6 +108,11 @@ internal partial class StorageDialog : DialogWindow
             row.Children.Add(new ProgressBar { Height = 9, Maximum = Math.Max(1,total), Value = usage.Bytes[i] });
             Bars.Children.Add(row);
         }
+        history = await Task.Run(() => PredictionHistory.Find(root, ct), ct);
+        ClearHistory.IsEnabled = history.Count > 0;
+        var available = Size(history.Sum(b => b.Size));
+        HistorySummary.Text = T($"可清理 {history.Count} 组 · {available}。仅清理旧版自动单图结果，手动导出和来源不明的文件保留。",
+            $"{history.Count} sets · {available} eligible. Only legacy automatic image results. Manual exports and unknown files are kept.");
         Clean.IsEnabled = usage.Files.Count > 0;
         var size = Size(usage.Files.Sum(f => f.Size));
         Reclaim.Text = T($"可清理 {size} · {usage.Files.Count} 个文件。仅自动安装包及超过 7 天的任务临时文件。",
@@ -98,6 +126,22 @@ internal partial class StorageDialog : DialogWindow
             return usage!.Skipped == 0 ? T("统计完成", "Scan complete") :
                 T($"跳过 {usage.Skipped} 个链接或无法读取的位置", $"Skipped {usage.Skipped} links or inaccessible locations");
         });
+
+    private async void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var bytes = Size(history.Sum(b => b.Size));
+        if (history.Count == 0 || !MessageDialog.Confirm(this, T("清理历史识别结果", "Clear prediction history"),
+            T($"永久删除当前工作目录和所有项目中的 {history.Count} 组旧版自动单图结果（{bytes}）？包括结果图和报告，不受保留时间限制。",
+              $"Permanently remove all {history.Count} eligible legacy image and report sets ({bytes}) across this workspace, regardless of age?"),
+            T("确认清理", "Clear"))) return;
+        await Run(T("正在清理…", "Cleaning…"), async ct =>
+        {
+            int count = history.Count;
+            int removed = await Task.Run(() => PredictionHistory.Remove(root, history, ct), ct);
+            await ScanAsync(ct);
+            return T($"已清理 {removed} 组，跳过 {count-removed} 组", $"Removed {removed} sets, skipped {count-removed}");
+        });
+    }
 
     private async void Clean_Click(object sender, RoutedEventArgs e)
     {

@@ -10,6 +10,8 @@ internal sealed class StudioSettings
 
     public string Root { get; set; } = "";
     public string? ExistingPython { get; set; }
+    public Dictionary<string, int> HistoryRetention { get; set; } = [];
+    internal int Days(string root) => HistoryRetention.GetValueOrDefault(root) switch { 7 => 7, 30 => 30, _ => 0 };
     public bool ForceCpu { get; set; }
     public UiLanguage Language { get; set; }
     public HotkeyBinding Screenshot { get; set; } = HotkeyBinding.Default;
@@ -23,6 +25,7 @@ internal sealed class StudioSettings
             {
                 if (!File.Exists(path) || JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path)) is not { } settings)
                     continue;
+                settings.HistoryRetention ??= [];
                 settings.Screenshot ??= HotkeyBinding.Default;
                 settings.FullScreenScreenshot ??= HotkeyBinding.FullScreenDefault;
                 return settings;

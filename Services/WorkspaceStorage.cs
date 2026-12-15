@@ -33,7 +33,7 @@ internal static class WorkspaceStorage
 
     internal static Usage Scan(string root, CancellationToken ct)
     {
-        var usage = new Usage(new long[5], [], 0);
+        var usage = new Usage(new long[6], [], 0);
         int skipped = 0;
         if (!Directory.Exists(root)) return usage;
         UpdateInstaller.EnsurePlainPath(root);
@@ -49,8 +49,9 @@ internal static class WorkspaceStorage
                     if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) { skipped++; continue; }
                     if (entry is DirectoryInfo sub) { pending.Push(sub); continue; }
                     var file = (FileInfo)entry;
-                    string top = Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar)[0].ToLowerInvariant();
-                    int group = top switch
+                    var parts = Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar);
+                    string top = parts[0].ToLowerInvariant();
+                    int group = PredictionHistory.IsResult(parts) ? 5 : top switch
                     {
                         "envs" or "miniconda3" or "onnx-runtime" or "auto-label" => 0,
                         "downloads" or "temp" => 1,
