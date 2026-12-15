@@ -178,7 +178,7 @@ public partial class MainWindow
         if (pictureDeleted) picturePath = null;
         if (!WasDeleted(resultPath) && !(resultPath is null && pictureDeleted)) return;
 
-        resultPath = null;
+        ResetPreview();
         PredictionImage.Source = null;
         NoPrediction.Visibility = Visibility.Visible;
         PredictDetails.Text = "";

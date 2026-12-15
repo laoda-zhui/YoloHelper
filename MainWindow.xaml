@@ -838,6 +838,9 @@
                             <Button x:Name="ResultActions" Content="{l:Text Zh='识别结果  ▾', En='Results  ▾'}" Click="PredictionMenu_Click" >
                                 <Button.ContextMenu>
                                     <ContextMenu Style="{StaticResource ModelMenuSurface}" Placement="Bottom" Tag="{l:Text Zh='识别结果', En='Results'}">
+                                        <MenuItem x:Name="ExportResults" Header="{l:Text Zh='保存完整结果与报告', En='Save full results and reports'}" Click="ExportResults_Click" Style="{StaticResource ModelCommand}">
+                                            <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE792;"/></MenuItem.Icon>
+                                        </MenuItem>
                                         <MenuItem x:Name="ResultsButton" Header="{l:Text Zh='打开结果目录', En='Open results'}" Click="Results_Click" Style="{StaticResource ModelCommand}">
                                             <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8B7;"/></MenuItem.Icon>
                                         </MenuItem>
@@ -848,6 +851,7 @@
                                 </Button.ContextMenu>
                             </Button>
                         </WrapPanel>
+                        <CheckBox x:Name="SaveMedia" Margin="0,8,0,0" Content="{l:Text Zh='下次视频或文件夹识别时保存完整结果（仅本次）', En='Save full results for the next video or folder only'}"/>
                         <ProgressBar x:Name="PredictionBusy" Visibility="Collapsed" IsIndeterminate="True" Height="4" Margin="0,8,0,0"/>
                         <Expander x:Name="PredictionOptions" Margin="0,9,0,0" Header="{l:Text Zh='识别参数与画框样式', En='Prediction settings and overlays'}">
                             <WrapPanel Margin="0,8,0,0">
@@ -868,6 +872,7 @@
                             <DockPanel Margin="0,0,0,8">
                                 <Button DockPanel.Dock="Right" Content="{l:Text Zh='返回图片识别', En='Back to image prediction'}"
                                         Click="CloseCamera_Click" Margin="8,0,0,0" />
+                                <Button x:Name="CameraSnapshot" DockPanel.Dock="Right" Content="{l:Text Zh='保存当前帧', En='Save frame'}" Click="SavePrediction_Click" IsEnabled="False"/>
                                 <TextBlock Text="{l:Text Zh='摄像头实时识别', En='Live camera prediction'}"
                                            Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
                             </DockPanel>

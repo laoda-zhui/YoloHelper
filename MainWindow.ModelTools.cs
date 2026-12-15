@@ -120,7 +120,7 @@ public partial class MainWindow
             {
                 modelPath = null;
                 lastLiveOptions = null;
-                resultPath = null;
+                ResetPreview();
                 ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
                 ModelPathHint.ToolTip = null;
                 if (picturePath is { } image)
@@ -187,6 +187,7 @@ public partial class MainWindow
                 {
                     if (ct.IsCancellationRequested) return;
                     PredictionImage.Source = frame.Image;
+                    ResultActions.IsEnabled = SavePrediction.IsEnabled = true;
                     NoPrediction.Visibility = Visibility.Collapsed;
                     bool blocked = false;
                     bool mouseBusy = false;
@@ -232,7 +233,7 @@ public partial class MainWindow
         finally
         {
             hotkey?.UnregisterLiveStop();
-            if (picturePath is not null || resultPath is not null)
+            if (picturePath is not null || currentResult is not null)
             {
                 PredictionImage.Source = previousImage;
                 NoPrediction.Visibility = previousPlaceholder;

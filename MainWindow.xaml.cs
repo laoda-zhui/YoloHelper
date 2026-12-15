@@ -37,7 +37,14 @@ public partial class MainWindow : Window
     private bool predictionUsesGpu;
     private string? modelPath;
     private string? picturePath;
+    private Prediction? currentResult;
     private string? resultPath;
+    private void ResetPreview()
+    {
+        resultPath = null;
+        currentResult = null;
+        mediaPreview = null;
+    }
     private bool ready;
     private bool synchronizing;
     private bool capturing;
@@ -110,7 +117,8 @@ public partial class MainWindow : Window
         cudaAvailable = false;
         environment = null;
         ReleaseGesture();
-        picturePath = resultPath = modelPath = null;
+        ResetPreview();
+        picturePath = modelPath = null;
         lastLiveOptions = null;
         PredictionImage.Source = null;
         NoPrediction.Visibility = Visibility.Visible;
@@ -661,7 +669,7 @@ public partial class MainWindow : Window
                 : T("训练完成。点击「查看训练报告」可查看验证指标。", "Training complete. Select View training report to see validation metrics.");
             StatusLine.Text = T($"模型已保存至 {run.WeightPath}", $"Model saved to {run.WeightPath}");
             bool keepPredictionModel = predictionOperation is not null || capturing || PredictPage.Visibility == Visibility.Visible ||
-                lastLiveOptions is not null || resultPath is not null ||
+                lastLiveOptions is not null || currentResult is not null ||
                 !string.Equals(modelPath, modelAtTrainingStart, StringComparison.OrdinalIgnoreCase);
             RefreshHistory(keepPredictionModel ? modelPath : run.WeightPath, selectNewestIfMissing: !keepPredictionModel);
             if (!IsActive && !closeAfterOperation) (Application.Current as App)?.TrainingFinished(selected.Name);
@@ -766,9 +774,9 @@ public partial class MainWindow : Window
     private void SetModel(string path, string caption, bool preload = false)
     {
         if (!string.Equals(modelPath, path, StringComparison.OrdinalIgnoreCase)) lastLiveOptions = null;
-        if (modelPath != path && resultPath is not null)
+        if (modelPath != path && currentResult is not null)
         {
-            resultPath = null;
+            ResetPreview();
             PredictionImage.Source = null;
             NoPrediction.Visibility = Visibility.Visible;
             if (picturePath is { } image)
@@ -817,7 +825,7 @@ public partial class MainWindow : Window
         {
             PreviewPicture(picker.FileName);
             picturePath = picker.FileName;
-            resultPath = null;
+            ResetPreview();
             RefreshControls();
         }
         catch (Exception error) { ShowError(error.Message); }
@@ -835,9 +843,8 @@ public partial class MainWindow : Window
     {
         if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model || picturePath is not { } image) return;
         if (!File.Exists(model) || !File.Exists(image)) { ShowError(T("模型或图片文件已移动，请重新选择。", "The model or image file has moved. Please select it again.")); return; }
-        resultPath = null;
+        ResetPreview();
         var device = PredictionDevice;
-        var projectDirectory = (History.SelectedItem as TrainingRun)?.ProjectDirectory;
         PredictDetails.Text = T($"正在使用 {DeviceName(device)} 识别。", $"Running prediction on {DeviceName(device)}.");
         await DoAsync(Activity.Predict, async ct =>
         {
@@ -846,26 +853,28 @@ public partial class MainWindow : Window
             if (!session.Loaded) PredictDetails.Text = T("正在加载模型，后续图片将复用此模型…", "Loading the model for this and subsequent images…");
             PredictionBusy.Visibility = Visibility.Visible;
             Prediction prediction;
-            try { prediction = await session.PredictAsync(image, projectDirectory, Drawing(), ct); }
+            try { prediction = await session.PredictAsync(image, Drawing(), ct); }
             catch { ReleaseImageSession(); throw; }
             finally { PredictionBusy.Visibility = Visibility.Collapsed; }
-            using var input = File.OpenRead(prediction.Output);
+            using var input = new MemoryStream(prediction.Image);
             PredictionImage.Source = ProjectImageFile.Decode(input);
-            resultPath = prediction.Output;
+            currentResult = prediction;
             var task = Enum.Parse<YoloTask>(prediction.Task, ignoreCase: true);
-            PredictDetails.Text = T($"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标", $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · {prediction.Count} detections") + $" · {timer.ElapsedMilliseconds} ms";
+            PredictDetails.Text = T($"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标", $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · {prediction.Count} detections") + $" · {timer.ElapsedMilliseconds} ms" + T(" · 仅预览", " · Preview only");
             if (operation is null) StatusLine.Text = T("识别完成。", "Prediction complete.");
         });
     }
 
     private void SavePrediction_Click(object sender, RoutedEventArgs e)
     {
-        if (resultPath is not { } path) return;
+        bool snapshot = sender == CameraSnapshot || predictionActivity == Activity.LivePredict;
+        if ((sender == CameraSnapshot ? CameraImage.Source : PredictionImage.Source) is not BitmapSource bitmap) return;
         var picker = new SaveFileDialog { Title = T("保存识别结果", "Save prediction result"), FileName = "prediction.png", Filter = T("PNG 图片 (*.png)|*.png", "PNG image (*.png)|*.png"), DefaultExt = ".png" };
         if (picker.ShowDialog(this) != true) return;
         try
         {
-            if (!string.Equals(path, picker.FileName, StringComparison.OrdinalIgnoreCase)) File.Copy(path, picker.FileName, overwrite: true);
+            ProjectImageFile.WritePng(bitmap, picker.FileName);
+            if (!snapshot) { resultPath = picker.FileName; ResultsButton.IsEnabled = true; }
             StatusLine.Text = T($"识别结果已保存到 {picker.FileName}", $"Prediction saved to {picker.FileName}");
             ShowSuccess(T("识别结果已保存", "Prediction saved"));
         }
@@ -1059,9 +1068,12 @@ public partial class MainWindow : Window
         PredictButton.IsEnabled = predictionReady && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         PredictionOptions.IsEnabled = predictionReady;
-        ResultActions.IsEnabled = ResultsButton.IsEnabled = predictionReady && resultPath != null;
+        SaveMedia.IsEnabled = predictionReady;
+        ResultsButton.IsEnabled = predictionReady && resultPath != null;
+        ExportResults.IsEnabled = predictionReady && currentResult != null;
+        ResultActions.IsEnabled = predictionReady && currentResult != null;
         MediaActions.IsEnabled = VideoButton.IsEnabled = FolderButton.IsEnabled = CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
-        SavePrediction.IsEnabled = predictionReady && resultPath is not null;
+        SavePrediction.IsEnabled = predictionReady && currentResult is not null;
         RefreshCameraControls();
 
         var (title, detail) = activity switch

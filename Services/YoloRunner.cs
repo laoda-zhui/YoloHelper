@@ -47,7 +47,8 @@ internal record DrawingOptions(string? Color, int Width, int Font, double Confid
         "--font", Font.ToString(CultureInfo.InvariantCulture), .. Color == null ? Array.Empty<string>() : new[] { "--color", Color }];
 }
 
-internal sealed record Prediction(string Output, string Task, int Count, double? Milliseconds = null);
+internal sealed record Prediction(byte[] Image, string Task, int Count, double? Milliseconds = null,
+    Dictionary<string, byte[]>? Reports = null);
 internal sealed record AutoAnnotationShape(string ClassName, double Score, double[][] Points, double[][] Keypoints, string[] KeypointNames);
 internal sealed record AutoAnnotationResult(int Width, int Height, AutoAnnotationShape[] Shapes)
 {
@@ -257,13 +258,13 @@ internal static partial class YoloRunner
         return run;
     }
 
-    internal static async Task<(string Preview, int Processed, int Skipped, int Count)> PredictMediaAsync(
-        EnvironmentStatus environment, string device, string model, string source, string? projectDirectory,
+    internal static async Task<(byte[] Preview, string? SavedPath, int Processed, int Skipped, int Count)> PredictMediaAsync(
+        EnvironmentStatus environment, string device, string model, string source, string? saveDirectory,
         DrawingOptions drawing, Action<int,int,double> progress, CancellationToken ct)
     {
         var id = "media-" + NewId();
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", id)).FullName;
-        var output = Path.Combine(projectDirectory ?? environment.Root, "predictions", id);
+        var output = Path.Combine(saveDirectory ?? job, id);
         var pending = output + ".partial";
         try
         {
@@ -272,11 +273,13 @@ internal static partial class YoloRunner
             var packages = await new EnvironmentService(environment.Root).InferencePackagesAsync(environment, model, ct);
             Directory.CreateDirectory(pending);
             var result = await RunAsync(environment, ["media", "--model", weights, "--device", device, "--image", source,
-                "--output", pending, "--confidence", drawing.Confidence.ToString(CultureInfo.InvariantCulture), .. drawing.Arguments],
+                "--output", pending, .. (saveDirectory == null ? Array.Empty<string>() : new[] { "--save" }), "--confidence", drawing.Confidence.ToString(CultureInfo.InvariantCulture), .. drawing.Arguments],
                 _ => { }, progress, null, ct, packagesDirectory: packages, predictionDirectory: job).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            Directory.Move(pending, output);
-            return (Path.Combine(output, "preview.png"), result.GetProperty("processed").GetInt32(),
+            var preview = await File.ReadAllBytesAsync(Path.Combine(pending, "preview.png"), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (saveDirectory != null) Directory.Move(pending, output);
+            return (preview, saveDirectory == null ? null : output, result.GetProperty("processed").GetInt32(),
                 result.GetProperty("skipped").GetInt32(), result.GetProperty("count").GetInt32());
         }
         finally
@@ -328,11 +331,11 @@ internal static partial class YoloRunner
             catch { worker.Dispose(); throw; }
         }
 
-        internal async Task<Prediction> PredictAsync(string image, string? projectDirectory, DrawingOptions drawing, CancellationToken ct)
+        internal async Task<Prediction> PredictAsync(string image, DrawingOptions drawing, CancellationToken ct)
         {
             var worker = await ready.WaitAsync(ct).ConfigureAwait(false);
             var id = "predict-" + NewId();
-            var directory = Path.Combine(projectDirectory ?? environment.Root, "predictions", id);
+            var directory = Path.Combine(job, id);
             var output = Path.Combine(directory, id + ".png");
             Directory.CreateDirectory(directory);
             try
@@ -341,9 +344,13 @@ internal static partial class YoloRunner
                     "--image", image, "--output", output, "--report=" + Path.GetFileName(image),
                     "--confidence", drawing.Confidence.ToString(CultureInfo.InvariantCulture), .. drawing.Arguments],
                     _ => { }, null, ct).ConfigureAwait(false);
-                return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32());
+                var reports = new Dictionary<string, byte[]>();
+                foreach (var file in Directory.EnumerateFiles(directory, "results.*"))
+                    reports.Add(Path.GetFileName(file), await File.ReadAllBytesAsync(file, ct).ConfigureAwait(false));
+                return new Prediction(await File.ReadAllBytesAsync(output, ct).ConfigureAwait(false),
+                    result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32(), Reports: reports);
             }
-            catch { Clean(directory); throw; }
+            finally { Clean(directory); }
         }
 
         private static void Clean(string path)
@@ -366,7 +373,7 @@ internal static partial class YoloRunner
     }
 
     public static async Task<Prediction> PredictAsync(EnvironmentStatus environment, string device, string model,
-        string image, Action<string> log, CancellationToken ct, string? projectDirectory = null, bool benchmark = false, DrawingOptions? drawing = null)
+        string image, Action<string> log, CancellationToken ct, bool benchmark = false)
     {
         var job = Path.Combine(environment.Root, "temp", "predict-" + NewId());
         Directory.CreateDirectory(job);
@@ -381,15 +388,12 @@ internal static partial class YoloRunner
                 using var source = File.OpenRead(image);
                 ProjectImageFile.WritePng(ProjectImageFile.Decode(source), imageCopy);
             }, ct).ConfigureAwait(false);
-            var outputDirectory = Path.Combine(projectDirectory ?? environment.Root, "predictions", drawing == null ? "" : Path.GetFileName(job));
             var packages = await new EnvironmentService(environment.Root).InferencePackagesAsync(environment, model, ct);
-            Directory.CreateDirectory(outputDirectory);
-            var output = Path.Combine(outputDirectory, Path.GetFileName(job) + ".png");
+            var output = Path.Combine(job, "preview.png");
             var result = await RunAsync(environment, ["predict", "--model", modelCopy, "--image", imageCopy, "--device", device,
-                "--output", output, .. (drawing == null ? Array.Empty<string>() : new[] { "--report=" + Path.GetFileName(image), "--confidence",
-                    drawing.Confidence.ToString(CultureInfo.InvariantCulture) }.Concat(drawing.Arguments)), .. (benchmark ? new[] { "--benchmark" } : Array.Empty<string>())], log, null, null, ct, packagesDirectory: packages, predictionDirectory: job).ConfigureAwait(false);
+                "--output", output, .. (benchmark ? new[] { "--benchmark" } : Array.Empty<string>())], log, null, null, ct, packagesDirectory: packages, predictionDirectory: job).ConfigureAwait(false);
             if (!File.Exists(output)) throw new InvalidOperationException(T("识别结束后未找到结果图。", "Prediction finished without producing a result image."));
-            return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32(),
+            return new Prediction(await File.ReadAllBytesAsync(output, ct).ConfigureAwait(false), result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32(),
                 benchmark ? result.GetProperty("milliseconds").GetDouble() : null);
         }
         finally

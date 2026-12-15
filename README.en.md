@@ -76,10 +76,10 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 
 ![Image prediction showing one person detected by YOLOv8n on CPU](docs/images/prediction-en.png)
 
-1. Select a trained model from **Model history** or choose **Browse model** to load .pt or Ultralytics ONNX weights. Use **More modes** for image folders, videos and live feeds. Choose **Results → Open results** for annotated files, silent MP4 and CSV, JSON and TXT reports.
+1. Select a trained model from **Model history** or choose **Browse model** to load .pt or Ultralytics ONNX weights. Use **More modes** for image folders, videos and live feeds. Results are previewed by default. Enable saving before a video or folder run to export all files in one pass.
    To remove an unsuccessful training run, select **Delete model** beside the history list and confirm. This removes the run's weights, report, log, and dataset copy while keeping the project's source images and annotations.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
-3. If the selected history model belongs to a project, the result is stored in that project's `predictions` folder. Selecting local weights stores the result in the workspace's `predictions` folder. Use **Save result image** to save a copy anywhere.
+3. Use **Results** to save the current image or export results with reports. Unsaved previews are temporary.
 4. Open **Live window prediction** and use the mouse icon to pick a target on the screen. Use **Select region** to draw a box around the part of the window you want to detect. Set the confidence threshold from 0 to 1. After a simulated mouse click, the system pointer immediately returns to its original position. Prediction runs while the full target window is visible in the foreground. The Stop and Resume button switches in place based on the current state, so you can continue with the same settings after stopping. Press `Ctrl+Alt+F12` to stop. [Live window instructions in Chinese](USER_GUIDE.md#窗口实时识别)
 5. Open **Live camera prediction**, choose a Windows camera and confidence threshold, then select **Start prediction**. You can switch cameras during prediction and resume with the same settings after stopping. [Live camera instructions in Chinese](USER_GUIDE.md#摄像头实时识别)
 

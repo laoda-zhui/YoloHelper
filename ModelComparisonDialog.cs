@@ -198,15 +198,23 @@ internal sealed class ModelComparisonDialog : DialogWindow
             string name = i == 0 ? "A" : "B";
             status.Text = T($"正在测试 {name} · {i + 1}/2 · {device}", $"Testing {name} · {i + 1}/2 · {device}");
             var result = await YoloRunner.PredictAsync(environment, device, pair[i].WeightPath, path, _ => { }, ct,
-                pair[i].ProjectDirectory, benchmark: true);
+                benchmark: true);
             var bitmap = await Task.Run(() =>
             {
-                using var file = File.OpenRead(result.Output);
+                using var file = new MemoryStream(result.Image);
                 return ProjectImageFile.Decode(file);
             }, ct);
+            var save = new Button { Content = T($"保存 {name} 结果图", $"Save {name} image") };
+            save.Click += (_, _) =>
+            {
+                var picker = new SaveFileDialog { FileName = $"prediction-{name}.png", Filter = "PNG (*.png)|*.png" };
+                if (picker.ShowDialog(this) != true) return;
+                try { ProjectImageFile.WritePng(bitmap, picker.FileName); }
+                catch (Exception error) { MessageDialog.ShowNotice(this, T("保存失败", "Save failed"), error.Message, true); }
+            };
             images.Children.Add(new StackPanel { Margin = new Thickness(5), Children = {
                 new TextBlock { Text = name + T($" · {result.Count} 个目标", $" · {result.Count} objects") + $" · {result.Milliseconds:F2} ms", FontWeight = FontWeights.SemiBold },
-                new Image { Source = bitmap, Height = 265, ToolTip = result.Output } } });
+                new Image { Source = bitmap, Height = 265, ToolTip = path }, save } });
         }
         status.Text = $"{Path.GetFileName(path)} · {device} · 640 · conf 0.25 · " + T("纯推理耗时中位数（5 次）", "Median inference only (5 runs)");
     });

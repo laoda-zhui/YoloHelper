@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.32.2",
+    "notes": "- 单图、模型对比、视频和文件夹默认仅预览，保留旧版历史文件。实时识别可手动保存当前帧。\n- 视频和文件夹可提前勾选仅本次保存。事后保存完整结果会重新识别。",
+    "notes_en": "- Preview images, comparisons, videos and folders without automatic exports. Save live frames manually. Previous files are kept.\n- Opt into saving for one video or folder run. Exporting full results later reruns prediction."
+  },
+  {
     "version": "v1.32.1",
     "notes": "- 存储与备份新增项目列表，可直接切换项目连续备份。\n- 右键项目即可标注、训练、对比模型、打开目录、备份或删除，菜单与模型列表统一。",
     "notes_en": "- Switch between projects in Storage and backup without closing the dialog.\n- Right-click a project to annotate, train, compare models, open folders, back up or delete it."

@@ -2,7 +2,7 @@ import argparse
 import ast
 import csv
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 import json
 import math
 import os
@@ -326,7 +326,7 @@ def process_media(args, model, render, emit):
             fps = capture.get(cv2.CAP_PROP_FPS)
             if not capture.isOpened() or not math.isfinite(fps) or fps <= 0:
                 raise ValueError(translate('无法读取视频或帧率。', 'Cannot read video or frame rate.'))
-        with Report(output) as report:
+        with (Report(output) if args.save else nullcontext()) as report:
             while True:
                 index = processed + skipped
                 if capture is not None:
@@ -335,7 +335,7 @@ def process_media(args, model, render, emit):
                         break
                     name = source.name
                     image = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
-                    if writer is None:
+                    if args.save and writer is None:
                         writer = cv2.VideoWriter(str(output / 'result.mp4'), cv2.VideoWriter_fourcc(*'mp4v'), fps, image.size)
                         if not writer.isOpened():
                             raise IOError(translate('无法写入 MP4 视频。', 'Cannot encode MP4 video.'))
@@ -347,17 +347,19 @@ def process_media(args, model, render, emit):
                         with Image.open(paths[index]) as photo:
                             image = ImageOps.exif_transpose(photo).convert('RGB')
                     except (OSError, ValueError, ImportError, Image.DecompressionBombError):
-                        with (output / 'skipped.txt').open('a', encoding='utf-8') as log:
-                            log.write(name + '\n')
+                        if args.save:
+                            with (output / 'skipped.txt').open('a', encoding='utf-8') as log:
+                                log.write(name + '\n')
                         skipped += 1
                         continue
                 result = model.predict(image, device=args.device, conf=args.confidence, verbose=False)[0].cpu()
-                report.add(name, index + 1, result)
+                if report is not None:
+                    report.add(name, index + 1, result)
                 count += render(result, image, model, style=args)
-                if writer is None:
-                    image.save(output / f'{index + 1:06d}.jpg', quality=94)
-                else:
+                if writer is not None:
                     writer.write(cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR))
+                elif args.save:
+                    image.save(output / f'{index + 1:06d}.jpg', quality=94)
                 processed += 1
                 if time.monotonic() - last > 0.25:
                     emit('epoch', done=index + 1, total=total)
@@ -571,6 +573,7 @@ def main():
     realtime.add_argument('--image', type=Path, required=True)
     inference.add_argument('--report')
     media = commands.add_parser('media')
+    media.add_argument('--save', action='store_true')
     media.add_argument('--model', type=Path, required=True)
     media.add_argument('--image', type=Path, required=True)
     for command in (inference, realtime, media):

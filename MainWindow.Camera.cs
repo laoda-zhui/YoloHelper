@@ -18,7 +18,7 @@ public partial class MainWindow
         if (!CanStartPrediction || modelPath is null || environment is null) return;
         ReleaseImageSession();
         CameraPanel.Visibility = CameraPreview.Visibility = Visibility.Visible;
-        MediaActions.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Collapsed;
+        SaveMedia.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Collapsed;
         CameraPrivacyButton.Visibility = Visibility.Collapsed;
         await RefreshCamerasAsync();
         if (CameraPanel.Visibility == Visibility.Visible)
@@ -40,7 +40,7 @@ public partial class MainWindow
         if (predictionActivity == Activity.CameraPredict) predictionOperation?.Cancel();
         cameraRefresh?.Cancel();
         CameraPanel.Visibility = CameraPreview.Visibility = Visibility.Collapsed;
-        MediaActions.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Visible;
+        SaveMedia.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Visible;
         ClearCameraPreview();
         RefreshCameraControls();
     }
@@ -191,6 +191,7 @@ public partial class MainWindow
                     {
                         if (token.IsCancellationRequested || feed.Generation != generation) return;
                         CameraImage.Source = frame.Image;
+                        CameraSnapshot.IsEnabled = true;
                         NoCameraFrame.Visibility = Visibility.Collapsed;
                         CameraStatus.Text = T($"实时 · {DeviceName(device)} · {frame.Hits.Length} 个目标",
                             $"Live · {DeviceName(device)} · {frame.Hits.Length} detections") + stats.Format(frame);
@@ -226,6 +227,7 @@ public partial class MainWindow
     private void ClearCameraPreview()
     {
         CameraImage.Source = null;
+        CameraSnapshot.IsEnabled = false;
         NoCameraFrame.Visibility = Visibility.Visible;
     }
 
