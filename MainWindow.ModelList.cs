@@ -321,7 +321,31 @@ public partial class MainWindow
     private ContextMenu OpenModelMenu(TrainingRun run)
     {
         ProjectModelsList.SelectedItem = run;
-        var menu = new ContextMenu { PlacementTarget = ProjectModelsList, Tag = run.Title,
+        return OpenListMenu(ProjectModelsList, run, run.Title);
+    }
+
+    private void ProjectMenu(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(ProjectManagerList, source) is not ListBoxItem { Content: AnnotationProject selected }) return;
+        e.Handled = true;
+        ProjectManagerList.SelectedItem = selected;
+        OpenListMenu(ProjectManagerList, selected, selected.Name);
+    }
+
+    private void ProjectKeys(object sender, KeyEventArgs e)
+    {
+        if ((e.Key == Key.Apps || e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift) &&
+            ProjectManagerList.SelectedItem is AnnotationProject selected)
+        {
+            e.Handled = true;
+            OpenListMenu(ProjectManagerList, selected, selected.Name, keyboard: true);
+        }
+    }
+
+    private ContextMenu OpenListMenu(ListBox list, object selection, string title, bool keyboard = false)
+    {
+        var menu = new ContextMenu { PlacementTarget = list, Tag = title,
             Style = (Style)FindResource("ModelMenuSurface") };
         void Add(string text, Button action, string glyph, bool danger = false)
         {
@@ -330,23 +354,45 @@ public partial class MainWindow
                 Icon = new TextBlock { FontFamily = new FontFamily("Segoe MDL2 Assets"), Text = glyph } };
             item.Click += (_, _) =>
             {
-                if (action.IsEnabled && Equals(ProjectModelsList.SelectedItem, run))
+                if (action.IsEnabled && ReferenceEquals(list.SelectedItem, selection))
                     action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             };
             menu.Items.Add(item);
         }
-        var star = new Button { DataContext = run, IsEnabled = !IsBusy };
-        star.Click += Favorite_Click;
-        Add(run.FavoriteAction, star, run.Details?.Favorite == true ? "\uE735" : "\uE734");
-        Add((string)MarkBest.Content, MarkBest, "\uE73E");
-        Add(T("编辑名称和备注", "Edit name and notes"), EditModel, "\uE70F");
-        menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
-        Add(T("用于识别", "Predict"), UseProjectModelButton, "\uE768");
-        Add(T("训练报告", "Report"), ProjectModelReportButton, "\uE9D2");
-        Add(T("模型对比", "Compare models"), CompareModels, "\uE8A9");
-        Add(T("打开训练目录", "Open run folder"), OpenProjectModelFolderButton, "\uE8B7");
-        menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
-        Add(T("删除模型", "Delete model"), DeleteProjectModelButton, "\uE74D", true);
+        if (selection is AnnotationProject)
+        {
+            ProjectModelsList.SelectedIndex = -1;
+            if (keyboard)
+            {
+                menu.PlacementTarget = list.ItemContainerGenerator.ContainerFromItem(selection) as UIElement ?? list;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
+            }
+            Add(T("标注图片", "Annotate images"), ProjectAnnotateButton, "\uE70F");
+            Add(T("训练模型", "Train model"), ProjectTrainButton, "\uE768");
+            Add(T("模型对比", "Compare models"), CompareModels, "\uE8A9");
+            menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
+            Add(T("打开项目目录", "Open project folder"), ProjectFolderButton, "\uE8B7");
+            Add(T("打开图片目录", "Open images folder"), ProjectImagesButton, "\uEB9F");
+            Add(T("打开训练目录", "Open training folder"), ProjectRunsButton, "\uE9D2");
+            Add(T("存储与备份", "Storage and backup"), StorageButton, "\uE74E");
+            menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
+            Add(T("删除项目", "Delete project"), DeleteManagedProjectButton, "\uE74D", true);
+        }
+        else if (selection is TrainingRun run)
+        {
+            var star = new Button { DataContext = run, IsEnabled = !IsBusy };
+            star.Click += Favorite_Click;
+            Add(run.FavoriteAction, star, run.Details?.Favorite == true ? "\uE735" : "\uE734");
+            Add((string)MarkBest.Content, MarkBest, "\uE73E");
+            Add(T("编辑名称和备注", "Edit name and notes"), EditModel, "\uE70F");
+            menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
+            Add(T("用于识别", "Predict"), UseProjectModelButton, "\uE768");
+            Add(T("训练报告", "Report"), ProjectModelReportButton, "\uE9D2");
+            Add(T("模型对比", "Compare models"), CompareModels, "\uE8A9");
+            Add(T("打开训练目录", "Open run folder"), OpenProjectModelFolderButton, "\uE8B7");
+            menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
+            Add(T("删除模型", "Delete model"), DeleteProjectModelButton, "\uE74D", true);
+        }
         void Dismiss(object? sender, EventArgs e) => menu.IsOpen = false;
         Closed += Dismiss;
         menu.Closed += (_, _) => Closed -= Dismiss;

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.32.1",
+    "notes": "- 存储与备份新增项目列表，可直接切换项目连续备份。\n- 右键项目即可标注、训练、对比模型、打开目录、备份或删除，菜单与模型列表统一。",
+    "notes_en": "- Switch between projects in Storage and backup without closing the dialog.\n- Right-click a project to annotate, train, compare models, open folders, back up or delete it."
+  },
+  {
     "version": "v1.32.0",
     "notes": "- 项目页新增「存储与备份」，分类查看占用，低空间提醒，按确认清理自动安装包与过期任务临时文件。\n- 支持项目 ZIP 备份和跨目录恢复，逐文件校验，同名自动编号，保留项目内的训练记录和模型。",
     "notes_en": "- Open Storage and backup in Projects for disk usage, low space warnings and optional cleanup of installers and stale task files.\n- Back up project folders as ZIP files and restore with checksums, unique names, training history and models."

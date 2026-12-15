@@ -91,7 +91,7 @@ public partial class MainWindow
     private void Storage_Click(object sender, RoutedEventArgs e)
     {
         if (IsBusy || settings.Root.Length == 0) return;
-        var dialog = new StorageDialog(settings.Root, ProjectManagerList.SelectedItem as AnnotationProject) { Owner = this };
+        var dialog = new StorageDialog(settings.Root, projects, ProjectManagerList.SelectedItem as AnnotationProject) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Restored is not { } restored) return;
         projects = projects.Append(restored).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         BindProjects(annotation.HasUnfinishedWork ? project : restored);

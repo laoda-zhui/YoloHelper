@@ -10,19 +10,21 @@ namespace YoloStudio;
 internal partial class StorageDialog : DialogWindow
 {
     private readonly string root;
-    private readonly AnnotationProject? project;
     private CancellationTokenSource? running;
     private Usage? usage;
     internal AnnotationProject? Restored { get; private set; }
 
-    internal StorageDialog(string root, AnnotationProject? project)
+    internal StorageDialog(string root, IReadOnlyList<AnnotationProject> projects, AnnotationProject? project)
     {
         InitializeComponent();
         this.root = root;
-        this.project = project;
-        Backup.IsEnabled = project != null;
+        ProjectList.ItemsSource = projects;
+        ProjectList.SelectionChanged += (_, _) => Backup.IsEnabled = ProjectList.SelectedItem != null;
+        ProjectList.SelectedItem = project ?? projects.FirstOrDefault();
+        Backup.IsEnabled = ProjectList.SelectedItem != null;
+        if (ProjectList.SelectedItem != null) ProjectList.ScrollIntoView(ProjectList.SelectedItem);
         Clean.IsEnabled = false;
-        ProjectTitle.Text = project == null ? T("项目迁移", "Project transfer") : T($"项目 · {project.Name}", $"Project · {project.Name}");
+        ProjectTitle.Text = T($"选择备份项目 · {projects.Count}", $"Select project to back up · {projects.Count}");
         Loaded += Refresh_Click;
         Closing += (_, e) =>
         {
@@ -121,7 +123,7 @@ internal partial class StorageDialog : DialogWindow
 
     private async void Backup_Click(object sender, RoutedEventArgs e)
     {
-        if (project == null) return;
+        if (ProjectList.SelectedItem is not AnnotationProject project) return;
         var picker = new SaveFileDialog { Filter = "YoloHelper (*.zip)|*.zip", FileName = $"{project.FolderName}-{DateTime.Now:yyyyMMdd-HHmmss}.zip", OverwritePrompt = false };
         if (picker.ShowDialog(this) != true) return;
         await Run(T("正在备份…", "Backing up…"), async ct =>

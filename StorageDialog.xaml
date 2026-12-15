@@ -1,6 +1,6 @@
 <l:DialogWindow x:Class="YoloStudio.StorageDialog" x:ClassModifier="internal"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- xmlns:l="clr-namespace:YoloStudio" Title="{l:Text Zh='存储与备份', En='Storage and backup'}" Width="650" Height="590">
+ xmlns:l="clr-namespace:YoloStudio" Title="{l:Text Zh='存储与备份', En='Storage and backup'}" Width="650" Height="705">
  <DockPanel Margin="22,16,22,18">
     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
         <Button DockPanel.Dock="Right" x:Name="Dismiss" Click="Dismiss_Click" Margin="12,0,0,0"/>
@@ -24,6 +24,21 @@
             <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,16,0,0">
                 <StackPanel>
                     <TextBlock x:Name="ProjectTitle" FontWeight="SemiBold" FontSize="17" TextTrimming="CharacterEllipsis"/>
+                    <Border Background="White" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="8" Padding="5" Margin="0,10,0,2">
+                        <ListBox x:Name="ProjectList" MaxHeight="126" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemContainerStyle="{StaticResource SettingsSectionItem}" AutomationProperties.Name="{l:Text Zh='备份项目', En='Backup project'}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ToolTip="{Binding DirectoryPath}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding FolderName}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="12,0"/>
+                                        <TextBlock Grid.Column="2"><Run Text="{Binding Images.Count, Mode=OneWay}"/><Run Text="{l:Text Zh=' 张图片', En=' images'}"/></TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
                     <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,12" TextWrapping="Wrap"
                         Text="{l:Text Zh='备份整个项目文件夹，包含图片、标注、训练记录和模型。恢复时新建项目，同名自动编号。', En='Back up the project folder with images, labels, runs and models. Restore creates a separate project with a unique name.'}"/>
                     <WrapPanel>

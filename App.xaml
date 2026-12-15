@@ -4,6 +4,7 @@
              xmlns:l="clr-namespace:YoloStudio"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
     <Application.Resources>
+
         <SolidColorBrush x:Key="Ink" Color="#20283A" />
         <SolidColorBrush x:Key="Muted" Color="#535F77" />
         <SolidColorBrush x:Key="Canvas" Color="#F4F6FA" />
@@ -205,6 +206,41 @@
                                 </AdornerDecorator>
                             </DockPanel>
                         </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SettingsSectionItem" TargetType="ListBoxItem">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="7" Padding="11,9"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter x:Name="ModelContent" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#ECF1FA" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#E4EBFF" />
+                                <Setter Property="Foreground" Value="#2E48BA" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
+                            <Trigger Property="Tag" Value="placeholder">
+                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource AccentSurface}"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="Transparent"/>
+                                <Setter TargetName="ModelContent" Property="Opacity" Value="0"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="moving">
+                                <Setter TargetName="Surface" Property="Background" Value="#DCE5FF"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
