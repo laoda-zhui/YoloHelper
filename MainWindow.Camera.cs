@@ -17,7 +17,7 @@ public partial class MainWindow
     {
         if (!CanStartPrediction || modelPath is null || environment is null) return;
         CameraPanel.Visibility = CameraPreview.Visibility = Visibility.Visible;
-        ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Collapsed;
+        MediaActions.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Collapsed;
         CameraPrivacyButton.Visibility = Visibility.Collapsed;
         await RefreshCamerasAsync();
         if (CameraPanel.Visibility == Visibility.Visible)
@@ -39,7 +39,7 @@ public partial class MainWindow
         if (predictionActivity == Activity.CameraPredict) predictionOperation?.Cancel();
         cameraRefresh?.Cancel();
         CameraPanel.Visibility = CameraPreview.Visibility = Visibility.Collapsed;
-        ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Visible;
+        MediaActions.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Visible;
         ClearCameraPreview();
         RefreshCameraControls();
     }
@@ -164,13 +164,14 @@ public partial class MainWindow
         cameraHasStarted = true;
         cameraFailed = false;
         ClearCameraPreview();
+        var stats = new FrameStats();
         var feed = new CameraFeed(async (selected, token) => await CameraCapture.OpenAsync(selected, token),
             selected =>
             {
                 ClearCameraPreview();
                 CameraPrivacyButton.Visibility = Visibility.Collapsed;
                 CameraStatus.Text = T($"正在打开 {selected.DisplayName}…", $"Opening {selected.DisplayName}…");
-            }, ShowCameraError);
+            }, ShowCameraError, (int)CameraFps.SelectedItem);
         feed.Select(camera);
         cameraFeed = feed;
         try
@@ -191,8 +192,8 @@ public partial class MainWindow
                         CameraImage.Source = frame.Image;
                         NoCameraFrame.Visibility = Visibility.Collapsed;
                         CameraStatus.Text = T($"实时 · {DeviceName(device)} · {frame.Hits.Length} 个目标",
-                            $"Live · {DeviceName(device)} · {frame.Hits.Length} detections");
-                    }).Task, token);
+                            $"Live · {DeviceName(device)} · {frame.Hits.Length} detections") + stats.Format(frame);
+                    }).Task, token, Drawing(), (int)CameraResolution.SelectedItem);
                 var completed = await Task.WhenAny(capture, inference);
                 session.Cancel();
                 try { await completed; }
@@ -234,7 +235,7 @@ public partial class MainWindow
         var canSelect = cameraRefresh is null && !stopping;
         CameraDevices.IsEnabled = canSelect && CameraDevices.HasItems;
         RefreshCamerasButton.IsEnabled = canSelect;
-        CameraConfidence.IsEnabled = !running;
+        CameraResolution.IsEnabled = CameraFps.IsEnabled = CameraConfidence.IsEnabled = !running;
         CameraActionButton.Content = running
             ? stopping ? T("正在停止…", "Stopping…") : T("停止", "Stop")
             : cameraHasStarted ? T("继续", "Resume") : T("开始识别", "Start prediction");

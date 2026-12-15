@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.31.0",
+    "notes": "- 新增视频和文件夹批量识别，自动保存带框视频或图片及 CSV、JSON、TXT 报告。\n- 支持本地 Ultralytics ONNX 模型、识别框颜色、线宽和字号设置。\n- 实时显示 FPS 和推理耗时，摄像头可设置画面长边与采样帧率上限。",
+    "notes_en": "- Predict videos and image folders with annotated output and CSV, JSON and TXT reports.\n- Load Ultralytics ONNX models and customize box colors, line widths and fonts.\n- View live FPS and inference time. Limit camera frame size and sampling rate."
+  },
+  {
     "version": "v1.30.1",
     "notes": "- 划线和框选共用常驻模型。首次准备成功后，下次使用时自动加载。\n- 标注工具改用分页布局，批量预标注和改类支持搜索、预览、连续勾选、全选筛选结果和反选。",
     "notes_en": "- Stroke and box prompts reuse a resident model and load automatically after the first successful setup.\n- Tabbed label tools include image search, previews, range selection, select results and invert selection."

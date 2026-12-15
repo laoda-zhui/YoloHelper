@@ -11,9 +11,9 @@ internal interface ICameraCapture : IAsyncDisposable
 internal sealed class CameraFeed(
     Func<CameraDevice, CancellationToken, Task<ICameraCapture>> open,
     Action<CameraDevice> opening,
-    Action<CameraCaptureException> failed)
+    Action<CameraCaptureException> failed, int fps = 15)
 {
-    private static readonly TimeSpan SampleInterval = TimeSpan.FromMilliseconds(65);
+    private readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1d / fps);
     private TaskCompletionSource changed = NewSignal();
     private CameraDevice? selected;
     private CancellationTokenSource? captureCancellation;

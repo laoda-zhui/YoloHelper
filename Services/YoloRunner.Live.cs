@@ -11,7 +11,7 @@ namespace YoloStudio.Services;
 
 internal sealed record ModelClassInfo(string[] Names, string? Dataset);
 internal sealed record LiveHit(string? Name, double Score, double X, double Y);
-internal sealed record LiveFrame(BitmapSource Image, LiveHit[] Hits, long CapturedAt)
+internal sealed record LiveFrame(BitmapSource Image, LiveHit[] Hits, long CapturedAt, double Milliseconds = 0)
 {
     public LiveHit? FindTriggerHit(string? triggerClass) => Hits
         .Where(hit => triggerClass is null || string.Equals(hit.Name, triggerClass, StringComparison.Ordinal))
@@ -27,9 +27,10 @@ internal static partial class YoloRunner
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "classes-" + NewId())).FullName;
         try
         {
-            var weights = Path.Combine(job, "model.pt");
+            var weights = Path.Combine(job, "model" + Path.GetExtension(model));
+            var packages = await new EnvironmentService(environment.Root).InferencePackagesAsync(environment, model, ct);
             await CopyAsync(model, weights, ct).ConfigureAwait(false);
-            var result = await RunAsync(environment, ["classes", "--model", weights], _ => { }, null, null, ct, predictionDirectory: job)
+            var result = await RunAsync(environment, ["classes", "--model", weights], _ => { }, null, null, ct, packagesDirectory: packages, predictionDirectory: job)
                 .ConfigureAwait(false);
             string? dataset = result.TryGetProperty("dataset", out var value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString() : null;
@@ -49,7 +50,7 @@ internal static partial class YoloRunner
             .Distinct(StringComparer.Ordinal).ToArray() ?? [];
 
     public static Task RunLiveAsync(EnvironmentStatus environment, string device, string model, LiveWindow window, Rect? region,
-        double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct) =>
+        double confidence, string? triggerClass, Action<string> status, Func<LiveFrame, Task> onFrame, CancellationToken ct, DrawingOptions drawing) =>
         RunLiveWorkerAsync(environment, device, model, confidence, triggerClass, status, async (source, predict, token) =>
         {
             bool? wasCapturing = null;
@@ -82,11 +83,11 @@ internal static partial class YoloRunner
                 await Task.Delay(captured ? 65 : 200, token).ConfigureAwait(false);
             }
             status(T("目标窗口已关闭。", "The target window closed."));
-        }, ct);
+        }, ct, drawing);
 
     public static Task RunCameraAsync(EnvironmentStatus environment, string device, string model, double confidence,
         Func<CancellationToken, Task<(BitmapSource Image, long Generation)>> getFrame, Action<string> status,
-        Func<LiveFrame, long, Task> onFrame, CancellationToken ct) =>
+        Func<LiveFrame, long, Task> onFrame, CancellationToken ct, DrawingOptions drawing, int maxFrameDimension) =>
         RunLiveWorkerAsync(environment, device, model, confidence, null, status, async (source, predict, token) =>
         {
             while (true)
@@ -96,7 +97,6 @@ internal static partial class YoloRunner
                 token.ThrowIfCancellationRequested();
                 long capturedAt = Environment.TickCount64;
                 // Keep the JPEG exchange bounded even for high-resolution cameras.
-                const int maxFrameDimension = 1280;
                 int dimension = Math.Max(image.PixelWidth, image.PixelHeight);
                 if (dimension > maxFrameDimension)
                 {
@@ -110,22 +110,24 @@ internal static partial class YoloRunner
                 token.ThrowIfCancellationRequested();
                 await onFrame(frame, generation).ConfigureAwait(false);
             }
-        }, ct);
+        }, ct, drawing);
 
     private static async Task RunLiveWorkerAsync(EnvironmentStatus environment, string device, string model,
         double confidence, string? triggerClass, Action<string> status,
-        Func<string, Func<long, Task<LiveFrame>>, CancellationToken, Task> runSource, CancellationToken ct)
+        Func<string, Func<long, Task<LiveFrame>>, CancellationToken, Task> runSource, CancellationToken ct, DrawingOptions drawing)
     {
         var job = Directory.CreateDirectory(Path.Combine(environment.Root, "temp", "live-" + NewId())).FullName;
         try
         {
-            var weights = Path.Combine(job, "model.pt");
+            var weights = Path.Combine(job, "model" + Path.GetExtension(model));
+            var packages = await new EnvironmentService(environment.Root).InferencePackagesAsync(environment, model, ct);
             var source = Path.Combine(job, "frame.jpg");
             var output = Path.Combine(job, "preview.jpg");
             await CopyAsync(model, weights, ct).ConfigureAwait(false);
             var info = EnvironmentService.CreatePythonStartInfo(environment, ["-u",
                 Path.Combine(AppContext.BaseDirectory, "Worker", "runner.py"), "live", "--model", weights, "--device", device,
-                "--image", source, "--output", output, "--confidence", confidence.ToString(CultureInfo.InvariantCulture)]);
+                "--image", source, "--output", output, "--confidence", confidence.ToString(CultureInfo.InvariantCulture), .. drawing.Arguments]);
+            if (packages != null) info.Environment["PYTHONPATH"] = packages;
             info.RedirectStandardInput = true;
             info.StandardOutputEncoding = Encoding.UTF8;
             info.StandardErrorEncoding = Encoding.UTF8;
@@ -181,7 +183,7 @@ internal static partial class YoloRunner
                 var hits = data.GetProperty("hits").Deserialize<LiveHit[]>(LiveJson)
                     ?? throw new InvalidDataException(T("实时识别结果无效。", "Invalid live prediction results."));
                 using var image = File.OpenRead(output);
-                return new LiveFrame(ProjectImageFile.Decode(image), hits, capturedAt);
+                return new LiveFrame(ProjectImageFile.Decode(image), hits, capturedAt, data.GetProperty("ms").GetDouble());
             }
 
             async Task RunSessionAsync()

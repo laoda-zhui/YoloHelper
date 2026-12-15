@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializePredictionOptions();
         successToastTimer.Tick += (_, _) => HideSuccess();
         SettingsMenu.Tag = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
         SettingsVersion.Text = $"v{UpdateService.CurrentVersion}";
@@ -187,7 +188,7 @@ public partial class MainWindow : Window
     }
 
     private string CurrentDevice => settings.ForceCpu ? "cpu" : environment?.Device ?? "cpu";
-    private string PredictionDevice => activity == Activity.Train ? "cpu" : CurrentDevice;
+    private string PredictionDevice => activity == Activity.Train || string.Equals(Path.GetExtension(modelPath), ".onnx", StringComparison.OrdinalIgnoreCase) ? "cpu" : CurrentDevice;
     private bool IsBusy => operation is not null || predictionOperation is not null;
     private bool CanStartPrediction => !closeAfterOperation && predictionOperation is null &&
         (operation is null || activity == Activity.Train);
@@ -744,7 +745,7 @@ public partial class MainWindow : Window
 
     private void ModelFile_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Title = T("选择 Ultralytics 模型", "Choose an Ultralytics model"), Filter = T("Ultralytics 权重 (*.pt)|*.pt", "Ultralytics weights (*.pt)|*.pt") };
+        var picker = new OpenFileDialog { Title = T("选择 Ultralytics 模型", "Choose an Ultralytics model"), Filter = "Ultralytics (*.pt;*.onnx)|*.pt;*.onnx" };
         if (picker.ShowDialog(this) != true) return;
         History.SelectedIndex = -1;
         SetModel(picker.FileName, picker.FileName);
@@ -765,7 +766,8 @@ public partial class MainWindow : Window
             }
         }
         modelPath = path;
-        ModelPathHint.Text = caption;
+        ModelPathHint.Text = caption + (Path.GetExtension(path).Equals(".onnx", StringComparison.OrdinalIgnoreCase)
+            ? T(" · CPU · 首次使用可能需联网安装 ONNX Runtime", " · CPU · First use may download ONNX Runtime") : "");
         ModelPathHint.ToolTip = path;
         RefreshControls();
     }
@@ -803,7 +805,7 @@ public partial class MainWindow : Window
         await DoAsync(Activity.Predict, async ct =>
         {
             var prediction = await YoloRunner.PredictAsync(installed, device, model, image, _ => { }, ct,
-                projectDirectory);
+                projectDirectory, drawing: Drawing());
             using var input = File.OpenRead(prediction.Output);
             PredictionImage.Source = ProjectImageFile.Decode(input);
             resultPath = prediction.Output;
@@ -903,7 +905,7 @@ public partial class MainWindow : Window
             if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署失败，请查看日志", "Installation failed. Check the log."), (int)DeployProgress.Value);
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测失败，请查看日志", "Check failed. See the log."), showBar: false);
             if (current == Activity.Train) { ShowCurves(false); LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
-            if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查所选权重和图片。", "Prediction failed. Check the selected weights and image.");
+            if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查模型和输入文件。", "Prediction failed. Check the model and input files.");
             if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
             if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别失败。", "Live prediction failed.");
             if (current == Activity.CameraPredict)
@@ -1010,7 +1012,9 @@ public partial class MainWindow : Window
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = predictionReady;
         PredictButton.IsEnabled = predictionReady && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
-        CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
+        PredictionOptions.IsEnabled = predictionReady;
+        ResultsButton.IsEnabled = predictionReady && resultPath != null;
+        VideoButton.IsEnabled = FolderButton.IsEnabled = CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         SavePrediction.IsEnabled = predictionReady && resultPath is not null;
         RefreshCameraControls();
 

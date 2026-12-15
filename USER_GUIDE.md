@@ -1,4 +1,4 @@
-# YoloHelper v1.30.1 使用说明
+# YoloHelper v1.31.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.30.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.30.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.30.1)
+1. 下载并运行 `YoloHelper-1.31.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.31.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.31.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -201,6 +201,14 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 4. 点击「开始训练」，在日志区查看进度。目标检测 n 型号内置官方 yolov8n.pt。其他型号首次使用时从 GitHub 下载，失败后尝试 gh-proxy.org，均按官方 SHA-256 校验。也可提前将 [v8.4.0 官方权重](https://github.com/ultralytics/assets/releases/tag/v8.4.0) 按原文件名放到工作目录的 `weights` 文件夹中。新训练的权重位于项目的 `runs\<训练记录>\trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
 5. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。使用有归属项目的历史模型时，结果写入项目的 `predictions`。手动选择本地权重或使用无法确定归属的旧训练记录时，结果写入工作目录的 `predictions`。点击「保存结果图」可另存到指定位置。
 
+### 视频、批量识别与结果导出
+
+选择模型后，在「识别参数与画框样式」调整颜色、线宽、字号和图片或视频的置信度。点击「视频识别」或「文件夹批量识别」，选择文件或目录后立即开始。仅处理当前目录。无法读取的图片记录在 `skipped.txt`。视频输出为无声 MP4，使用原视频标称帧率。请留出足够磁盘空间。
+
+点击「打开结果目录」查看本次输出。单图、视频和批量图片均附带 CSV、JSON 和制表符分隔的 TXT。每行包含来源、从 1 开始的序号、类别、置信度及左上角和右下角像素坐标。旋转框导出水平外接框。JSON 还保留没有检测目标的记录。批量结果图按序号命名。
+
+「本地模型」支持 .pt 和带类别与任务信息的单文件 Ultralytics ONNX（批量为 1）。ONNX 使用 CPU，首次使用可能联网下载运行库。实时识别显示最近两秒的输出帧率和当前帧的模型推理耗时。摄像头可限制识别画面长边和采样帧率，实际速度取决于设备与模型。
+
 训练期间可切换到「图片识别」，选择已有模型进行单张识别、窗口实时识别或摄像头实时识别。此时启动的识别使用 CPU，训练继续使用原设备。训练页的「停止」只停止训练，识别页的「停止」只停止识别。若先启动了 GPU 识别，请先停止识别再开始 GPU 训练。
 
 ### 训练报告
@@ -237,4 +245,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.30.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.30.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.31.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.31.0)

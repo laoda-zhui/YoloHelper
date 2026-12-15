@@ -2,6 +2,42 @@ namespace YoloStudio.Services;
 
 public sealed partial class EnvironmentService
 {
+    internal async Task<string?> InferencePackagesAsync(EnvironmentStatus status, string model, CancellationToken ct)
+    {
+        if (!Path.GetExtension(model).Equals(".onnx", StringComparison.OrdinalIgnoreCase)) return null;
+        async Task<bool> Available(string? path)
+        {
+            var probe = CreatePythonStartInfo(status, ["-c", "import onnxruntime as ort; assert 'CPUExecutionProvider' in ort.get_available_providers()"]);
+            if (path != null) probe.Environment["PYTHONPATH"] = path;
+            return await RunAsync(probe, _ => { }, ct).ConfigureAwait(false) == 0;
+        }
+        if (await Available(null)) return null;
+        var interpreter = Path.GetFullPath(status.PythonExecutable).ToUpperInvariant();
+        var key = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            $"{interpreter}|{File.GetLastWriteTimeUtc(interpreter).Ticks}|{OnnxRuntimeVersion}")));
+        var target = Path.Combine(_root, "onnx-runtime", key);
+        if (Directory.Exists(target) && await Available(target)) return target;
+        var staging = Directory.CreateDirectory(target + "-" + Guid.NewGuid().ToString("N")).FullName;
+        try
+        {
+            if (await InstallPipAsync(status, ["--target", staging, "--only-binary=:all:", "--no-deps",
+                    $"onnxruntime=={OnnxRuntimeVersion}", "flatbuffers", "coloredlogs", "humanfriendly", "protobuf"],
+                    _ => { }, ct).ConfigureAwait(false) != 0 || !await Available(staging))
+                throw new InvalidOperationException(T("ONNX Runtime 安装失败，请检查网络或在当前环境安装 onnxruntime。",
+                    "Could not install ONNX Runtime. Check your network or install onnxruntime in the selected environment."));
+            ct.ThrowIfCancellationRequested();
+            if (Directory.Exists(target) && await Available(target)) return target;
+            if (Directory.Exists(target)) Directory.Move(target, staging + ".old");
+            Directory.Move(staging, target);
+            return target;
+        }
+        finally
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     private const string OnnxExportVersion = "1.23.2";
 
     private static Task<int> CheckOnnxExportAsync(EnvironmentStatus status, Action<string> log, CancellationToken ct)

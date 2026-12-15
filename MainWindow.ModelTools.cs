@@ -170,6 +170,7 @@ public partial class MainWindow
         long? lastSeen = null;
         long? lastAction = null;
         long actionsSent = 0;
+        var stats = new FrameStats();
         try
         {
             await DoAsync(Activity.LivePredict, async ct =>
@@ -218,13 +219,13 @@ public partial class MainWindow
                     }
                     PredictDetails.Text = T(
                         $"实时 · {DeviceName(device)} · {frame.Hits.Length} 个目标 · 动作 {actionsSent} 次",
-                        $"Live · {DeviceName(device)} · {frame.Hits.Length} detections · {actionsSent} actions");
+                        $"Live · {DeviceName(device)} · {frame.Hits.Length} detections · {actionsSent} actions") + stats.Format(frame);
                     if (mouseBusy) PredictDetails.Text += T(" · 鼠标使用中，已跳过点击", " · Mouse in use, click skipped");
                     else if (blocked) PredictDetails.Text += T(" · 动作已跳过", " · Action skipped");
                     PredictDetails.Text += stopRegistered
                         ? T(" · Ctrl+Alt+F12 停止", " · Ctrl+Alt+F12 to stop")
                         : T(" · 返回 YoloHelper 点击「停止」", " · Return to YoloHelper and select Stop");
-                }).Task, ct);
+                }).Task, ct, Drawing());
                 if (lastStatus is not null) PredictDetails.Text = lastStatus;
             });
         }
