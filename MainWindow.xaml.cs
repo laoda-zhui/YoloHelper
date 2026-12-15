@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             windowClosed = true;
+            ReleaseImageSession();
             ReleaseGesture();
             successToastTimer.Stop();
             updateCheck?.Cancel();
@@ -144,7 +145,11 @@ public partial class MainWindow : Window
 
     private void Navigate(string page)
     {
-        if (page != "predict") CloseCameraPanel();
+        if (page != "predict")
+        {
+            CloseCameraPanel();
+            if (predictionOperation == null) ReleaseImageSession();
+        }
         var workbench = page == "label";
         if (workbench && LabelPage.Visibility == Visibility.Collapsed && predictionOperation is null &&
             activity is (Activity.None or Activity.Verify))
@@ -686,7 +691,7 @@ public partial class MainWindow : Window
     private void History_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!ready || synchronizing) return;
-        if (History.SelectedItem is TrainingRun run) SetModel(run.WeightPath, run.DisplayName);
+        if (History.SelectedItem is TrainingRun run) SetModel(run.WeightPath, run.DisplayName, preload: true);
         else RefreshTrainingReportButtons();
     }
 
@@ -730,7 +735,7 @@ public partial class MainWindow : Window
     {
         var canShow = !IsBusy && !trainingReportOpen;
         LatestTrainingReportButton.IsEnabled = canShow && RecentRun(project) is not null;
-        HistoryTrainingReportButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
+        HistoryActions.IsEnabled = HistoryTrainingReportButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
         DeleteHistoryRunButton.IsEnabled = canShow && History.SelectedItem is TrainingRun;
         bool hasProjectModel = ProjectModelsList.SelectedItem is TrainingRun;
         ProjectModelReportButton.IsEnabled = DeleteProjectModelButton.IsEnabled = canShow && hasProjectModel;
@@ -743,15 +748,22 @@ public partial class MainWindow : Window
         if (RecentRun(project) is { } run) OpenInWindows(run.OutputDirectory);
     }
 
+    private void PredictionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
+    }
+
     private void ModelFile_Click(object sender, RoutedEventArgs e)
     {
         var picker = new OpenFileDialog { Title = T("选择 Ultralytics 模型", "Choose an Ultralytics model"), Filter = "Ultralytics (*.pt;*.onnx)|*.pt;*.onnx" };
         if (picker.ShowDialog(this) != true) return;
         History.SelectedIndex = -1;
-        SetModel(picker.FileName, picker.FileName);
+        SetModel(picker.FileName, picker.FileName, preload: true);
     }
 
-    private void SetModel(string path, string caption)
+    private void SetModel(string path, string caption, bool preload = false)
     {
         if (!string.Equals(modelPath, path, StringComparison.OrdinalIgnoreCase)) lastLiveOptions = null;
         if (modelPath != path && resultPath is not null)
@@ -765,15 +777,40 @@ public partial class MainWindow : Window
                 catch (Exception error) { picturePath = null; PredictDetails.Text = error.Message; }
             }
         }
+        if (modelPath != path) ReleaseImageSession();
         modelPath = path;
         ModelPathHint.Text = caption + (Path.GetExtension(path).Equals(".onnx", StringComparison.OrdinalIgnoreCase)
             ? T(" · CPU · 首次使用可能需联网安装 ONNX Runtime", " · CPU · First use may download ONNX Runtime") : "");
         ModelPathHint.ToolTip = path;
+        if (preload && PredictPage.IsVisible && !CameraPanel.IsVisible && CanStartPrediction &&
+            environment is { } env && Path.GetExtension(path).Equals(".pt", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+            PrepareImageSession(env, path, PredictionDevice);
         RefreshControls();
+    }
+
+    private YoloRunner.ImageSession? imageSession;
+
+    private void ReleaseImageSession()
+    {
+        imageSession?.Dispose();
+        imageSession = null;
+    }
+
+    private YoloRunner.ImageSession PrepareImageSession(EnvironmentStatus env, string path, string device)
+    {
+        if (imageSession?.Matches(env, path, device) != true)
+        {
+            ReleaseImageSession();
+            imageSession = new(env, path, device);
+        }
+        return imageSession;
     }
 
     private void Picture_Click(object sender, RoutedEventArgs e)
     {
+        if (CanStartPrediction && environment is { } env && modelPath is { } model &&
+            Path.GetExtension(model).Equals(".pt", StringComparison.OrdinalIgnoreCase) && File.Exists(model))
+            PrepareImageSession(env, model, PredictionDevice);
         var picker = new OpenFileDialog { Title = T("选择要识别的图片", "Choose an image for prediction"), Filter = T("图片 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp", "Images (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp") };
         if (picker.ShowDialog(this) != true) return;
         try
@@ -804,13 +841,19 @@ public partial class MainWindow : Window
         PredictDetails.Text = T($"正在使用 {DeviceName(device)} 识别。", $"Running prediction on {DeviceName(device)}.");
         await DoAsync(Activity.Predict, async ct =>
         {
-            var prediction = await YoloRunner.PredictAsync(installed, device, model, image, _ => { }, ct,
-                projectDirectory, drawing: Drawing());
+            var timer = Stopwatch.StartNew();
+            var session = PrepareImageSession(installed, model, device);
+            if (!session.Loaded) PredictDetails.Text = T("正在加载模型，后续图片将复用此模型…", "Loading the model for this and subsequent images…");
+            PredictionBusy.Visibility = Visibility.Visible;
+            Prediction prediction;
+            try { prediction = await session.PredictAsync(image, projectDirectory, Drawing(), ct); }
+            catch { ReleaseImageSession(); throw; }
+            finally { PredictionBusy.Visibility = Visibility.Collapsed; }
             using var input = File.OpenRead(prediction.Output);
             PredictionImage.Source = ProjectImageFile.Decode(input);
             resultPath = prediction.Output;
             var task = Enum.Parse<YoloTask>(prediction.Task, ignoreCase: true);
-            PredictDetails.Text = T($"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标", $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · {prediction.Count} detections");
+            PredictDetails.Text = T($"{TrainingRun.TaskName(task)} · {DeviceName(device)} · 找到 {prediction.Count} 个目标", $"{TrainingRun.TaskName(task)} · {DeviceName(device)} · {prediction.Count} detections") + $" · {timer.ElapsedMilliseconds} ms";
             if (operation is null) StatusLine.Text = T("识别完成。", "Prediction complete.");
         });
     }
@@ -848,6 +891,7 @@ public partial class MainWindow : Window
         };
         if (!canStart || closeAfterOperation) return;
         HideSuccess();
+        if (current != Activity.Predict && predictionOperation == null) ReleaseImageSession();
         using var cancellation = new CancellationTokenSource();
         if (prediction)
         {
@@ -931,6 +975,7 @@ public partial class MainWindow : Window
                 predictionActivity = Activity.None;
                 predictionOperation = null;
                 predictionUsesGpu = false;
+                if (!PredictPage.IsVisible) ReleaseImageSession();
             }
             else
             {
@@ -989,6 +1034,7 @@ public partial class MainWindow : Window
             ? T("停止", "Stop")
             : T("继续", "Resume");
         StopPredict.IsEnabled = predictionCanStop || predictionReady && installed && modelPath is not null && lastLiveOptions is not null;
+        StopPredict.Visibility = StopPredict.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
         CpuCheck.IsEnabled = idle;
         AugmentationName.Text = CurrentAugmentation.Name;
         annotation.Recheck.IsEnabled = QualityButton.IsEnabled = AugmentationButton.IsEnabled = idle && hasProject;
@@ -1013,8 +1059,8 @@ public partial class MainWindow : Window
         PredictButton.IsEnabled = predictionReady && installed && modelPath is not null && picturePath is not null;
         LivePredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         PredictionOptions.IsEnabled = predictionReady;
-        ResultsButton.IsEnabled = predictionReady && resultPath != null;
-        VideoButton.IsEnabled = FolderButton.IsEnabled = CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
+        ResultActions.IsEnabled = ResultsButton.IsEnabled = predictionReady && resultPath != null;
+        MediaActions.IsEnabled = VideoButton.IsEnabled = FolderButton.IsEnabled = CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         SavePrediction.IsEnabled = predictionReady && resultPath is not null;
         RefreshCameraControls();
 

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.31.1",
+    "notes": "- 精简识别页，合并模型管理、更多识别及识别结果菜单。\n- 手动选择 .pt 后后台预加载，连续单图识别复用模型，显示处理耗时。",
+    "notes_en": "- Group model management, additional prediction modes and result actions into menus.\n- Preload manually selected .pt weights, reuse the model across images and display processing time."
+  },
+  {
     "version": "v1.31.0",
     "notes": "- 新增视频和文件夹批量识别，自动保存带框视频或图片及 CSV、JSON、TXT 报告。\n- 支持本地 Ultralytics ONNX 模型、识别框颜色、线宽和字号设置。\n- 实时显示 FPS 和推理耗时，摄像头可设置画面长边与采样帧率上限。",
     "notes_en": "- Predict videos and image folders with annotated output and CSV, JSON and TXT reports.\n- Load Ultralytics ONNX models and customize box colors, line widths and fonts.\n- View live FPS and inference time. Limit camera frame size and sampling rate."

@@ -63,6 +63,7 @@ public partial class MainWindow
             if (picker.ShowDialog(this) != true) return;
             source = picker.FolderName;
         }
+        ReleaseImageSession();
         var device = PredictionDevice;
         var projectDirectory = (History.SelectedItem as TrainingRun)?.ProjectDirectory;
         await DoAsync(Activity.Predict, async ct =>
@@ -86,8 +87,8 @@ public partial class MainWindow
                 NoPrediction.Visibility = Visibility.Collapsed;
                 resultPath = result.Preview;
                 picturePath = null;
-                PredictDetails.Text = T($"完成 {result.Processed} {unit} · 跳过 {result.Skipped} · 共 {result.Count} 个目标 · 点击「打开结果目录」查看全部文件",
-                    $"Finished {result.Processed} {unit} · {result.Skipped} skipped · {result.Count} detections · Open results to view all files");
+                PredictDetails.Text = T($"完成 {result.Processed} {unit} · 跳过 {result.Skipped} · 共 {result.Count} 个目标 · 在「识别结果」中打开目录",
+                    $"Finished {result.Processed} {unit} · {result.Skipped} skipped · {result.Count} detections · Select Results to open the folder");
                 if (operation == null) StatusLine.Text = T("识别完成。", "Prediction complete.");
                 ShowSuccess(T("识别结果已保存", "Results saved"));
             }

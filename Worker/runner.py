@@ -421,8 +421,9 @@ def checkpoint_class_names(model):
     return dict(sorted(by_id.items())), count
 
 
-def predict(args):
-    model = load_model(args.model)
+def predict(args, model=None):
+    if model is None:
+        model = load_model(args.model)
     with Image.open(args.image) as source:
         image = ImageOps.exif_transpose(source).convert('RGB')
     milliseconds = None
@@ -562,6 +563,9 @@ def main():
     add_annotation_arguments(commands.add_parser('annotate'), TASK_SUFFIX)
     commands.add_parser('prepare-annotation')
     commands.add_parser('gesture-session')
+    session = commands.add_parser('image-session')
+    session.add_argument('--model', type=Path, required=True)
+    session.add_argument('--device', required=True)
     realtime = commands.add_parser('live')
     realtime.add_argument('--model', type=Path, required=True)
     realtime.add_argument('--image', type=Path, required=True)
@@ -594,6 +598,16 @@ def main():
     video.add_argument('--limit', type=int, required=True)
     video.add_argument('--seconds', action='store_true')
     args = parser.parse_args()
+    if args.command == 'image-session':
+        model = load_model(args.model)
+        emit('complete')
+        for line in sys.stdin:
+            request = parser.parse_args(json.loads(line))
+            if request.command != 'predict':
+                raise ValueError('Expected image request')
+            request.device = args.device
+            predict(request, model)
+        return
     if args.command == 'gesture-session':
         from auto_annotation import serve
         return serve(parser, emit)

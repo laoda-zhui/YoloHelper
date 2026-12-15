@@ -76,7 +76,7 @@ Stroke, box, and text prompts use the OSAM 0.12.1 engine used by Labelme 7.11.1.
 
 ![Image prediction showing one person detected by YOLOv8n on CPU](docs/images/prediction-en.png)
 
-1. Select a trained model from **Model history** or choose **Browse model** to load .pt or Ultralytics ONNX weights. Predict an image folder or video and open results for annotated files, silent MP4 and CSV, JSON and TXT reports.
+1. Select a trained model from **Model history** or choose **Browse model** to load .pt or Ultralytics ONNX weights. Use **More modes** for image folders, videos and live feeds. Choose **Results → Open results** for annotated files, silent MP4 and CSV, JSON and TXT reports.
    To remove an unsuccessful training run, select **Delete model** beside the history list and confirm. This removes the run's weights, report, log, and dataset copy while keeping the project's source images and annotations.
 2. Select **Choose image**, then **Run prediction**. The preview shows the model's boxes, segmentation outlines, keypoints, or oriented boxes.
 3. If the selected history model belongs to a project, the result is stored in that project's `predictions` folder. Selecting local weights stores the result in the workspace's `predictions` folder. Use **Save result image** to save a copy anywhere.

@@ -16,6 +16,7 @@ public partial class MainWindow
     private async void CameraPredict_Click(object sender, RoutedEventArgs e)
     {
         if (!CanStartPrediction || modelPath is null || environment is null) return;
+        ReleaseImageSession();
         CameraPanel.Visibility = CameraPreview.Visibility = Visibility.Visible;
         MediaActions.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Collapsed;
         CameraPrivacyButton.Visibility = Visibility.Collapsed;
@@ -30,7 +31,7 @@ public partial class MainWindow
     private void CloseCamera_Click(object sender, RoutedEventArgs e)
     {
         CloseCameraPanel();
-        CameraPredictButton.Focus();
+        MediaActions.Focus();
     }
 
     private void CloseCameraPanel()

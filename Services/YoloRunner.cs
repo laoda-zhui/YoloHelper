@@ -287,6 +287,84 @@ internal static partial class YoloRunner
         }
     }
 
+    internal sealed class ImageSession : IDisposable
+    {
+        private readonly CancellationTokenSource lifetime = new();
+        private readonly EnvironmentStatus environment;
+        private readonly string model, device, job;
+        private readonly DateTime modified;
+        private readonly Task<PythonSession> ready;
+
+        internal ImageSession(EnvironmentStatus environment, string model, string device)
+        {
+            this.environment = environment;
+            this.model = model;
+            this.device = device;
+            modified = File.GetLastWriteTimeUtc(model);
+            job = Path.Combine(environment.Root, "temp", "image-" + NewId());
+            ready = Task.Run(() => LoadAsync(lifetime.Token));
+        }
+
+        internal bool Matches(EnvironmentStatus env, string path, string target) =>
+            environment == env && model == path && device == target && File.GetLastWriteTimeUtc(path) == modified &&
+            !ready.IsCanceled && !ready.IsFaulted && (!ready.IsCompletedSuccessfully || ready.Result.Alive);
+
+        internal bool Loaded => ready.IsCompletedSuccessfully;
+
+        private async Task<PythonSession> LoadAsync(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(job);
+            var weights = Path.Combine(job, "model" + Path.GetExtension(model));
+            await CopyAsync(model, weights, ct).ConfigureAwait(false);
+            var packages = await new EnvironmentService(environment.Root).InferencePackagesAsync(environment, model, ct);
+            ct.ThrowIfCancellationRequested();
+            var worker = new PythonSession(environment, packages, ["image-session", "--model", weights, "--device", device], job);
+            try
+            {
+                await worker.ExchangeAsync(null, _ => { }, null, ct).ConfigureAwait(false);
+                return worker;
+            }
+            catch { worker.Dispose(); throw; }
+        }
+
+        internal async Task<Prediction> PredictAsync(string image, string? projectDirectory, DrawingOptions drawing, CancellationToken ct)
+        {
+            var worker = await ready.WaitAsync(ct).ConfigureAwait(false);
+            var id = "predict-" + NewId();
+            var directory = Path.Combine(projectDirectory ?? environment.Root, "predictions", id);
+            var output = Path.Combine(directory, id + ".png");
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var result = await worker.ExchangeAsync(["predict", "--model", model, "--device", device,
+                    "--image", image, "--output", output, "--report=" + Path.GetFileName(image),
+                    "--confidence", drawing.Confidence.ToString(CultureInfo.InvariantCulture), .. drawing.Arguments],
+                    _ => { }, null, ct).ConfigureAwait(false);
+                return new Prediction(output, result.GetProperty("task").GetString()!, result.GetProperty("count").GetInt32());
+            }
+            catch { Clean(directory); throw; }
+        }
+
+        private static void Clean(string path)
+        {
+            try { Directory.Delete(path, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
+        public void Dispose()
+        {
+            lifetime.Cancel();
+            _ = ready.ContinueWith(task =>
+            {
+                if (task.IsCompletedSuccessfully) task.Result.Dispose();
+                else _ = task.Exception;
+                lifetime.Dispose();
+                Clean(job);
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+    }
+
     public static async Task<Prediction> PredictAsync(EnvironmentStatus environment, string device, string model,
         string image, Action<string> log, CancellationToken ct, string? projectDirectory = null, bool benchmark = false, DrawingOptions? drawing = null)
     {
