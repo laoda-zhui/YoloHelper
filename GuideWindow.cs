@@ -72,6 +72,9 @@ internal sealed class GuideWindow : DialogWindow
             T("选中项目后点击「删除项目」。核对弹窗中的项目名称和路径，再点击「永久删除」。项目目录里的标注、图片副本和输出会一并删除。",
                 "To delete a project, select it and click Delete project. Check its name and path, then click Delete permanently to remove the project folder and its contents."));
 
+        AddSection(sections, T("存储与备份", "Storage and backup"),
+            T("在项目管理页打开「存储与备份」，查看用量、清理可回收缓存或备份所选项目。将 ZIP 复制到另一台电脑后，选择「从备份恢复」。同名项目会自动编号。只恢复可信的备份。",
+              "Open Storage and backup on Projects to review usage, clean eligible files or back up the selected project. Transfer the ZIP and choose Restore backup. Name conflicts use a suffix. Restore trusted archives only."));
         AddSection(sections, T("标注图片", "Annotate images"),
             T("点「新建项目」，输入名称即可使用矩形框标注。实例分割、关键点和旋转框可在新建时从「高级设置」选择。任务决定导出和训练格式，目标类别在项目内添加。", "Select New project and enter a name to start with bounding boxes. Choose instance segmentation, keypoints, or rotated boxes in Advanced settings when creating the project. The task determines the export and training format. Add categories within the project."),
             T("打开图片或文件夹，在右侧添加目标类别，再在画布上标注。修改会自动保存。无目标的图片可标为负样本。完成后点「导出数据集」，以 YOLO 格式保存图片和标注。", "Open images or a folder, add categories on the right, and annotate on the canvas. Edits are saved automatically. Mark images with no targets as negatives. Select Export dataset to save the images and labels in YOLO format."),

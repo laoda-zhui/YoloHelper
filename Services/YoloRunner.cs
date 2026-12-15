@@ -98,7 +98,7 @@ internal static partial class YoloRunner
                         if (matching.Length == 1) projectDirectory = matching[0].DirectoryPath;
                     }
                     var project = owner ?? projects.FirstOrDefault(p => p.DirectoryPath == projectDirectory);
-                    history.Add(item with { ProjectDirectory = projectDirectory, Details = project?.ModelInfo.GetValueOrDefault(item.Key),
+                    history.Add(item with { Project = owner?.Name ?? item.Project, ProjectDirectory = projectDirectory, Details = project?.ModelInfo.GetValueOrDefault(item.Key),
                         Best = project?.BestModel == item.Key });
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.32.0",
+    "notes": "- 项目页新增「存储与备份」，分类查看占用，低空间提醒，按确认清理自动安装包与过期任务临时文件。\n- 支持项目 ZIP 备份和跨目录恢复，逐文件校验，同名自动编号，保留项目内的训练记录和模型。",
+    "notes_en": "- Open Storage and backup in Projects for disk usage, low space warnings and optional cleanup of installers and stale task files.\n- Back up project folders as ZIP files and restore with checksums, unique names, training history and models."
+  },
+  {
     "version": "v1.31.1",
     "notes": "- 精简识别页，合并模型管理、更多识别及识别结果菜单。\n- 手动选择 .pt 后后台预加载，连续单图识别复用模型，显示处理耗时。",
     "notes_en": "- Group model management, additional prediction modes and result actions into menus.\n- Preload manually selected .pt weights, reuse the model across images and display processing time."

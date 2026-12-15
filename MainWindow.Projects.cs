@@ -72,7 +72,7 @@ public partial class MainWindow
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
             ProjectRunsButton.IsEnabled = ProjectPredictionsButton.IsEnabled =
                 hasProject && activity is not (Activity.DeleteProject or Activity.DeleteTrainingRun);
-        ManagerNewProjectButton.IsEnabled = hasWorkspace && !IsBusy;
+        StorageButton.IsEnabled = ManagerNewProjectButton.IsEnabled = hasWorkspace && !IsBusy;
         ProjectsRootButton.IsEnabled = hasWorkspace;
         ProjectManagerName.Text = selected?.Name ?? "";
         ProjectManagerPath.Text = selected?.DirectoryPath ?? "";
@@ -86,6 +86,19 @@ public partial class MainWindow
         string task = TrainingRun.TaskName(selected.Task);
         ProjectManagerSummary.Text = T($"{task} · {selected.Images.Count} 张图片 · {labeled} 张已标注或负样本",
             $"{task} · {selected.Images.Count} images · {labeled} labeled or negative");
+    }
+
+    private void Storage_Click(object sender, RoutedEventArgs e)
+    {
+        if (IsBusy || settings.Root.Length == 0) return;
+        var dialog = new StorageDialog(settings.Root, ProjectManagerList.SelectedItem as AnnotationProject) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Restored is not { } restored) return;
+        projects = projects.Append(restored).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        BindProjects(annotation.HasUnfinishedWork ? project : restored);
+        ProjectManagerList.SelectedItem = restored;
+        RefreshHistory();
+        RefreshProjectModels();
+        ShowSuccess(T($"已恢复项目 · {restored.Name}", $"Restored · {restored.Name}"));
     }
 
     private void BackToProject_Click(object sender, RoutedEventArgs e) => ProjectModelsList.SelectedIndex = -1;

@@ -401,6 +401,7 @@
                 <WrapPanel Grid.ColumnSpan="5" Margin="0,0,0,12">
                     <Button x:Name="ManagerNewProjectButton" Content="{l:Text Zh='新建项目', En='New project'}" Style="{StaticResource PrimaryButton}"
                             Click="NewProject_Click" IsEnabled="False" Margin="0,0,8,0" />
+                    <Button x:Name="StorageButton" Content="{l:Text Zh='存储与备份', En='Storage and backup'}" Click="Storage_Click" IsEnabled="False" Margin="0,0,8,0"/>
                     <Button x:Name="ProjectsRootButton" Content="{l:Text Zh='打开项目总目录', En='Open projects folder'}"
                             Click="OpenProjectsRoot_Click" IsEnabled="False" />
                 </WrapPanel>
