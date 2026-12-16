@@ -19,6 +19,10 @@ public partial class App : Application
         }
         if (!dark) return;
         DarkTheme = true;
+        Resources["HeadingWeight"] = FontWeights.Medium;
+        Resources["HeadingLine"] = 28d;
+        Resources["BodyLine"] = 21d;
+        Resources["ControlSize"] = 13d;
         Resources["CardRadius"] = new CornerRadius(13);
         Resources["ButtonRadius"] = new CornerRadius(8);
         Resources[typeof(System.Windows.Controls.TextBox)] = Resources["DarkFieldStyle"];

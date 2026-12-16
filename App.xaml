@@ -4,6 +4,7 @@
              xmlns:l="clr-namespace:YoloStudio"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
     <Application.Resources>
+        <FontWeight x:Key="HeadingWeight">SemiBold</FontWeight>
         <SolidColorBrush x:Key="Sidebar" Color="#F4F6FA"/>
         <SolidColorBrush x:Key="Field" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="LogSurface" Color="#EDF1F7"/>
@@ -235,6 +236,7 @@
             </Setter>
         </Style>
         <Style TargetType="Button">
+            <Setter Property="FontSize" Value="{DynamicResource ControlSize}"/>
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -359,6 +361,7 @@
             <Setter Property="Padding" Value="20" />
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="LineHeight" Value="{DynamicResource BodyLine}"/>
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>

@@ -3,6 +3,11 @@
         Width="1270" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen"
         Foreground="{StaticResource Ink}" Background="{StaticResource Canvas}" UseLayoutRounding="True">
     <Window.Resources>
+        <Style x:Key="DarkTypography" TargetType="Grid">
+            <Setter Property="TextElement.FontFamily" Value="Segoe UI, Microsoft YaHei UI, Microsoft YaHei"/>
+            <Setter Property="TextElement.FontSize" Value="14"/>
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+        </Style>
         <Style x:Key="ModelMenuSurface" TargetType="ContextMenu">
             <Setter Property="HasDropShadow" Value="False"/>
             <Setter Property="FontSize" Value="14"/>
@@ -236,7 +241,7 @@
         <Grid x:Name="PageFrame" Grid.Column="1" Margin="16,12,16,10">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <DockPanel x:Name="PageHeading" LastChildFill="False" Margin="0,0,0,14">
-                <TextBlock x:Name="PageTitle" Text="{l:Text Zh='环境部署', En='Environment setup'}" DockPanel.Dock="Left" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock x:Name="PageTitle" Text="{l:Text Zh='环境部署', En='Environment setup'}" DockPanel.Dock="Left" FontSize="22" FontWeight="{DynamicResource HeadingWeight}" LineHeight="{DynamicResource HeadingLine}" />
                 <TextBlock x:Name="HeaderProject" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Visibility="Collapsed" />
             </DockPanel>
 
@@ -681,7 +686,8 @@
                     <Style x:Key="TrainingLabel" TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="VerticalAlignment" Value="Center" />
-                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="FontSize" Value="{DynamicResource ControlSize}"/>
+                        <Setter Property="FontWeight" Value="{DynamicResource HeadingWeight}" />
                     </Style>
                 </Grid.Resources>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>

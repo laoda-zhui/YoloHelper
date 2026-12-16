@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.33.5",
+    "notes": "优化深色主题的中英文排版，调整主界面正文字号、说明行距、标题字重和按钮文字。",
+    "notes_en": "Refined dark mode typography for Chinese and English, including body text, hint spacing, heading weight and button labels."
+  },
+  {
     "version": "v1.33.4",
     "notes": "深色主题采用柔和的蓝白文字、深紫灰背景和分层输入区。统一侧栏、参数展开按钮、模型拖拽预览、训练报告表格及成功提示的配色。",
     "notes_en": "Refreshed dark mode with soft blue-white text, muted violet surfaces and distinct input fields. Updated navigation, expanders, model drag previews, training report tables and success messages."
