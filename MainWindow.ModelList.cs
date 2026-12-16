@@ -46,7 +46,7 @@ public partial class MainWindow
         {
             var bounds = new Rect(0, 0, snapshot.Width, snapshot.Height);
             dc.PushTransform(position);
-            dc.DrawRoundedRectangle(Brushes.White, null, bounds, 7, 7);
+            dc.DrawRoundedRectangle((Brush)FindResource("SurfaceBrush"), null, bounds, 7, 7);
             dc.DrawImage(snapshot, bounds);
             dc.DrawRoundedRectangle(null, new Pen((Brush)FindResource("Accent"), 1), bounds, 7, 7);
             dc.Pop();

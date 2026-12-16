@@ -4,6 +4,23 @@
              xmlns:l="clr-namespace:YoloStudio"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
     <Application.Resources>
+        <SolidColorBrush x:Key="Sidebar" Color="#F4F6FA"/>
+        <SolidColorBrush x:Key="Field" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="LogSurface" Color="#EDF1F7"/>
+        <SolidColorBrush x:Key="Logo" Color="#253552"/>
+        <SolidColorBrush x:Key="LogoInk" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="DangerSurface" Color="#FFEBEA"/>
+        <SolidColorBrush x:Key="DangerRule" Color="#E6B7B7"/>
+        <SolidColorBrush x:Key="StarSurface" Color="#FFF0CE"/>
+        <SolidColorBrush x:Key="StarInk" Color="#DB8800"/>
+        <SolidColorBrush x:Key="PrimaryHover" Color="#3449B7"/>
+        <SolidColorBrush x:Key="SuccessSurface" Color="#F1FAF5"/>
+        <SolidColorBrush x:Key="SuccessRule" Color="#B2D9C2"/>
+        <SolidColorBrush x:Key="SuccessInk" Color="#205139"/>
+        <SolidColorBrush x:Key="SuccessIcon" Color="#28754B"/>
+        <SolidColorBrush x:Key="MoveSurface" Color="#DCE5FF"/>
+        <CornerRadius x:Key="CardRadius">8</CornerRadius>
+        <CornerRadius x:Key="ButtonRadius">5</CornerRadius>
 
         <SolidColorBrush x:Key="SurfaceBrush" Color="White"/>
         <SolidColorBrush x:Key="PrimaryInk" Color="White"/>
@@ -105,13 +122,54 @@
         <Style TargetType="Label"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
         <Style TargetType="Expander"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource Field}"/>
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
             <Setter Property="Padding" Value="7,5" />
             <Setter Property="BorderBrush" Value="{DynamicResource Rule}" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <Style x:Key="DarkFieldStyle" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="TextBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="FieldBorder" CornerRadius="8" BorderThickness="{TemplateBinding BorderThickness}"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="FieldBorder" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".6"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="DarkSection" TargetType="Expander">
+            <DockPanel>
+                <ToggleButton DockPanel.Dock="Top" HorizontalAlignment="Left" Foreground="{DynamicResource Ink}"
+                              Content="{TemplateBinding Header}" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <Path x:Name="Arrow" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" Data="M0,0 L4,4 L0,8" VerticalAlignment="Center" Margin="5,0,9,0"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Data" Value="M0,0 L4,4 L8,0"/></Trigger>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <ContentPresenter x:Name="Details" Visibility="Collapsed"/>
+            </DockPanel>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Details" Property="Visibility" Value="Visible"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <Style TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="Padding" Value="8,5"/>
@@ -132,7 +190,7 @@
         </Style>
         <Style TargetType="ComboBox">
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource Field}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="Padding" Value="8,4"/>
@@ -185,7 +243,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonSurface" CornerRadius="5" BorderThickness="1"
+                        <Border x:Name="ButtonSurface" CornerRadius="{DynamicResource ButtonRadius}" BorderThickness="1"
                                 Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center" />
                         </Border>
@@ -229,7 +287,7 @@
                                     <Condition Property="IsMouseOver" Value="True"/>
                                     <Condition Property="Background" Value="{StaticResource Accent}"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Face" Property="Background" Value="#3449B7"/>
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource PrimaryHover}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource PrimaryInk}"/>
                             </MultiTrigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -297,7 +355,7 @@
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Rule}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
             <Setter Property="Padding" Value="20" />
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.33.4",
+    "notes": "深色主题采用柔和的蓝白文字、深紫灰背景和分层输入区。统一侧栏、参数展开按钮、模型拖拽预览、训练报告表格及成功提示的配色。",
+    "notes_en": "Refreshed dark mode with soft blue-white text, muted violet surfaces and distinct input fields. Updated navigation, expanders, model drag previews, training report tables and success messages."
+  },
+  {
     "version": "v1.33.3",
     "notes": "修复环境检测等任务进行时，深色模式下项目列表和训练模型列表变白的问题。",
     "notes_en": "Fixed white backgrounds in the project and trained model lists during environment checks and other tasks in dark mode."

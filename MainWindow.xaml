@@ -41,7 +41,7 @@
                                     <Condition Property="Tag" Value="delete"/>
                                     <Condition Property="IsHighlighted" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Face" Property="Background" Value="#FFEBEA"/>
+                                <Setter TargetName="Face" Property="Background" Value="{StaticResource DangerSurface}"/>
                             </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.42"/></Trigger>
                         </ControlTemplate.Triggers>
@@ -64,10 +64,10 @@
                         <ControlTemplate.Triggers>
                             <DataTrigger Binding="{Binding Details.Favorite}" Value="True">
                                 <Setter TargetName="Star" Property="Text" Value="&#xE735;"/>
-                                <Setter TargetName="Star" Property="Foreground" Value="#DB8800"/>
+                                <Setter TargetName="Star" Property="Foreground" Value="{StaticResource StarInk}"/>
                             </DataTrigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#FFF0CE"/></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#FFF0CE"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource StarSurface}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource StarSurface}"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -105,7 +105,7 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style x:Key="WorkbenchLog" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+            <Setter Property="Background" Value="{StaticResource LogSurface}" />
             <Setter Property="FontFamily" Value="Consolas, Microsoft YaHei UI" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Padding" Value="12,10" />
@@ -149,7 +149,7 @@
                             <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Surface" Property="Background" Value="{StaticResource AccentSurface}" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
                             <Trigger Property="Tag" Value="moving">
-                                <Setter TargetName="Surface" Property="Background" Value="#DCE5FF"/>
+                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource MoveSurface}"/>
                                 <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -166,11 +166,11 @@
     </Window.Resources>
     <Grid Background="{StaticResource Canvas}">
         <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavigationColumn" Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <Border x:Name="WorkbenchNavigation" Background="{StaticResource Canvas}" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0">
+        <Border x:Name="WorkbenchNavigation" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0">
             <DockPanel Margin="0,11,0,6">
                 <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center">
-                    <Border CornerRadius="9" Background="#253552" Width="38" Height="35" Margin="0,0,0,17" ToolTip="YoloHelper">
-                        <TextBlock Text="YOLO" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border CornerRadius="9" Background="{StaticResource Logo}" Width="38" Height="35" Margin="0,0,0,17" ToolTip="YoloHelper">
+                        <TextBlock Text="YOLO" FontSize="10" FontWeight="Bold" Foreground="{StaticResource LogoInk}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <Button x:Name="DeployNav" Style="{StaticResource WorkbenchNav}" ToolTip="{l:Text Zh='环境部署', En='Environment setup'}" AutomationProperties.Name="{l:Text Zh='环境部署', En='Environment setup'}" Tag="deploy" Click="Navigate_Click">
                         <StackPanel><TextBlock Text="&#xE8B7;" Style="{StaticResource WorkbenchNavIcon}" /><TextBlock Text="{l:Text Zh='部署', En='Setup'}" /></StackPanel>
@@ -478,7 +478,7 @@
                                     <Button x:Name="ProjectTrainButton" Content="{l:Text Zh='进入训练', En='Open training'}" Style="{StaticResource PrimaryButton}"
                                             Click="TrainProject_Click" IsEnabled="False" Margin="0,0,8,0" />
                                     <Button x:Name="DeleteManagedProjectButton" Content="{l:Text Zh='删除项目', En='Delete project'}"
-                                            Click="DeleteManagedProjectClick" IsEnabled="False" Foreground="{StaticResource Danger}" BorderBrush="#E6B7B7" />
+                                            Click="DeleteManagedProjectClick" IsEnabled="False" Foreground="{StaticResource Danger}" BorderBrush="{StaticResource DangerRule}" />
                                 </WrapPanel>
                                 <Label Content="{l:Text Zh='项目路径', En='Project path'}" Target="{Binding ElementName=ProjectManagerPath}"
                                        Padding="0" FontWeight="SemiBold" Margin="0,0,0,5" />
@@ -567,7 +567,7 @@
                                          ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                                 <Border BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Margin="0,20,0,0" Padding="0,14,0,0">
                                     <Button x:Name="DeleteProjectModelButton" Content="{l:Text Zh='删除模型', En='Delete model'}" Style="{StaticResource ReviewAction}" Tag="&#xE74D;"
-                                            Click="DeleteProjectModel_Click" Foreground="{StaticResource Danger}" BorderBrush="#E6B7B7" HorizontalAlignment="Right"/>
+                                            Click="DeleteProjectModel_Click" Foreground="{StaticResource Danger}" BorderBrush="{StaticResource DangerRule}" HorizontalAlignment="Right"/>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -1099,11 +1099,11 @@
             </TextBlock>
             <Border x:Name="SuccessToast" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center"
                     MaxWidth="360" Padding="12,9" Visibility="Collapsed" IsHitTestVisible="False"
-                    Background="#F1FAF5" BorderBrush="#B2D9C2" BorderThickness="1" CornerRadius="8" Panel.ZIndex="1">
+                    Background="{StaticResource SuccessSurface}" BorderBrush="{StaticResource SuccessRule}" BorderThickness="1" CornerRadius="8" Panel.ZIndex="1">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="#28754B"
+                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource SuccessIcon}"
                                VerticalAlignment="Center" Margin="0,0,9,0" />
-                    <TextBlock x:Name="SuccessToastText" Foreground="#205139" FontWeight="SemiBold"
+                    <TextBlock x:Name="SuccessToastText" Foreground="{StaticResource SuccessInk}" FontWeight="SemiBold"
                                VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
             </Border>

@@ -100,7 +100,7 @@ internal sealed class TrainingReportDialog : DialogWindow
 
         var template = new ControlTemplate(typeof(TabItem)) { VisualTree = surface };
         var hovered = new Trigger { Property = IsMouseOverProperty, Value = true };
-        hovered.Setters.Add(new Setter(Border.BackgroundProperty, Brushes.White, "Surface"));
+        hovered.Setters.Add(new Setter(Border.BackgroundProperty, FindResource("SurfaceBrush"), "Surface"));
         template.Triggers.Add(hovered);
         var focused = new Trigger { Property = IsKeyboardFocusedProperty, Value = true };
         focused.Setters.Add(new Setter(Border.BorderBrushProperty, FindResource("Accent"), "Surface"));
@@ -164,12 +164,16 @@ internal sealed class TrainingReportDialog : DialogWindow
             ItemsSource = rows, IsReadOnly = true, AutoGenerateColumns = false, CanUserSortColumns = false,
             CanUserResizeRows = false, CanUserReorderColumns = false, BorderThickness = new Thickness(0),
             HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
-            Background = Brushes.White, RowBackground = Brushes.White, RowHeight = 29,
+            RowHeight = 29,
             SelectionUnit = DataGridSelectionUnit.Cell, Margin = new Thickness(0, 8, 0, 0)
         };
+        table.SetResourceReference(DataGrid.BackgroundProperty, "SurfaceBrush");
+        table.SetResourceReference(DataGrid.RowBackgroundProperty, "SurfaceBrush");
+        table.SetResourceReference(DataGrid.ForegroundProperty, "Ink");
         table.SetResourceReference(DataGrid.HorizontalGridLinesBrushProperty, "Rule");
         table.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "Canvas");
         var headerStyle = new Style(typeof(DataGridColumnHeader));
+        headerStyle.Setters.Add(new Setter(DataGridColumnHeader.ForegroundProperty, Application.Current.FindResource("Ink")));
         headerStyle.Setters.Add(new Setter(DataGridColumnHeader.PaddingProperty, new Thickness(6, 6, 6, 6)));
         headerStyle.Setters.Add(new Setter(DataGridColumnHeader.BackgroundProperty, Application.Current.FindResource("Canvas")));
         headerStyle.Setters.Add(new Setter(DataGridColumnHeader.FontWeightProperty, FontWeights.SemiBold));

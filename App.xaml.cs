@@ -7,6 +7,8 @@ namespace YoloStudio;
 
 public partial class App : Application
 {
+    internal bool DarkTheme { get; private set; }
+
     internal void ApplyTheme(int choice)
     {
         bool dark = choice == 1;
@@ -16,11 +18,21 @@ public partial class App : Application
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { dark = false; }
         }
         if (!dark) return;
+        DarkTheme = true;
+        Resources["CardRadius"] = new CornerRadius(13);
+        Resources["ButtonRadius"] = new CornerRadius(8);
+        Resources[typeof(System.Windows.Controls.TextBox)] = Resources["DarkFieldStyle"];
         var colors = new Dictionary<string,string>
         {
-            ["Ink"]="#EDF1FB", ["Muted"]="#B2BED3", ["Canvas"]="#131925", ["SurfaceBrush"]="#202939",
-            ["Rule"]="#384760", ["Accent"]="#849DFF", ["AccentSurface"]="#303F68", ["Danger"]="#FFA099",
-            ["Warning"]="#FFCF86", ["WarningSurface"]="#48361F", ["PrimaryInk"]="#10182C", ["HoverBrush"]="#2A364D"
+            ["Ink"]="#CDD6F4", ["Muted"]="#A6ADC8", ["Canvas"]="#1E1E2E",
+            ["SurfaceBrush"]="#262738", ["Rule"]="#393B50", ["Accent"]="#B4BEFE",
+            ["AccentSurface"]="#393C55", ["Danger"]="#F38BA8", ["Warning"]="#F9E2AF",
+            ["WarningSurface"]="#433942", ["PrimaryInk"]="#1E1E2E", ["HoverBrush"]="#303244",
+            ["Sidebar"]="#1F1F2A", ["Field"]="#333545", ["LogSurface"]="#1E1E2E",
+            ["Logo"]="#333545", ["LogoInk"]="#CDD6F4", ["DangerSurface"]="#472F40",
+            ["DangerRule"]="#634254", ["StarSurface"]="#443A35", ["StarInk"]="#F9E2AF",
+            ["PrimaryHover"]="#CDD6F4", ["SuccessSurface"]="#263B39", ["SuccessRule"]="#3B5851",
+            ["SuccessInk"]="#A6E3A1", ["SuccessIcon"]="#A6E3A1", ["MoveSurface"]="#393C55"
         };
         foreach (var (key, value) in colors)
             Resources[key] = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value));

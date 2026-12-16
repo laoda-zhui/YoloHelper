@@ -54,6 +54,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (Application.Current is App { DarkTheme: true })
+            TrainingParameters.Template = PredictionOptions.Template = (ControlTemplate)FindResource("DarkSection");
         InitializePredictionOptions();
         ThemeChoice.ItemsSource = new[] { T("浅色", "Light"), T("深色", "Dark"), T("跟随 Windows", "Follow Windows") };
         ThemeChoice.SelectedIndex = Math.Clamp(settings.Theme, 0, 2);
