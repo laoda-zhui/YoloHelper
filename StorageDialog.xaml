@@ -10,18 +10,18 @@
                         <ContentPresenter HorizontalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource Canvas}"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Canvas}"/></Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Face" Property="Background" Value="{StaticResource AccentSurface}"/>
-                            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource AccentSurface}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <BooleanToVisibilityConverter x:Key="VisibleWhen"/>
@@ -30,8 +30,8 @@
     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
         <Button DockPanel.Dock="Right" x:Name="Dismiss" Click="Dismiss_Click" Margin="12,0,0,0" MinWidth="84" Content="{l:Text Zh='关闭', En='Close'}"/>
         <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{StaticResource Muted}"/>
-            <ProgressBar x:Name="Indicator" Visibility="Collapsed" Height="4" Margin="0,6,0,0" Maximum="100" Foreground="{StaticResource Accent}"/>
+            <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}"/>
+            <ProgressBar x:Name="Indicator" Visibility="Collapsed" Height="4" Margin="0,6,0,0" Maximum="100" Foreground="{DynamicResource Accent}"/>
         </StackPanel>
     </DockPanel>
     <DockPanel x:Name="Actions">
@@ -61,7 +61,7 @@
                                 <TextBlock x:Name="Total" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center" Text="{l:Text Zh='工作目录占用', En='Workspace usage'}"/>
                             </DockPanel>
                             <TextBlock x:Name="Disk" Style="{StaticResource Hint}" Margin="0,3,0,14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            <Grid x:Name="Segments" Background="{StaticResource Canvas}" Height="12"/>
+                            <Grid x:Name="Segments" Background="{DynamicResource Canvas}" Height="12"/>
                             <UniformGrid Columns="2" x:Name="Bars" Margin="0,10,0,0"/>
                         </StackPanel>
                     </Border>
@@ -74,7 +74,7 @@
                                     <TextBlock x:Name="Reclaim" Margin="0,4,0,0" Style="{StaticResource Hint}"/>
                                 </StackPanel>
                             </DockPanel>
-                            <Border Height="1" Background="{StaticResource Rule}"/>
+                            <Border Height="1" Background="{DynamicResource Rule}"/>
                             <DockPanel Margin="0,14">
                                 <Button x:Name="ClearHistory" DockPanel.Dock="Right" Content="{l:Text Zh='清理历史结果', En='Clear history'}" Width="118" VerticalAlignment="Center" Margin="12,0,0,0" Click="ClearHistory_Click" IsEnabled="False"/>
                                 <StackPanel>
@@ -82,9 +82,9 @@
                                     <TextBlock x:Name="HistorySummary" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </DockPanel>
-                            <Border Height="1" Background="{StaticResource Rule}"/>
+                            <Border Height="1" Background="{DynamicResource Rule}"/>
                             <DockPanel Margin="0,11">
-                                <Border DockPanel.Dock="Right" CornerRadius="7" Background="{StaticResource Canvas}" Padding="3">
+                                <Border DockPanel.Dock="Right" CornerRadius="7" Background="{DynamicResource Canvas}" Padding="3">
                                     <ListBox x:Name="Retention" Background="Transparent" BorderThickness="0" Padding="0"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                              AutomationProperties.Name="{l:Text Zh='历史结果保留时间', En='History retention'}">
@@ -111,8 +111,8 @@
                         <Button Content="{l:Text Zh='从备份恢复', En='Restore backup'}" Click="Restore_Click" Margin="0,0,8,0"/>
                         <Button x:Name="Backup" Content="{l:Text Zh='备份所选项目', En='Back up project'}" Style="{StaticResource PrimaryButton}" Click="Backup_Click"/>
                     </StackPanel>
-                    <Border DockPanel.Dock="Top" Background="{StaticResource Canvas}" CornerRadius="6" Padding="12,8,29,8">
-                        <Grid TextBlock.Foreground="{StaticResource Muted}">
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource Canvas}" CornerRadius="6" Padding="12,8,29,8">
+                        <Grid TextBlock.Foreground="{DynamicResource Muted}">
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
                             <TextBlock Text="{l:Text Zh='项目名称', En='Project'}"/>
                             <TextBlock Grid.Column="1" Text="{l:Text Zh='文件夹', En='Folder'}"/>
@@ -128,7 +128,7 @@
                                     <Grid ToolTip="{Binding DirectoryPath}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding FolderName}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding FolderName}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="2" TextAlignment="Right" Text="{Binding Images.Count}"/>
                                     </Grid>
                                 </DataTemplate>

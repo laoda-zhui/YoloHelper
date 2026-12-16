@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.34.0",
+    "notes": "- 设置新增主题预览卡片，浅色、深色和跟随 Windows 即时切换，无需重启。\n- 更新侧栏线性图标、文字层级、卡片和按钮，统一弹窗与悬浮提示样式。\n- 增加页面切换、参数展开及按钮悬停过渡，优化小窗口布局。",
+    "notes_en": "- Preview light, dark or Windows appearance in Settings. Switch instantly without restarting.\n- Refreshed sidebar icons, typography, cards, buttons, dialogs and tooltips.\n- Added subtle navigation, expansion and hover transitions and improved compact layouts."
+  },
+  {
     "version": "v1.33.5",
     "notes": "优化深色主题的中英文排版，调整主界面正文字号、说明行距、标题字重和按钮文字。",
     "notes_en": "Refined dark mode typography for Chinese and English, including body text, hint spacing, heading weight and button labels."

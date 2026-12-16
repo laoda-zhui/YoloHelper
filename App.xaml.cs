@@ -7,25 +7,42 @@ namespace YoloStudio;
 
 public partial class App : Application
 {
-    internal bool DarkTheme { get; private set; }
+    private bool? activeDark;
+    private int themeChoice;
+    private readonly Dictionary<string, object> lightBrushes = new();
+    private readonly Dictionary<string, object> darkBrushes = new();
+
+    private void PreferencesChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (!Dispatcher.HasShutdownStarted)
+            Dispatcher.InvokeAsync(() => { if (themeChoice == 2) ApplyTheme(2); });
+    }
 
     internal void ApplyTheme(int choice)
     {
+        themeChoice = choice;
         bool dark = choice == 1;
         if (choice == 2)
         {
             try { dark = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { dark = false; }
         }
-        if (!dark) return;
-        DarkTheme = true;
+        if (activeDark == dark) return;
+        activeDark = dark;
+        if (lightBrushes.Count == 0) InitializePalette();
+        foreach (var (key, brush) in dark ? darkBrushes : lightBrushes)
+            Resources[key] = brush;
+    }
+
+    private void InitializePalette()
+    {
         Resources["HeadingWeight"] = FontWeights.Medium;
         Resources["HeadingLine"] = 28d;
         Resources["BodyLine"] = 21d;
         Resources["ControlSize"] = 13d;
         Resources["CardRadius"] = new CornerRadius(13);
         Resources["ButtonRadius"] = new CornerRadius(8);
-        Resources[typeof(System.Windows.Controls.TextBox)] = Resources["DarkFieldStyle"];
+
         var colors = new Dictionary<string,string>
         {
             ["Ink"]="#CDD6F4", ["Muted"]="#A6ADC8", ["Canvas"]="#1E1E2E",
@@ -39,7 +56,12 @@ public partial class App : Application
             ["SuccessInk"]="#A6E3A1", ["SuccessIcon"]="#A6E3A1", ["MoveSurface"]="#393C55"
         };
         foreach (var (key, value) in colors)
-            Resources[key] = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value));
+        {
+            lightBrushes[key] = Resources[key];
+            var brush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value));
+            brush.Freeze();
+            darkBrushes[key] = brush;
+        }
     }
 
     private DesktopInstance? instance;
@@ -84,6 +106,7 @@ public partial class App : Application
         }
 
         ApplyTheme(settings.Theme);
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += PreferencesChanged;
         InstalledAppRegistration.SyncCurrentVersion();
         instance.Listen(() => Dispatcher.InvokeAsync(ActivateMainWindow, DispatcherPriority.ApplicationIdle));
         trayIcon = new TrayIcon(ActivateMainWindow, () => MainWindow?.Close());
@@ -116,6 +139,7 @@ public partial class App : Application
     {
         trayIcon?.Dispose();
         instance?.Dispose();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= PreferencesChanged;
         base.OnExit(e);
     }
 }

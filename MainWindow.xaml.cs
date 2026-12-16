@@ -54,15 +54,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        if (Application.Current is App { DarkTheme: true })
-        {
-            TrainingParameters.Template = PredictionOptions.Template = (ControlTemplate)FindResource("DarkSection");
-            ((Grid)Content).Style = (Style)FindResource("DarkTypography");
-        }
         InitializePredictionOptions();
-        ThemeChoice.ItemsSource = new[] { T("浅色", "Light"), T("深色", "Dark"), T("跟随 Windows", "Follow Windows") };
         ThemeChoice.SelectedIndex = Math.Clamp(settings.Theme, 0, 2);
-        ThemeChoice.SelectionChanged += (_, _) => { settings.Theme = ThemeChoice.SelectedIndex; SaveSettings(); };
+        ThemeChoice.SelectionChanged += (_, _) =>
+        {
+            if (ThemeChoice.SelectedIndex < 0) return;
+            settings.Theme = ThemeChoice.SelectedIndex;
+            ((App)Application.Current).ApplyTheme(settings.Theme);
+            SaveSettings();
+        };
         successToastTimer.Tick += (_, _) => HideSuccess();
         SettingsMenu.Tag = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
         SettingsVersion.Text = $"v{UpdateService.CurrentVersion}";
@@ -176,7 +176,15 @@ public partial class MainWindow : Window
         RefreshControls();
     }
 
-    private void Navigate_Click(object sender, RoutedEventArgs e) => Navigate((string)((Button)sender).Tag);
+    private void Navigate_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var changed = string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetItemStatus(button));
+        Navigate((string)button.Tag);
+        if (changed && SystemParameters.ClientAreaAnimation)
+            PageFrame.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.72, 1,
+                TimeSpan.FromMilliseconds(160)) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+    }
 
     private void Navigate(string page)
     {

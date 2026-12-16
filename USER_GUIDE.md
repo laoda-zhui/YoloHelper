@@ -1,4 +1,4 @@
-# YoloHelper v1.33.5 使用说明
+# YoloHelper v1.34.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -6,7 +6,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 快速体验与离线环境
 
-首次启动会邀请你练习。也可以从「设置 → 常规 → 开始新手教程」重新进入。点击「创建项目并开始」后会新建一个含 24 张标注图的项目。跟随高亮选中标注、按 D 切图、检查数据集、设置轮数并预览图片。点击「跳过教程」或按 Esc 可退出，已创建的项目会保留。教程无需联网，不会自动训练或推理。实际训练和识别需要可用环境。常规设置可选浅色、深色和跟随 Windows，重启生效。
+首次启动会邀请你练习。也可以从「设置 → 常规 → 开始新手教程」重新进入。点击「创建项目并开始」后会新建一个含 24 张标注图的项目。跟随高亮选中标注、按 D 切图、检查数据集、设置轮数并预览图片。点击「跳过教程」或按 Esc 可退出，已创建的项目会保留。教程无需联网，不会自动训练或推理。实际训练和识别需要可用环境。在「设置 → 常规 → 界面主题」点击浅色、深色或跟随 Windows 的预览卡片即可立即切换，保留当前项目。跟随模式会同步 Windows 的应用颜色设置。
 
 在部署页完成检测，选择「环境工具 → 环境健康报告」查看解释器、设备、磁盘空间和检测结论。报告可能包含本机路径，分享前请检查。
 
@@ -16,7 +16,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.33.5-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.33.5-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.33.5)
+1. 下载并运行 `YoloHelper-1.34.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.34.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.34.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -263,4 +263,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.33.5 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.33.5)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.34.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.34.0)
