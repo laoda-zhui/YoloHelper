@@ -2,9 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [English](README.en.md)
 
-YoloHelper 是一个 Windows 桌面工具，可以部署 YOLOv8 环境、标注图片、导出数据集、训练模型和识别图片。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
+YoloHelper 是一个 Windows 桌面工具，可以部署 YOLO 环境、标注图片、导出数据集、训练模型和识别图片。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
-YoloHelper is a desktop app for setting up YOLOv8, labeling images, exporting datasets, training models, and running predictions. It supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
+YoloHelper is a desktop app for setting up YOLO, labeling images, exporting datasets, training models, and running predictions. It supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
 [下载 Windows x64 安装包或便携 ZIP / Download for Windows x64](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [使用说明 / Chinese user guide](USER_GUIDE.md)
 

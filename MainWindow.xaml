@@ -710,7 +710,7 @@
                         </DockPanel>
                         <StackPanel x:Name="TrainSetup">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="2.3*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="0.85*" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,14,0">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Label Content="{l:Text Zh='项目', En='Project'}" Target="{Binding ElementName=TrainProjects}" Style="{StaticResource TrainingLabel}" />
@@ -722,17 +722,28 @@
                                     <ComboBox x:Name="TrainProjects" DisplayMemberPath="Name" SelectionChanged="TrainProjects_Changed" AutomationProperties.Name="{l:Text Zh='训练项目', En='Training project'}" />
                                 </DockPanel>
                             </StackPanel>
-                            <StackPanel Grid.Column="1">
+                            <StackPanel Grid.Column="1" Margin="0,0,14,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <Label Content="{l:Text Zh='模型版本', En='Model family'}" Target="{Binding ElementName=ModelFamily}" Style="{StaticResource TrainingLabel}"/>
+                                    <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='模型版本说明', En='Model family help'}"
+                                            AutomationProperties.HelpText="{l:Text Zh='矩形检测支持 YOLOv8、YOLO11 和 YOLO26。仅下载选定规格，其他任务沿用 YOLOv8。', En='Detection supports YOLOv8, YOLO11 and YOLO26. Only your selected size is downloaded. Other tasks use YOLOv8.'}"/>
+                                </StackPanel>
+                                <ComboBox x:Name="ModelFamily" AutomationProperties.Name="{l:Text Zh='模型版本', En='Model family'}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Label Content="{l:Text Zh='模型大小', En='Model size'}" Target="{Binding ElementName=ModelSize}" Style="{StaticResource TrainingLabel}" />
                                     <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='模型大小说明', En='Model size help'}"
-                                            AutomationProperties.HelpText="{l:Text Zh='YOLOv8 模型从 n、s、m、l 到 x 逐渐增大。n 适合快速试训，较大模型通常更慢，也需要更多内存或显存。', En='YOLOv8 gets larger from n through s, m, l, and x. Use n for a quick trial. Larger models generally run more slowly and use more memory.'}" />
+                                            AutomationProperties.HelpText="{l:Text Zh='模型从 n、s、m、l 到 x 逐渐增大。n 适合快速试训，较大模型通常更慢，也需要更多内存或显存。', En='Model size increases from n through s, m, l, and x. Use n for a quick trial. Larger models generally run more slowly and use more memory.'}" />
                                 </StackPanel>
                                 <ComboBox x:Name="ModelSize" SelectionChanged="ModelSize_Changed" AutomationProperties.Name="{l:Text Zh='模型大小', En='Model size'}" />
                             </StackPanel>
                         </Grid>
                         <TextBlock x:Name="AdvancedSummary" Visibility="Collapsed" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Foreground="{DynamicResource Accent}" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" />
-                        <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" Margin="0,6,0,7" />
+                        <DockPanel Margin="0,6,0,7">
+                            <Button x:Name="WeightButton" DockPanel.Dock="Right" Padding="9,3" MinHeight="26" Click="Weight_Click" Margin="8,0,0,0"/>
+                            <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <Expander Template="{StaticResource SectionTemplate}" x:Name="TrainingParameters" Header="{l:Text Zh='训练参数', En='Training parameters'}" IsExpanded="True" Margin="0,0,0,9">
                             <UniformGrid Columns="3" Margin="0,5,0,0">
                                 <StackPanel Margin="0,0,14,0">

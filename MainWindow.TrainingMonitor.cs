@@ -42,7 +42,6 @@ public partial class MainWindow
 
     private void StartTrainingMonitor(int epochs)
     {
-        TrainSetupHeading.Text = T($"正在训练 · {project?.Name} · YOLOv8{ModelSize.SelectedItem}", $"Training · {project?.Name} · YOLOv8{ModelSize.SelectedItem}");
         TrainSetup.Visibility = Visibility.Collapsed;
         MonitorToggle.Visibility = Visibility.Visible;
         LiveCharts.Children.Clear();

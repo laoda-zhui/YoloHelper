@@ -1,8 +1,8 @@
-# YoloHelper v1.34.1 使用说明
+# YoloHelper v1.35.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
-YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、图片标注、数据集导出、模型训练、图片识别、窗口实时识别和摄像头实时识别。支持矩形框检测、实例分割、关键点和旋转框四种任务。训练后的 `.pt` 权重可导出为 ONNX。
+YoloHelper 是一个 Windows 图形化工具，可完成 YOLO 环境部署、图片标注、数据集导出、模型训练、图片识别、窗口实时识别和摄像头实时识别。支持矩形框检测、实例分割、关键点和旋转框四种任务。训练后的 `.pt` 权重可导出为 ONNX。
 
 ## 快速体验与离线环境
 
@@ -16,7 +16,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.34.1-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.34.1-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.34.1)
+1. 下载并运行 `YoloHelper-1.35.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.35.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.35.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -77,7 +77,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 如果软件无法从 GitHub 检查或下载更新，可以点击错误提示中的「下载 Watt Toolkit」，安装后开启 GitHub 加速，再回到 YoloHelper 重试。也可以按下面的步骤手动升级。[Watt Toolkit（Steam++）下载](https://steampp.net/download)
 
 1. 在能访问 GitHub 的电脑下载新版的 `YoloHelper-…-win-x64-setup.exe` 或便携 ZIP，再通过 U 盘或局域网传到目标电脑。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
-2. 关闭 YoloHelper 后运行安装包。如果当前 Windows 账户已有安装，向导会直接打开确认页，显示原目录、实际程序版本和安装包版本。安装包较新时点「升级」，同版可点「修复」以重建卸载入口和快捷方式，较旧时会阻止降级。如使用便携 ZIP，完整解压到一个新目录，再运行其中的 `YoloHelper\YoloHelper.exe`。解压得到的 Ultralytics 源码包可留在程序目录旁。
+2. 关闭 YoloHelper 后运行安装包。如果当前 Windows 账户已有安装，向导会直接打开确认页，显示原目录、实际程序版本和安装包版本。安装包较新时点「升级」，同版可点「修复」以重建卸载入口和快捷方式，较旧时会阻止降级。如使用便携 ZIP，完整解压到一个新目录，再运行其中的 `YoloHelper\YoloHelper.exe`。首次部署时按需下载 Ultralytics，已部署的兼容环境可继续使用。
 3. 确认新版「环境部署」显示原工作目录，再运行「环境检测」。新版可以继续使用原有项目、模型和 YOLO 环境。
 
 ### 反馈与建议
@@ -214,7 +214,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 1. 打开「训练模型」，选择项目和模型大小。初次使用可从 `n` 开始。`s`、`m`、`l`、`x` 依次增大，对计算资源的要求也随之提高。
 2. 至少准备两张标有目标的图片，供程序划分训练集与验证集。训练集需要覆盖所有要识别的类别。「训练参数」默认展开，推荐行会根据可用的已标注图片和负样本数量、模型大小及当前 CPU 或 GPU 更新。建议值供首次尝试参考，实际训练采用输入框中的值。
 3. 将鼠标停在每项参数旁的「?」上可查看说明。训练轮数表示完整遍历训练集的次数。图片尺寸是训练输入的缩放目标，须为 32 的正整数倍。批量大小表示每批处理的图片数，较大的批量会占用更多内存或显存。
-4. 点击「开始训练」，在日志区查看进度。目标检测 n 型号内置官方 yolov8n.pt。其他型号首次使用时从 GitHub 下载，失败后尝试 gh-proxy.org，均按官方 SHA-256 校验。也可提前将 [v8.4.0 官方权重](https://github.com/ultralytics/assets/releases/tag/v8.4.0) 按原文件名放到工作目录的 `weights` 文件夹中。新训练的权重位于项目的 `runs\<训练记录>\trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
+4. 点击「开始训练」，在日志区查看进度。矩形检测可选择 YOLOv8、YOLO11 或 YOLO26 的 n、s、m、l、x 规格。分割、姿态和旋转框使用 YOLOv8。切换选项不会联网。点击「下载权重」或首次开始训练时确认下载，包含 YOLOv8n 在内的所有权重均按需获取。本地校验通过后可离线复用。优先从 GitHub 下载，失败后尝试 gh-proxy.org，均按官方 SHA-256 校验。也可提前将 [v8.4.0 官方权重](https://github.com/ultralytics/assets/releases/tag/v8.4.0) 按原文件名放到工作目录的 `weights` 文件夹中。新训练的权重位于项目的 `runs\<训练记录>\trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
 5. 在「图片识别」选训练历史中的模型或本地 `.pt` 文件，再点「选择图片」和「开始识别」。默认仅预览。点击「识别结果」保存当前图或导出完整结果和报告。换图、切换模型或退出前请保存所需结果。
 
 手动选择 .pt 模型后会后台加载。连续识别单图可复用模型，切换模型或离开页面后释放。训练报告和删除模型位于「模型管理」，窗口和摄像头位于「更多识别」，另存图片位于「识别结果」。
@@ -263,4 +263,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.34.1 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.34.1)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.35.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.35.0)

@@ -10,6 +10,7 @@ namespace YoloStudio.Services;
 
 internal sealed record TrainingRun(string Project, YoloTask Task, string Size, DateTimeOffset FinishedAt, string Device, string WeightPath, string OutputDirectory)
 {
+    public string Family { get; init; } = "YOLOv8";
     public int? CompletedEpochs { get; init; }
 
     [JsonIgnore]
@@ -26,7 +27,7 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
         Title;
     [JsonIgnore] public string Title => string.IsNullOrWhiteSpace(Details?.Name) ? Architecture : Details.Name;
     [JsonIgnore] public string FavoriteAction => Details?.Favorite == true ? T("取消收藏", "Remove favorite") : T("收藏模型", "Add favorite");
-    [JsonIgnore] public string Architecture => Size == "custom" ? T("导入权重", "Imported weights") : $"YOLOv8{Size}";
+    [JsonIgnore] public string Architecture => Size == "custom" ? T("导入权重", "Imported weights") : $"{Family}{Size}";
 
     [JsonIgnore]
     public string DisplayName => $"{Project} · {TaskName(Task)} · {ModelLabel} · {FinishedAt.LocalDateTime:MM-dd HH:mm:ss}";
@@ -175,35 +176,18 @@ internal static partial class YoloRunner
     }
 
     // Older update helpers only accept the two Python scripts under Worker.
-    internal static async Task PrepareBundledWeightAsync(string root, CancellationToken ct)
-    {
-        var directory = Path.Combine(root, "weights", "bundled");
-        Directory.CreateDirectory(directory);
-        var target = Path.Combine(directory, "yolov8n.pt");
-        using var resource = typeof(YoloRunner).Assembly.GetManifestResourceStream("YoloHelper.yolov8n.pt")
-            ?? throw new InvalidDataException(T("内置权重缺失，请修复安装。", "Bundled weights missing. Repair the installation."));
-        if (File.Exists(target))
-        {
-            await using var current = File.OpenRead(target);
-            if (current.Length == resource.Length &&
-                Enumerable.SequenceEqual(await System.Security.Cryptography.SHA256.HashDataAsync(current, ct),
-                    await System.Security.Cryptography.SHA256.HashDataAsync(resource, ct))) return;
-            resource.Position = 0;
-        }
-        var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var stream = File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await resource.CopyToAsync(stream, ct);
-            File.Move(temporary, target, overwrite: true);
-        }
-        finally { File.Delete(temporary); }
-    }
-
     public static async Task<TrainingRun> TrainAsync(EnvironmentStatus environment, string device, AnnotationProject project,
         TrainingConfig config, string? initial, string? resumeJob, Action<string> log, Action<int, int, double, TrainingMetrics?> progress, CancellationToken ct)
     {
         string size = config.Size;
+        string? pretrained = null;
+        if (resumeJob is null && initial is null)
+        {
+            var weights = new ModelWeights(environment.Root, config.Family, size, project.Task);
+            pretrained = await weights.FindAsync(ct).ConfigureAwait(false)
+                ?? throw new InvalidDataException(T("请先下载并校验所选模型。", "Download and verify the selected model first."));
+            log(T($"已校验 {weights.Filename}", $"Verified {weights.Filename}"));
+        }
         var job = resumeJob ?? Path.Combine(project.DirectoryPath, "runs", NewId());
         var yaml = Path.Combine(job, "dataset", "data.yaml");
         if (resumeJob is null)
@@ -214,8 +198,6 @@ internal static partial class YoloRunner
                 $"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。",
                 $"Training images: {dataset.TrainCount}, validation images: {dataset.ValidationCount}, pending labels: {dataset.PendingCount}."));
             TrainingConfig.Save(job, config);
-            if (initial is null && project.Task == YoloTask.Detect && size == "n")
-                await PrepareBundledWeightAsync(environment.Root, ct).ConfigureAwait(false);
         }
         else if (!File.Exists(yaml) || File.Exists(Path.Combine(job, "history.json")))
             throw new InvalidOperationException(T("原训练数据集缺失或训练已完成。", "Original dataset missing or training already completed."));
@@ -223,7 +205,7 @@ internal static partial class YoloRunner
         var arguments = new List<string>
         {
             "train", "--task", project.Task.ToString().ToLowerInvariant(), "--size", size,
-            "--cache", Path.Combine(environment.Root, "weights"), "--data", yaml,
+            "--data", yaml,
             "--epochs", config.Epochs.ToString(CultureInfo.InvariantCulture), "--imgsz", config.ImageSize.ToString(CultureInfo.InvariantCulture),
             "--batch", config.Batch.ToString(CultureInfo.InvariantCulture), "--device", device, "--output", output
         };
@@ -231,6 +213,7 @@ internal static partial class YoloRunner
             "--patience", config.Patience.ToString(CultureInfo.InvariantCulture)]);
         if (resumeJob is not null) arguments.Add("--resume");
         else if (initial is not null) arguments.AddRange(["--initial", initial]);
+        else arguments.AddRange(["--pretrained", pretrained!]);
         if (config.Augmentation.Options is { } options)
             arguments.AddRange(["--augmentation", JsonSerializer.Serialize(options)]);
         if (project.Task == YoloTask.Pose && !project.KeypointNames.SequenceEqual(ProjectStore.CocoKeypointNames))
@@ -241,11 +224,11 @@ internal static partial class YoloRunner
         var weight = Path.Combine(output, "weights", "best.pt");
         if (!File.Exists(weight) || !string.Equals(weight, result.GetProperty("output").GetString(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(T("训练结果里没有可用的 best.pt。", "The training results contain no usable best.pt file."));
-        if (config.Imported) size = result.GetProperty("scale").GetString() is "n" or "s" or "m" or "l" or "x"
-            ? result.GetProperty("scale").GetString()! : "custom";
+        if (config.Imported) size = "custom";
         var run = new TrainingRun(project.Name, project.Task, size, DateTimeOffset.Now, device, weight, job)
         {
             ProjectDirectory = project.DirectoryPath,
+            Family = config.Imported ? "custom" : config.Family,
             CompletedEpochs = result.GetProperty("completed").GetInt32(),
             BestCheckpointMetrics = result.TryGetProperty("bestMetrics", out var metrics)
                 ? metrics.Deserialize<Dictionary<string, double>>() : null

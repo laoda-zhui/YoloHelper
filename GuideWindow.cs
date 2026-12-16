@@ -101,7 +101,7 @@ internal sealed class GuideWindow : DialogWindow
             T("也可使用标注页的「截图」菜单。点旁边的「截图热键」可分别改绑。拖选时按 Esc 取消。", "You can also use the Capture menu on the Annotation page. Select Hotkeys to change either shortcut. Press Esc to cancel a region capture."));
 
         AddSection(sections, T("训练模型和识别图片", "Train a model and predict on an image"),
-            T("在「训练模型」选择标注项目和模型大小，确认每个类别有训练样本，并保留足够的图片用于验证。点击「开始训练」，目标检测 n 型号已内置权重，其他型号可提前将官方权重放入工作目录的 weights 文件夹。", "On the Model training page, choose a project and model size. Include samples for each class and enough images for validation. Select Start training. YOLOv8n detection weights are bundled. For other models, place official weights in the workspace weights folder or download on first use."),
+            T("在「训练模型」选择项目、模型版本和大小。矩形检测支持 YOLOv8、YOLO11 和 YOLO26。点击「下载权重」仅下载当前规格，也可在首次训练时确认下载。", "Choose a project, model family and size. Detection supports YOLOv8, YOLO11 and YOLO26. Download only the selected weights now or confirm on first use."),
             T("训练参数默认展开。起步建议会随已准备的图片数量、模型大小和计算设备变化。将鼠标移到「?」上查看参数含义，再按需要填写。",
                 "Training parameters are expanded by default. Suggested values depend on the number of prepared images, model size, and compute device. Hover over a question mark for an explanation, then enter the values you want to use."),
             T("点击星星收藏，勾选「只看收藏」筛选。右键模型可操作，拖动模型排序，拖动竖线调宽。详情页可设为最佳，在备注区编辑名称和备注。选择「模型对比」对照两次训练的曲线和末轮指标，或在同一张图上测试两个模型。", "Star models and filter favorites. Right-click for actions, drag to reorder, or drag dividers to resize. Mark it best in Details or edit the name and notes in Notes. Compare models overlays curves, shows final metrics and tests two models on one image."),

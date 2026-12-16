@@ -6,7 +6,6 @@ param(
     [string]$EnglishReleaseNotesPath,
     [string]$Dotnet,
     [string]$GitHubCli,
-    [string]$UltralyticsArchive,
     [string]$InnoSetupCompiler,
     [switch]$BuildOnly
 )
@@ -298,7 +297,6 @@ if (Test-Path -LiteralPath $directory) {
     $stage = [IO.Directory]::CreateDirectory((Join-Path $parent ".$version-$([Guid]::NewGuid().ToString('N')).tmp")).FullName
     try {
         $package = @{ Version = $version; ReleaseDirectory = $stage; Dotnet = $Dotnet }
-        if ($UltralyticsArchive) { $package['UltralyticsArchive'] = $UltralyticsArchive }
         & (Join-Path $PSScriptRoot 'New-PortablePackage.ps1') @package | Out-Host
         $zipPath = Join-Path $stage $zipName
         & (Join-Path $PSScriptRoot 'Invoke-DevTask.ps1') -Kind Build -Task {

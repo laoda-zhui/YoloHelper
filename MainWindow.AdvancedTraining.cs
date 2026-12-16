@@ -20,6 +20,8 @@ public partial class MainWindow
         config = project == null ? new() : TrainingConfig.Read(project.DirectoryPath) ?? new();
         initialWeight = null;
         completionAction = 0;
+        ModelFamily.ItemsSource = project?.Task == YoloTask.Detect ? ModelWeights.Families : new[] { "YOLOv8" };
+        ModelFamily.SelectedItem = project?.Task == YoloTask.Detect ? config.Family : "YOLOv8";
         ModelSize.SelectedItem = config.Size;
         Epochs.Text = config.Epochs.ToString();
         ImageSize.Text = config.ImageSize.ToString();
@@ -33,6 +35,7 @@ public partial class MainWindow
     {
         if (restoring || project is null || !Directory.Exists(project.DirectoryPath)) return;
         config = config with {
+            Family = ModelFamily.SelectedItem as string ?? "YOLOv8",
             Size = ModelSize.SelectedItem as string ?? "n",
             Epochs = int.TryParse(Epochs.Text,out int n) && n>0 ? n : config.Epochs,
             ImageSize = int.TryParse(ImageSize.Text,out int s) && s>0 && s%32==0 ? s : config.ImageSize,
@@ -45,7 +48,7 @@ public partial class MainWindow
 
     private void RefreshAdvanced()
     {
-        ModelSize.IsEnabled = initialWeight == null;
+        RefreshWeightChoice();
         ModelHint.Visibility = initialWeight == null ? Visibility.Visible : Visibility.Collapsed;
         var summary = new List<string>();
         if (initialWeight != null) summary.Add(T("初始权重 ","Initial weights ") + Path.GetFileName(initialWeight));
@@ -133,7 +136,7 @@ public partial class MainWindow
             var list=new ComboBox { Margin=new Thickness(0,14,0,16) };
             foreach(var (job,c) in jobs)
             {
-                var label=c.Imported ? T("导入权重","Imported") : $"YOLOv8{c.Size}";
+                var label=c.Imported ? T("导入权重","Imported") : $"{c.Family}{c.Size}";
                 var updated=File.GetLastWriteTime(Path.Combine(job,"trained","results.csv"));
                 list.Items.Add($"{updated:g} · {label} · {c.Epochs} {T("轮","epochs")} · {Path.GetFileName(job)[^Math.Min(6,Path.GetFileName(job).Length)..]}");
             }

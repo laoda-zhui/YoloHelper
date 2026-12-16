@@ -11,7 +11,7 @@ namespace YoloStudio;
 
 internal sealed record TrainingConfig(string Size = "n", int Epochs = 10, int ImageSize = 640, int Batch = 4,
     int Patience = 100, string Optimizer = "auto", double LearningRate = .01, int Profile = 0,
-    IReadOnlyDictionary<string,double>? Values = null, bool Imported = false)
+    IReadOnlyDictionary<string,double>? Values = null, bool Imported = false, string Family = "YOLOv8")
 {
     [JsonIgnore]
     internal AugmentationProfile Augmentation => new(AugmentationDialog.Names[Profile], Values);
@@ -23,7 +23,7 @@ internal sealed record TrainingConfig(string Size = "n", int Epochs = 10, int Im
             var path = Path.Combine(directory,"training.json");
             if (!File.Exists(path)) return null;
             var c = JsonSerializer.Deserialize<TrainingConfig>(File.ReadAllText(path));
-            if (c is not { Size: "n" or "s" or "m" or "l" or "x", Epochs: >0, ImageSize: >=32, Batch: >0,
+            if (c is not { Family: "YOLOv8" or "YOLO11" or "YOLO26", Size: "n" or "s" or "m" or "l" or "x", Epochs: >0, ImageSize: >=32, Batch: >0,
                 Patience: >=0, Optimizer: "auto" or "SGD" or "Adam" or "AdamW", LearningRate: >0 and <=1, Profile: >=0 and <=4 }
                 || c.ImageSize % 32 != 0) return null;
             string[] keys = ["degrees","translate","scale","fliplr","flipud","hsv_h","hsv_s","hsv_v","mosaic","mixup"];

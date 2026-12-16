@@ -2,14 +2,14 @@
 
 [简体中文](README.zh-CN.md) · [English](README.en.md)
 
-YoloHelper 是一个 Windows 图形化工具，支持部署 YOLOv8 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片、窗口和摄像头识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
+YoloHelper 是一个 Windows 图形化工具，支持部署 YOLO 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片、窗口和摄像头识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
 Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
 
 ## 快速开始
 
 - **安装版**。运行 `YoloHelper-…-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也会在开始菜单添加入口。软件目录中的 `Uninstall YoloHelper` 默认保留项目，也可选择同时删除项目、数据集和训练模型。[卸载说明](USER_GUIDE.md#卸载)
-- **便携版**。完整解压 `YoloHelper-…-win-x64.zip` 后运行 `YoloHelper\YoloHelper.exe`。保留与应用目录并列的 `ultralytics-8.4.230.zip`，部署时可直接使用。
+- **便携版**。完整解压 `YoloHelper-…-win-x64.zip` 后运行 `YoloHelper\YoloHelper.exe`。环境部署时按需下载 Ultralytics。矩形检测可选 YOLOv8、YOLO11 或 YOLO26，仅下载所选规格的权重。
 
 [环境部署](#环境部署) · [项目管理](#项目管理) · [数据标注](#数据标注) · [训练模型](#训练模型) · [图片识别](#图片识别) · [设置](#设置) · [应用内操作说明](#应用内操作说明)
 

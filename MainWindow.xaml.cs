@@ -16,7 +16,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
+    private enum Activity { None, Weights, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -85,6 +85,8 @@ public partial class MainWindow : Window
         ModelSize.SelectedIndex = 0;
         foreach (var field in new[] { Epochs, Batch, ImageSize }) field.LostFocus += SaveTraining;
         ModelSize.SelectionChanged += SaveTraining;
+        ModelFamily.SelectionChanged += SaveTraining;
+        ModelFamily.SelectionChanged += ModelSize_Changed;
         CpuCheck.IsChecked = settings.ForceCpu;
         SourceInitialized += (_, _) =>
         {
@@ -269,7 +271,7 @@ public partial class MainWindow : Window
             }
             if (showResult)
                 LogDeploy(result is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}")
-                    : service.Issue?.Title ?? T("未找到兼容的 YOLOv8 环境。", "No compatible YOLOv8 environment was found."));
+                    : service.Issue?.Title ?? T("未找到兼容的 YOLO 环境。", "No compatible YOLO environment was found."));
             StatusLine.Text = "";
             completed = true;
         }, showError: showResult);
@@ -553,6 +555,7 @@ public partial class MainWindow : Window
     private void ModelSize_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (ModelHint is null) return;
+        RefreshWeightChoice();
         ModelHint.Text = (ModelSize.SelectedItem as string) switch
         {
             "s" => T("轻量应用。在训练速度和模型容量之间取平衡。", "For lightweight applications. Balances training speed and model capacity."),
@@ -612,8 +615,8 @@ public partial class MainWindow : Window
         int batch = new[] { 8, 4, 2, 1 }.First(value => value <= Math.Min(maxBatch, estimatedTrainCount));
         string device = cpu ? "CPU" : "CUDA";
         TrainingRecommendation.Text = T(
-            $"起步建议 · {prepared} 张就绪 · {device} · YOLOv8{variant}   {epochs} 轮 / {imageSize} px / 批量 {batch}",
-            $"Starting point · {prepared} images ready · {device} · YOLOv8{variant}   {epochs} epochs / {imageSize} px / batch {batch}");
+            $"起步建议 · {prepared} 张就绪 · {device} · {ModelFamily.SelectedItem}{variant}   {epochs} 轮 / {imageSize} px / 批量 {batch}",
+            $"Starting point · {prepared} images ready · {device} · {ModelFamily.SelectedItem}{variant}   {epochs} epochs / {imageSize} px / batch {batch}");
     }
 
     private AugmentationProfile CurrentAugmentation => config.Augmentation;
@@ -667,7 +670,10 @@ public partial class MainWindow : Window
         }
         if (!alreadyChecked && !CheckDataset(selected, true)) return;
         SaveTraining();
-        await RunTrainingAsync(config with { Imported = initialWeight != null }, null);
+        var job = config with { Imported = initialWeight != null };
+        if (!job.Imported && !await PrepareSelectedAsync(true)) return;
+        if (project == selected && environment == installed && !closeAfterOperation)
+            await RunTrainingAsync(job, null);
     }
 
     private async Task RunTrainingAsync(TrainingConfig job, string? resume)
@@ -687,8 +693,8 @@ public partial class MainWindow : Window
         await DoAsync(Activity.Train, async ct =>
         {
             StartTrainingMonitor(epochs);
-            TrainSetupHeading.Text = $"{selected.Name} · " + (resume != null ? T("断点续训","Resuming") :
-                job.Imported ? T("增量训练","Fine-tuning") : $"YOLOv8{job.Size}");
+            TrainSetupHeading.Text = $"{selected.Name} · " + (resume != null ? T("断点续训","Resuming") + " · " + (job.Imported ? T("导入权重","Imported") : job.Family + job.Size) :
+                job.Imported ? T("增量训练","Fine-tuning") : $"{job.Family}{job.Size}");
             var run = await YoloRunner.TrainAsync(installed, device, selected, job, initialWeight, resume, LogTrain, (done, total, seconds, metrics) =>
             {
                 _ = Dispatcher.InvokeAsync(() =>
@@ -930,7 +936,7 @@ public partial class MainWindow : Window
         bool canStart = current switch
         {
             Activity.Predict or Activity.LivePredict or Activity.CameraPredict => CanStartPrediction,
-            Activity.Train => CanStartTraining,
+            Activity.Train or Activity.Weights => CanStartTraining,
             _ => !IsBusy
         };
         if (!canStart || closeAfterOperation) return;
@@ -957,6 +963,7 @@ public partial class MainWindow : Window
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
             Activity.ImportDataset => T("正在导入数据集。", "Importing the dataset."),
             Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
+            Activity.Weights => T("正在准备模型权重。", "Preparing model weights."),
             Activity.Train => T("正在训练模型。", "Training the model."),
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
             Activity.DeleteProject => T("正在删除项目文件…", "Deleting project files…"),
@@ -976,6 +983,7 @@ public partial class MainWindow : Window
             if (!prediction || operation is null) StatusLine.Text = T("操作已取消。", "Operation canceled.");
             if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署已取消", "Installation canceled"), (int)DeployProgress.Value);
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测已取消", "Check canceled"), showBar: false);
+            if (current == Activity.Weights) TrainDetails.Text = T("模型准备已取消。", "Model preparation canceled.");
             if (current == Activity.Train) TrainDetails.Text = T("训练已停止。", "Training stopped.");
             if (current == Activity.Predict) PredictDetails.Text = T("识别已停止。", "Prediction stopped.");
             if (current == Activity.ExportOnnx) TrainDetails.Text = T("ONNX 导出已取消。", "ONNX export canceled.");
@@ -992,6 +1000,7 @@ public partial class MainWindow : Window
             if (current is Activity.Deploy or Activity.Verify) LogDeploy(error.Message);
             if (current == Activity.Deploy) ShowEnvironmentProgress(T("部署失败，请查看日志", "Installation failed. Check the log."), (int)DeployProgress.Value);
             if (current == Activity.Verify) ShowEnvironmentProgress(T("检测失败，请查看日志", "Check failed. See the log."), showBar: false);
+            if (current == Activity.Weights) { LogTrain(error.Message); TrainDetails.Text = T("模型准备失败，请重试。", "Model preparation failed. Retry."); }
             if (current == Activity.Train) { ShowCurves(false); LogTrain(error.Message); TrainDetails.Text = T("训练失败，请查看日志。", "Training failed. Check the log."); }
             if (current == Activity.Predict) PredictDetails.Text = T("识别失败，请检查模型和输入文件。", "Prediction failed. Check the model and input files.");
             if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
@@ -1013,6 +1022,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            if (current == Activity.Weights) TrainSetup.IsEnabled = true;
             if (current == Activity.Train) StopTrainingMonitor();
             if (prediction)
             {
@@ -1073,7 +1083,8 @@ public partial class MainWindow : Window
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = predictionReady;
-        StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx;
+        StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx or Activity.Weights;
+        RefreshWeightChoice();
         bool predictionCanStop = predictionOperation is not null;
         StopPredict.Content = predictionCanStop || lastLiveOptions is null
             ? T("停止", "Stop")

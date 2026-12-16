@@ -3,8 +3,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version,
     [Parameter(Mandatory)][string]$ReleaseDirectory,
-    [string]$Dotnet = 'dotnet',
-    [string]$UltralyticsArchive
+    [string]$Dotnet = 'dotnet'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,39 +16,6 @@ $release = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.G
 $zipName = "YoloHelper-$projectVersion-win-x64.zip"
 $zipPath = Join-Path $release $zipName
 if ([IO.File]::Exists($zipPath)) { throw "Release ZIP already exists at $zipPath." }
-
-$environment = Get-Content -LiteralPath (Join-Path $repo 'Services/EnvironmentService.cs') -Raw
-$upstreamVersion = [regex]::Match($environment, 'const string UltralyticsVersion = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
-$upstreamHash = [regex]::Match($environment, 'const string ArchiveHash = "([0-9a-f]{64})"').Groups[1].Value
-if (!$upstreamVersion -or !$upstreamHash) { throw 'Could not read the pinned Ultralytics version and SHA-256.' }
-$upstreamName = "ultralytics-$upstreamVersion.zip"
-$cache = Join-Path (Split-Path -Parent $release) 'downloads' $upstreamName
-function Test-UpstreamArchive([string]$Path) {
-    (Test-Path -LiteralPath $Path -PathType Leaf) -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ieq $upstreamHash
-}
-
-if ($UltralyticsArchive) {
-    $upstream = (Get-Item -LiteralPath $UltralyticsArchive).FullName
-    if (!(Test-UpstreamArchive $upstream)) { throw "Ultralytics archive SHA-256 mismatch at $upstream." }
-} else {
-    $upstream = @($release, $repo, (Split-Path -Parent $repo)) |
-        ForEach-Object { Join-Path $_ $upstreamName } |
-        Where-Object { Test-UpstreamArchive $_ } | Select-Object -First 1
-    if (!$upstream) {
-        if (!(Test-UpstreamArchive $cache)) {
-            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $cache))
-            $download = "$cache.$([Guid]::NewGuid().ToString('N')).partial"
-            try {
-                Write-Host "Downloading $upstreamName"
-                Invoke-WebRequest -Uri "https://codeload.github.com/ultralytics/ultralytics/zip/refs/tags/v$upstreamVersion" `
-                    -OutFile $download -TimeoutSec 90 -MaximumRetryCount 2 -RetryIntervalSec 2
-                if (!(Test-UpstreamArchive $download)) { throw 'Downloaded Ultralytics archive SHA-256 mismatch.' }
-                [IO.File]::Move($download, $cache, $true)
-            } finally { [IO.File]::Delete($download) }
-        }
-        $upstream = $cache
-    }
-}
 
 $partial = "$zipPath.$([Guid]::NewGuid().ToString('N')).partial"
 function New-PortableArchive([string]$stage) {
@@ -87,7 +53,7 @@ https://github.com/laoda-zhui/YoloHelper/tree/$Version
 https://github.com/laoda-zhui/YoloHelper/archive/refs/tags/$Version.zip
 
 See YoloHelper-LICENSE.txt and YoloHelper-THIRD-PARTY-NOTICES.txt in this folder.
-The accompanying Ultralytics $upstreamVersion archive contains its upstream source and license.
+Ultralytics and pretrained models are downloaded on demand.
 "@
     [IO.File]::WriteAllText((Join-Path $licenseDirectory 'YoloHelper-SOURCE.txt'), $sourceInfo)
     foreach ($name in $licenses.Keys) {
@@ -109,6 +75,7 @@ The accompanying Ultralytics $upstreamVersion archive contains its upstream sour
     try {
         foreach ($file in (Get-ChildItem -LiteralPath $app -Recurse -File | Sort-Object FullName)) {
             if ($file.Extension -in '.pdb', '.pyc') { continue }
+            if ($file.Extension -eq '.pt' -or $file.Name -like 'ultralytics-*.zip') { throw "Unexpected offline asset: $file" }
             $relative = [IO.Path]::GetRelativePath($app, $file.FullName).Replace('\', '/')
             if ($relative.StartsWith('Worker/') -and $relative -notin 'Worker/runner.py','Worker/auto_annotation.py') {
                 throw "Older update helpers reject this Worker file: $relative"
@@ -118,16 +85,6 @@ The accompanying Ultralytics $upstreamVersion archive contains its upstream sour
             if ($relative -cnotmatch '^[a-zA-Z0-9._/-]+$') { throw "Invalid portable file path $relative." }
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "YoloHelper/$relative")
         }
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-            $archive, $upstream, $upstreamName, [IO.Compression.CompressionLevel]::NoCompression)
-    } finally { $archive.Dispose() }
-    $archive = [IO.Compression.ZipFile]::OpenRead($partial)
-    try {
-        $upstreamEntry = $archive.GetEntry($upstreamName).Open()
-        try {
-            $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($upstreamEntry))
-            if ($hash -ine $upstreamHash) { throw 'Packed Ultralytics archive SHA-256 mismatch.' }
-        } finally { $upstreamEntry.Dispose() }
     } finally { $archive.Dispose() }
     [IO.File]::Move($partial, $zipPath)
     $zipPath

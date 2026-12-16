@@ -911,17 +911,6 @@ public sealed partial class EnvironmentService
 
         await DownloadWithFallbackAsync($"https://gh-proxy.org/{OfficialArchive}", OfficialArchiveDownload, cache, ArchiveHash, log, ct, progress);
 
-        if (!File.Exists(sibling))
-        {
-            try
-            {
-                File.Copy(cache, sibling);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                log(T($"源码包已保存在 {cache} · {error.Message}", $"Source archive saved to {cache} · {error.Message}"));
-            }
-        }
         return cache;
     }
 

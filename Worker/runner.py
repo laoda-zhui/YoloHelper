@@ -6,12 +6,9 @@ from contextlib import ExitStack, nullcontext
 import json
 import math
 import os
-import hashlib
 import shutil
-from http.client import HTTPException
 import sys
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 os.environ['ULTRALYTICS_SAFE_LOAD'] = '1'
 os.environ['YOLO_AUTOINSTALL'] = 'false'
@@ -34,67 +31,6 @@ EVENT_PREFIX = 'YOLO_STUDIO_EVENT '
 
 def emit(kind, **values):
     print(EVENT_PREFIX + json.dumps({'kind': kind, **values}, ensure_ascii=False), flush=True)
-
-
-def cached_weight(task, size, cache):
-    filename = f'yolov8{size}{TASK_SUFFIX[task]}.pt'
-    expected = json.loads((Path(__file__).resolve().parent.parent / 'YoloHelper.weights.json').read_text(encoding='utf-8'))[filename]
-    cache.mkdir(parents=True, exist_ok=True)
-    weight = cache / filename
-
-    def verified(path):
-        if not path.is_file():
-            return False
-        digest = hashlib.sha256()
-        with path.open('rb') as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-                digest.update(chunk)
-        return digest.hexdigest() == expected
-
-    if verified(weight):
-        return weight
-    if weight.exists():
-        emit('state', message=translate(f'{weight} 与官方权重不符，保留原文件。',
-                                        f'{weight} differs from the official weights. Keeping the original.'))
-        weight = cache / 'v8.4.0' / filename
-        weight.parent.mkdir(exist_ok=True)
-        if verified(weight):
-            return weight
-    bundled = cache / "bundled" / filename
-    if verified(bundled):
-        emit('state', message=translate(f'使用内置权重 {filename}', f'Using bundled weights {filename}'))
-        return bundled
-
-    official = f'https://github.com/ultralytics/assets/releases/download/v8.4.0/{filename}'
-    download = weight.with_suffix('.pt.part')
-    for source, url in [('GitHub', official), ('gh-proxy.org', 'https://gh-proxy.org/' + official)]:
-        emit('state', message=translate(f'正在下载 {filename} · {source}', f'Downloading {filename} · {source}'))
-        try:
-            with urlopen(Request(url, headers={'User-Agent': 'YoloHelper'}), timeout=20) as response:
-                total = int(response.headers.get('Content-Length') or 0)
-                received, last = 0, 0
-                with download.open('wb') as output:
-                    while chunk := response.read(512 * 1024):
-                        received += len(chunk)
-                        if received > 256 * 1024 * 1024:
-                            raise ValueError(translate('文件过大', 'Unexpected file size'))
-                        output.write(chunk)
-                        step = received * 10 // total if total else received // (5 * 1024 * 1024)
-                        if step > last:
-                            last = step
-                            progress = f'{step * 10}%' if total else f'{received / 1048576:.1f} MiB'
-                            emit('state', message=f'{filename} · {progress}')
-            if not verified(download):
-                raise ValueError(translate('权重 SHA-256 校验失败', 'Weight SHA-256 mismatch'))
-            os.replace(download, weight)
-            return weight
-        except (OSError, HTTPException, ValueError) as error:
-            emit('state', message=f'{source} · {error}')
-        finally:
-            download.unlink(missing_ok=True)
-    raise SystemExit(translate(
-        f'无法下载或校验 {filename}。请检查网络，或将官方文件放到 {weight} 后重新训练。下载地址 {official}',
-        f'Could not download or verify {filename}. Check your connection or save the official file to {weight} and retry. {official}'))
 
 
 def augmentation_options(args):
@@ -120,7 +56,7 @@ def train(args):
          ' '.join(f'{k}={v}' for k, v in options.items()))
     last = args.output / 'weights' / 'last.pt'
     backup = last.with_name('resume.pt')
-    weight = last if args.resume else args.initial or cached_weight(args.task, args.size, args.cache)
+    weight = last if args.resume else args.initial or args.pretrained
     try:
         model = load_model(weight)
     except Exception:
@@ -544,14 +480,15 @@ def main():
     training = commands.add_parser('train')
     training.add_argument('--task', choices=TASK_SUFFIX, required=True)
     training.add_argument('--size', choices=tuple('nsmlx'), required=True)
-    training.add_argument('--cache', type=Path, required=True)
+    source = training.add_mutually_exclusive_group(required=True)
+    source.add_argument('--pretrained', type=Path)
+    source.add_argument('--initial', type=Path)
+    source.add_argument('--resume', action='store_true')
     training.add_argument('--data', type=Path, required=True)
     training.add_argument('--epochs', type=int, required=True)
     training.add_argument('--imgsz', type=int, required=True)
     training.add_argument('--batch', type=int, required=True)
     training.add_argument('--augmentation')
-    training.add_argument('--initial', type=Path)
-    training.add_argument('--resume', action='store_true')
     training.add_argument('--patience', type=int, default=100)
     training.add_argument('--optimizer', choices=['auto', 'SGD', 'Adam', 'AdamW'], default='auto')
     training.add_argument('--lr', type=float, default=0.01)

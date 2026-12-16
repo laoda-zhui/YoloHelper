@@ -7,12 +7,6 @@ media retain their respective rights.
 
 Bundled with the official Windows distributions / 随 Windows 版本分发
 
-- Ultralytics YOLOv8n detection weights (yolov8n.pt), GNU AGPL v3.
-  https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8n.pt
-  https://github.com/ultralytics/assets/blob/main/LICENSE
-- Ultralytics v8.4.230: GNU AGPL v3. The bundled ultralytics-8.4.230.zip
-  contains the upstream source and license. Read LICENSE inside that archive.
-  https://github.com/ultralytics/ultralytics/tree/v8.4.230
 - .NET, WPF and Windows Forms: MIT and applicable third-party notices.
   See dotnet-runtime-LICENSE.txt, dotnet-runtime-THIRD-PARTY-NOTICES.txt
   and windowsdesktop-runtime-LICENSE.txt in the licenses folder.
@@ -40,6 +34,9 @@ Bundled with the official Windows distributions / 随 Windows 版本分发
   https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/blob/master/LICENSE
 
 Downloaded as needed / 按需下载
+
+- Ultralytics v8.4.230: GNU AGPL v3.
+  https://github.com/ultralytics/ultralytics/tree/v8.4.230
 
 - Ultralytics official pretrained YOLO weights: GNU AGPL v3 terms provided
   by Ultralytics. Consult upstream licensing when redistributing weights.

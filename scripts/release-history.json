@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.35.0",
+    "notes": "- 矩形检测支持 YOLOv8、YOLO11 和 YOLO26，按项目记住版本和规格。其他任务沿用 YOLOv8。\n- 移除内置 YOLOv8n 和 Ultralytics ZIP。部署时按需获取依赖，训练页仅下载所选权重，校验后可离线复用。",
+    "notes_en": "- Choose YOLOv8, YOLO11 or YOLO26 for detection. Family and size are saved per project. Other tasks keep YOLOv8.\n- Removed bundled YOLOv8n and the Ultralytics archive. Setup fetches dependencies on demand. Download and verify only the selected weights, then reuse them offline."
+  },
+  {
     "version": "v1.34.1",
     "notes": "修复「自动标注」等主按钮圆角内侧的浅色细线，悬停高亮覆盖完整按钮。",
     "notes_en": "Fixed faint seams inside rounded primary buttons such as Auto-label. Hover highlights now cover the full button."
