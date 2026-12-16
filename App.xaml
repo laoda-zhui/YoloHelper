@@ -270,13 +270,14 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonSurface" CornerRadius="{DynamicResource ButtonRadius}" BorderThickness="1"
-                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
-                            <Grid>
-                                <Border x:Name="Highlight" Background="{TemplateBinding Foreground}" CornerRadius="{DynamicResource ButtonRadius}" Opacity="0"/>
+                        <!-- Draw the fill as one continuous shape. Outlines never cut into it. -->
+                        <Grid x:Name="ButtonSurface">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonRadius}"/>
+                            <Border x:Name="Highlight" Background="{TemplateBinding Foreground}" CornerRadius="{DynamicResource ButtonRadius}" Opacity="0" IsHitTestVisible="False"/>
+                            <Border x:Name="Outline" CornerRadius="{DynamicResource ButtonRadius}" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
                                 <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                            </Grid>
-                        </Border>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions>
@@ -292,7 +293,7 @@
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonSurface" Property="Opacity" Value="0.66" /></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.48" /></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -301,7 +302,6 @@
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryInk}" />
             <Setter Property="Background" Value="{DynamicResource Accent}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style x:Key="ReviewAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -311,19 +311,21 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <ContentPresenter VerticalAlignment="Center"/>
-                            </DockPanel>
+                        <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <Border x:Name="Outline" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                    <ContentPresenter VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Outline" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
 
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Outline" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.78"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -337,7 +339,6 @@
         </Style>
         <Style x:Key="ReviewPrimary" TargetType="Button" BasedOn="{StaticResource ReviewAction}">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryInk}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Style.Triggers>
