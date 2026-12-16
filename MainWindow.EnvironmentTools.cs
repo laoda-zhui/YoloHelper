@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Automation;
 using Microsoft.Win32;
 using YoloStudio.Services;
 
@@ -6,6 +8,55 @@ namespace YoloStudio;
 
 public partial class MainWindow
 {
+    private void RefreshModelChecks(bool checking)
+    {
+        if (FamilyChecks.Children.Count == 0)
+            foreach (var family in ModelWeights.Families)
+                FamilyChecks.Children.Add(new Border
+                {
+                    Tag = family, Margin = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(5),
+                    Padding = new Thickness(0, 5, 0, 5),
+                    Child = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }
+                });
+
+        var checks = checking ? null : environment?.Checks;
+        string device = CurrentDevice;
+        CheckDevice.Text = checking ? T("检测中…", "Checking…") : checks == null ? T("待检测", "Not tested")
+            : (device == "cpu" ? "CPU" : $"CUDA {device}") + " · n";
+        foreach (Border badge in FamilyChecks.Children)
+        {
+            var family = (string)badge.Tag;
+            var error = checks?.Error(device, family);
+            var label = (TextBlock)badge.Child;
+            label.Text = (error switch { null => "–", "" => "✓", _ => "!" }) + "  " + family;
+            label.SetResourceReference(ForegroundProperty, error switch { null => "Muted", "" => "SuccessInk", _ => "Warning" });
+            badge.SetResourceReference(BackgroundProperty, error switch { null => "Canvas", "" => "SuccessSurface", _ => "WarningSurface" });
+            string detail = error switch
+            {
+                null => checking ? T("正在检测环境", "Checking environment") : T("点击「环境检测」验证模型。", "Select Check environment to test models."),
+                "" => T("已通过前向与反向计算。未下载权重。", "Forward and backward passes succeeded. No weight download required."),
+                _ => error
+            };
+            badge.ToolTip = checks == null ? detail : $"{family}n · {DeviceName(device)}\n{detail}";
+            AutomationProperties.SetName(badge, $"{family} · {detail}");
+        }
+    }
+
+    private bool CheckTrainingFamily(TrainingConfig job)
+    {
+        if (job.Imported || project?.Task != Data.YoloTask.Detect || environment?.Checks is not { } checks) return true;
+        var device = CurrentDevice;
+        var error = checks.Error(device, job.Family);
+        if (error == "") return true;
+        var tip = device != "cpu" && checks.Error("cpu", job.Family) == ""
+            ? T("CPU 已通过检测。可以在环境部署页勾选使用 CPU，或释放显存后重新检测。", "CPU passed. Select CPU in Environment setup or free GPU memory and check again.")
+            : T("请重新检测，或在环境部署页修复或切换环境。", "Run the check again, repair the managed environment or choose another interpreter.");
+        if (MessageDialog.Confirm(this, T("模型兼容性检查未通过", "Model compatibility check failed"),
+            $"{job.Family}n · {DeviceName(device)}\n{tip}\n\n{error}", T("查看环境", "Environment setup")))
+            Navigate("deploy");
+        return false;
+    }
+
     private static string Advice(string message)
     {
         string s = message.ToLowerInvariant();
@@ -37,6 +88,8 @@ public partial class MainWindow
             string report = $"YoloHelper {UpdateService.CurrentVersion} · {DateTime.Now:g}\n\n{check}\n\nPython · {path}\n" +
                 T($"计算设备 · {(environment == null ? "—" : DeviceName(CurrentDevice))}\n工作目录 · {settings.Root}\n可用空间 · {space}",
                   $"Compute · {(environment == null ? "—" : DeviceName(CurrentDevice))}\nWorkspace · {settings.Root}\nFree space · {space}");
+            if (environment?.Checks is { } checks) report += "\n\n" + checks.Report(environment.Device);
+            if (environment?.DriverAdvice is { } advice) report += "\n\n" + advice;
             var tip = Advice(DeployLog.Text);
             if (environment == null && tip.Length > 0) report += "\n\n" + tip;
             if (!MessageDialog.Confirm(this,title,report,T("保存报告", "Save report"),T("关闭", "Close"))) return;
@@ -113,7 +166,10 @@ public partial class MainWindow
                 cudaAvailable = false;
                 SaveSettings();
                 StatusLine.Text = result.Description;
-                ShowSuccess(T("已导入并切换环境", "Environment imported and selected"));
+                if (result.Checks?.Failed(CurrentDevice) == true)
+                    MessageDialog.ShowNotice(this, T("已导入，部分模型未通过检测", "Imported with model check failures"),
+                        result.Checks.Report(result.Device), warning: true);
+                else ShowSuccess(T("已导入并切换环境", "Environment imported and selected"));
             }
         });
     }

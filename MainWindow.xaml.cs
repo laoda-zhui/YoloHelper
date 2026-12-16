@@ -255,6 +255,7 @@ public partial class MainWindow : Window
             var selectedPath = candidate ?? settings.ExistingPython;
             result = await service.VerifyAsync(LogDeploy, ct, selectedPath, searchRegistered: showResult);
             bool gpu = result?.Device == "cpu" && await service.CanEnableCudaAsync(LogDeploy, ct);
+            if (result?.Device == "cpu") result = result with { DriverAdvice = service.DriverAdvice };
             ct.ThrowIfCancellationRequested();
             // A failed manual selection must not invalidate the current working interpreter.
             if (result is not null || candidate is null || environment is null)
@@ -270,7 +271,8 @@ public partial class MainWindow : Window
                 SaveSettings();
             }
             if (showResult)
-                LogDeploy(result is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}")
+                LogDeploy(result?.Checks?.Failed(CurrentDevice) == true ? T("请查看未通过的模型和设备。", "Review failed model and device checks.")
+                    : result is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}")
                     : service.Issue?.Title ?? T("未找到兼容的 YOLO 环境。", "No compatible YOLO environment was found."));
             StatusLine.Text = "";
             completed = true;
@@ -283,10 +285,10 @@ public partial class MainWindow : Window
             return;
         }
         var message = result is { } installed
-            ? $"{DeployStateTitle.Text}\n\n{DeployDetails.Text}\n\n{installed.PythonExecutable}"
+            ? $"{DeployStateTitle.Text}\n\n{DeployDetails.Text}\n\n{installed.Checks?.Report(installed.Device)}\n\n{installed.PythonExecutable}"
             : T("未找到兼容环境。可在「查找已有环境」中手动选择 python.exe，或点击「一键部署环境」。",
                 "No compatible environment found. Choose python.exe under Find existing environment or select Install environment.");
-        MessageDialog.ShowNotice(this, T("环境检测", "Check environment"), message, warning: result is null);
+        MessageDialog.ShowNotice(this, T("环境检测", "Check environment"), message, warning: result?.Checks?.Failed(CurrentDevice) != false);
     }
 
     private bool ConfirmSetup(EnvironmentService service, EnvironmentIssue? issue)
@@ -362,7 +364,13 @@ public partial class MainWindow : Window
             if (environment?.IsManaged == true) environment = null;
             try
             {
-                environment = await service.DeployAsync(LogDeploy, ct, progress);
+                var deployed = await service.DeployAsync(LogDeploy, ct, progress);
+                ct.ThrowIfCancellationRequested();
+                var target = settings.ForceCpu ? "cpu" : deployed.Device;
+                if (environment is { IsManaged: false } && deployed.Checks?.Failed(target) == true)
+                    throw new InvalidOperationException(T("内置环境的模型检测未全部通过，已保留原环境。请查看部署日志。",
+                        "Some managed model checks failed. The original interpreter is still selected. See the setup log."));
+                environment = deployed;
             }
             catch
             {
@@ -373,7 +381,9 @@ public partial class MainWindow : Window
             }
             environmentIssue = null;
             cudaAvailable = environment.CudaFallback;
-            ShowEnvironmentProgress(T("部署完成", "Installation complete"), 100);
+            ShowEnvironmentProgress(environment.Checks?.Failed(CurrentDevice) == true
+                ? T("已安装，部分模型未通过检测", "Installed with model check failures")
+                : T("部署完成", "Installation complete"), 100);
             if (settings.ExistingPython is not null)
             {
                 settings.ExistingPython = null;
@@ -668,9 +678,10 @@ public partial class MainWindow : Window
             ShowError(T("轮数和批量大小须为正整数，图片尺寸须为 32 的正整数倍。", "Epochs and batch size must be positive integers. Image size must be a positive multiple of 32."));
             return;
         }
-        if (!alreadyChecked && !CheckDataset(selected, true)) return;
         SaveTraining();
         var job = config with { Imported = initialWeight != null };
+        if (!CheckTrainingFamily(job)) return;
+        if (!alreadyChecked && !CheckDataset(selected, true)) return;
         if (!job.Imported && !await PrepareSelectedAsync(true)) return;
         if (project == selected && environment == installed && !closeAfterOperation)
             await RunTrainingAsync(job, null);
@@ -679,6 +690,7 @@ public partial class MainWindow : Window
     private async Task RunTrainingAsync(TrainingConfig job, string? resume)
     {
         if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
+        if (resume != null && !CheckTrainingFamily(job)) return;
         var device = CurrentDevice;
         var modelAtTrainingStart = modelPath;
         var epochs = job.Epochs;
@@ -1071,16 +1083,19 @@ public partial class MainWindow : Window
         ChooseDirectory.IsEnabled = idle;
         DeployButton.IsEnabled = VerifyButton.IsEnabled = UseExistingButton.IsEnabled = idle && rooted;
         var offerGpu = cudaAvailable && !settings.ForceCpu && environment?.Device == "cpu";
-        DeployButton.Content = environmentIssue?.Action ?? (offerGpu ? T("部署 GPU 环境", "Set up GPU")
+        var repairModels = environment is { IsManaged: true, Checks: { } checks } && checks.Failed("cpu");
+        DeployButton.Content = environmentIssue?.Action ?? (repairModels ? T("修复环境", "Repair environment")
+            : offerGpu ? T("部署 GPU 环境", "Set up GPU")
             : environment is { IsManaged: false } ? T("切换到内置环境", "Use managed environment")
             : T("一键部署环境", "Install environment"));
-        DeployButton.Visibility = installed && environment!.IsManaged && !offerGpu ? Visibility.Collapsed : Visibility.Visible;
+        DeployButton.Visibility = installed && environment!.IsManaged && !offerGpu && !repairModels ? Visibility.Collapsed : Visibility.Visible;
         OpenWelcome.IsEnabled = idle;
         EnvironmentTools.IsEnabled = OpenWheelFolderButton.IsEnabled = idle && rooted;
         ClearExistingButton.IsEnabled = idle;
         ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
         ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
+        RefreshModelChecks(preparingEnvironment);
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = predictionReady;
         StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx or Activity.Weights;
@@ -1126,8 +1141,15 @@ public partial class MainWindow : Window
         var (title, detail) = activity switch
         {
             Activity.Deploy => (T("正在部署环境", "Installing environment"), T("详细信息见下方日志。", "See the log below for details.")),
-            Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在检查本机的 Python、PyTorch 和可用计算设备。", "Checking local Python, PyTorch, and available compute devices.")),
+            Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在离线验证 Python、计算设备和三代检测模型。", "Checking Python, devices and three detection model families offline.")),
             _ when environmentIssue is { } issue => (issue.Title, issue.Details),
+            _ when environment?.Checks?.Failed(CurrentDevice) == true =>
+                (T("部分模型未通过检测", "Model checks failed"), environment.Description +
+                    (CurrentDevice != "cpu" && !environment.Checks.Failed("cpu")
+                        ? T("\n可切换 CPU 或释放显存后重新检测。", "\nTry CPU or free GPU memory and check again.")
+                        : T("\n查看日志，可修复或切换环境。", "\nSee the log. Repair or switch environments."))),
+            _ when !settings.ForceCpu && environment is { DriverAdvice: { } advice } =>
+                (T("CPU 可用，建议更新驱动", "CPU ready · Update driver"), $"{environment.Description}\n{advice}"),
             _ when offerGpu && environment is { } cpu => (T("CPU 可用，可启用 GPU", "CPU ready · GPU available"),
                 cpu.Description + T("\n驱动匹配 CUDA，可尝试部署 GPU 环境。", "\nThe driver supports CUDA. You can try GPU setup.")),
             _ when environment is { CudaFallback: true } fallback => (T("已回退到 CPU", "Using CPU fallback"),
@@ -1145,7 +1167,7 @@ public partial class MainWindow : Window
         SetupHint.Text = hint;
         DeployStateTitle.Text = title;
         DeployDetails.Text = detail;
-        DeployStateDot.Fill = preparingEnvironment ? Brushes.RoyalBlue : installed ? Brushes.SeaGreen : Brushes.DarkGoldenrod;
+        DeployStateDot.Fill = preparingEnvironment ? Brushes.RoyalBlue : installed && environment?.Checks?.Failed(CurrentDevice) != true ? Brushes.SeaGreen : Brushes.DarkGoldenrod;
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();

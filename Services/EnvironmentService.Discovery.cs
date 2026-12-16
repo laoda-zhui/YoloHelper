@@ -17,7 +17,7 @@ public sealed partial class EnvironmentService
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var executables = FindExistingCondaExecutables(userProfile).ToArray();
         var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        AddPrefix(_prefix);
+        foreach (var path in WorkspacePrefixes(_root)) AddPrefix(path);
         AddPrefix(Environment.GetEnvironmentVariable("CONDA_PREFIX"));
         AddPrefix(Environment.GetEnvironmentVariable("VIRTUAL_ENV"));
 
@@ -88,7 +88,7 @@ public sealed partial class EnvironmentService
 
             string packages = Path.Combine(prefix, "Lib", "site-packages");
             if (!HasDistribution(packages, "ultralytics") && !HasDistribution(packages, "torch") &&
-                !Path.GetFileName(prefix).Equals("yolov8", StringComparison.OrdinalIgnoreCase)) continue;
+                !SharedNames.Contains(Path.GetFileName(prefix), StringComparer.OrdinalIgnoreCase)) continue;
 
             string name = Path.GetFileName(prefix);
             candidates.Add(new ExistingEnvironmentCandidate(python, $"{name} · {prefix}"));

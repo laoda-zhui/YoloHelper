@@ -59,7 +59,8 @@ internal sealed class StudioSettings
     {
         foreach (var legacy in new[] { @"C:\YOLOStudio", Path.Combine(LocalData, "YOLOStudio") })
         {
-            if (Directory.Exists(Path.Combine(legacy, "projects")) || File.Exists(Path.Combine(legacy, "envs", "yolov8", "python.exe")))
+            if (Directory.Exists(Path.Combine(legacy, "projects")) ||
+                EnvironmentService.WorkspacePrefixes(legacy).Any(path => File.Exists(Path.Combine(path, "python.exe"))))
                 yield return legacy;
         }
         yield return @"C:\YoloHelper";

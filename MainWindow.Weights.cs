@@ -11,6 +11,9 @@ public partial class MainWindow
         initialWeight == null && (family == "YOLOv8" || p.Task == YoloTask.Detect)
             ? new(settings.Root, family, size, p.Task) : null;
 
+    private bool RequiresEnvironmentCheck(ModelWeights choice) =>
+        choice.TaskType == YoloTask.Detect && environment?.Checks?.Error(CurrentDevice, choice.Family) is { Length: > 0 };
+
     private void RefreshWeightChoice()
     {
         var choice = SelectedWeights;
@@ -19,11 +22,23 @@ public partial class MainWindow
         WeightButton.Visibility = choice == null ? Visibility.Collapsed : Visibility.Visible;
         if (choice == null) return;
         WeightButton.IsEnabled = !IsBusy;
+        if (RequiresEnvironmentCheck(choice))
+        {
+            WeightButton.Content = T("查看环境", "Check setup");
+            WeightButton.ToolTip = T("此系列未通过当前设备的检测。", "This family failed the check on the selected device.");
+            return;
+        }
         WeightButton.Content = choice.Cached ? T("校验本地权重", "Verify weights") : T("下载权重", "Download weights");
         WeightButton.ToolTip = choice.Filename + " · " + T("只准备当前规格，训练前自动校验。", "Only this variant is prepared. Verified before training.");
     }
 
-    private async void Weight_Click(object sender, RoutedEventArgs e) => await PrepareSelectedAsync(false);
+    private async void Weight_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedWeights is { } weights && RequiresEnvironmentCheck(weights))
+            Navigate("deploy");
+        else
+            await PrepareSelectedAsync(false);
+    }
 
     private async Task<bool> PrepareSelectedAsync(bool training)
     {

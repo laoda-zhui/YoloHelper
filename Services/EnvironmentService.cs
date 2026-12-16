@@ -14,6 +14,8 @@ public sealed record EnvironmentStatus(string Root, string CondaExecutable, stri
     public string PythonExecutable { get; init; } = Path.Combine(Prefix, "python.exe");
     public bool IsManaged { get; init; } = true;
     public bool CudaFallback { get; init; }
+    internal string? DriverAdvice { get; init; }
+    internal ModelChecks? Checks { get; init; }
 }
 
 public sealed record DeploymentProgress(string Stage, int Percent, int? DownloadPercent = null);
@@ -147,6 +149,41 @@ public sealed partial class EnvironmentService
                     and hasattr(torch.serialization, 'get_unsafe_globals_in_checkpoint')):
                 sys.exit(translate('Ultralytics 与 PyTorch 的受限权重加载检查未通过。',
                                    'Ultralytics and PyTorch did not pass the restricted weight-loading check.'))
+        if mode != 'torch':
+            import gc
+            torch.set_num_threads(min(4, torch.get_num_threads()))
+            torch.manual_seed(42)
+
+            def test_family(family, device):
+                from ultralytics.cfg import get_cfg
+                from ultralytics.nn.tasks import DetectionModel
+                net = DetectionModel(family.lower() + 'n.yaml', nc=1, verbose=False).to(device).train()
+                net.args = get_cfg()
+                batch = dict(img=torch.rand(2, 3, 96, 96, device=device),
+                             batch_idx=torch.arange(2, device=device),
+                             cls=torch.zeros(2, 1, device=device),
+                             bboxes=torch.tensor([[.5, .5, .3, .3], [.4, .4, .25, .25]], device=device))
+                loss = net(batch)[0].sum()
+                loss.backward()
+                grad = next(net.parameters()).grad
+                if grad is None or not torch.isfinite(loss) or not torch.isfinite(grad).all():
+                    raise RuntimeError(translate('损失或梯度异常', 'Invalid loss or gradient'))
+
+            def check_models(device):
+                results = {}
+                for family in sys.argv[3:]:
+                    try:
+                        test_family(family, device)
+                        results[family] = ''
+                    except Exception as error:
+                        results[family] = f'{type(error).__name__}: {error}'[:500]
+                    gc.collect()
+                return results
+
+            print(translate('正在离线验证检测模型的前向和反向计算…', 'Checking detection models offline with forward and backward passes…'))
+            cpu = check_models('cpu')
+            gpu = check_models('cuda:' + data['Device']) if data['Device'] != 'cpu' else None
+            data['Checks'] = dict(Cpu=cpu, Gpu=gpu)
         print("YOLOSTUDIO_PROBE=" + json.dumps(data))
         """;
 
@@ -173,10 +210,10 @@ public sealed partial class EnvironmentService
                 "Use an English folder path on a local drive, such as C:\\YoloHelper."), nameof(root));
         }
 
-        _prefix = Path.Combine(_root, "envs", "yolov8");
-        string alternate = Path.Combine(_root, "envs", "yolov8-helper");
-        if (!File.Exists(OwnerMarker(_prefix)) && (Directory.Exists(_prefix) || File.Exists(OwnerMarker(alternate))))
-            _prefix = alternate;
+        var paths = WorkspacePrefixes(_root).ToArray();
+        // Keep managed environments in place, including pre-1.35.1 installations.
+        _prefix = paths.FirstOrDefault(path => File.Exists(OwnerMarker(path)))
+            ?? (Path.Exists(paths[0]) ? paths[1] : paths[0]);
         _downloads = Path.Combine(_root, "downloads");
         _automaticInstallers = Path.Combine(_downloads, "automatic-installers");
         _managedConda = Path.Combine(_root, "miniconda3");
@@ -206,15 +243,16 @@ public sealed partial class EnvironmentService
         Wheel[] candidates = await GetWheelCandidatesAsync(log, ct);
         bool hasCudaCandidate = candidates.Any(wheel => wheel.Cuda.Length > 0);
         EnvironmentStatus? existing = await VerifyManagedAsync(log, ct);
-        if (existing is not null && (existing.Device != "cpu" || !hasCudaCandidate))
+        bool repairModels = existing?.Checks?.Failed("cpu") == true;
+        if (existing is not null && !repairModels && (existing.Device != "cpu" || !hasCudaCandidate))
         {
             log(T($"现有环境已验证 · {existing.Description}", $"Existing environment verified · {existing.Description}"));
             Report(100, T("现有环境已验证", "Existing environment verified"));
-            return existing;
+            return existing with { DriverAdvice = DriverAdvice };
         }
 
         // A working Python and matching operators only need the Ultralytics package.
-        if (existing is null && File.Exists(OwnerMarker(_prefix)) && File.Exists(Path.Combine(_prefix, "python.exe")))
+        if ((existing is null || repairModels) && File.Exists(OwnerMarker(_prefix)) && File.Exists(Path.Combine(_prefix, "python.exe")))
         {
             var current = new EnvironmentStatus(_root, FindCondaExecutables().FirstOrDefault() ?? "", _prefix, "cpu", "");
             var stack = await ProbeAsync(current, false, log, ct);
@@ -233,7 +271,7 @@ public sealed partial class EnvironmentService
         ClaimDirectory(_prefix);
         Report(15, T("正在准备 Miniconda", "Preparing Miniconda"));
         string conda = await FindOrInstallCondaAsync(log, ct, (stage, value) => Report(15, stage, value));
-        Report(30, T("正在准备 yolov8 · Python 3.11", "Preparing yolov8 · Python 3.11"));
+        Report(30, T($"正在准备 {Path.GetFileName(_prefix)} · Python 3.11", $"Preparing {Path.GetFileName(_prefix)} · Python 3.11"));
         await EnsurePythonAsync(conda, log, ct);
 
         Report(40, T("正在检查 Ultralytics 源码包", "Checking the Ultralytics source archive"));
@@ -296,12 +334,13 @@ public sealed partial class EnvironmentService
             string installingUltralytics = T($"正在安装 Ultralytics {UltralyticsVersion}", $"Installing Ultralytics {UltralyticsVersion}");
             Report(82, installingUltralytics);
             log(installingUltralytics);
+            // Installing the local source archive replaces the framework while keeping satisfied dependencies.
             if (await InstallPipAsync(installing, [archive], log, ct) != 0)
                 throw new InvalidOperationException(T(
                     "Ultralytics 或其依赖安装失败。请检查日志后重试。",
                     "Ultralytics or a dependency failed to install. Check the log and try again."));
 
-            Report(95, T("正在验证 Python、PyTorch 和 Ultralytics", "Verifying Python, PyTorch, and Ultralytics"));
+            Report(95, T("正在离线验证环境和检测模型", "Checking the environment and detection models offline"));
             EnvironmentStatus? ready = await GetReadyStatusAsync(installing.CondaExecutable, log, ct);
             if (ready is null)
                 throw new InvalidOperationException(T(
@@ -314,8 +353,12 @@ public sealed partial class EnvironmentService
                 log(T("已部署 CPU 环境。修复 CUDA 下载或准备匹配的安装包后，可在原工作目录重新部署以启用显卡。",
                     "A CPU environment is ready. To enable the GPU, resolve the CUDA download error or supply the matching wheels, then redeploy using the same workspace."));
             }
-            log(T($"部署完成 · {ready.Description}", $"Deployment complete · {ready.Description}"));
-            Report(100, T("部署完成", "Deployment complete"));
+            if (ready.Device == "cpu") ready = ready with { DriverAdvice = DriverAdvice };
+            var summary = ready.Checks?.Failed(ready.Device) == true
+                ? T("已安装，部分模型未通过检测", "Installed with model check failures")
+                : T("部署完成", "Deployment complete");
+            log($"{summary} · {ready.Description}");
+            Report(100, summary);
             return ready;
         }
     }
@@ -326,8 +369,8 @@ public sealed partial class EnvironmentService
             !File.Exists(OwnerMarker(_prefix)) || !File.Exists(Path.Combine(_prefix, "python.exe"))))
         {
             throw new InvalidOperationException(T(
-                "请先部署 YoloHelper 的 yolov8 环境，再使用自动标注。",
-                "Deploy the YoloHelper yolov8 environment before using auto-labeling."));
+                "请先部署 YoloHelper 环境，再使用自动标注。",
+                "Deploy the YoloHelper environment before using auto-labeling."));
         }
 
         FileStream preparationLock;
@@ -451,7 +494,7 @@ public sealed partial class EnvironmentService
         }
         start.Environment["PATH"] = CondaPath(status.Prefix, start.Environment["PATH"]);
         start.Environment["CONDA_PREFIX"] = status.Prefix;
-        start.Environment["CONDA_DEFAULT_ENV"] = "yolov8";
+        start.Environment["CONDA_DEFAULT_ENV"] = Path.GetFileName(status.Prefix);
         start.Environment.Remove("PYTHONHOME");
         start.Environment.Remove("PYTHONPATH");
         start.Environment.Remove("VIRTUAL_ENV");
@@ -486,7 +529,7 @@ public sealed partial class EnvironmentService
         string compute = probe.Device == "cpu" ? "CPU" : $"{probe.Name} · CUDA {probe.Cuda}";
         if (probe.Device == "cpu" && probe.Cuda.Length > 0)
             log(T("CUDA 当前不可用，已切换到 CPU。", "CUDA is unavailable. Switched to CPU."));
-        return status with { Device = probe.Device, Description = $"{compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}" };
+        return status with { Device = probe.Device, Checks = probe.Checks, Description = $"{compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}" };
     }
 
     private static bool Matches(Wheel wheel, ProbeResult probe) =>
@@ -511,7 +554,7 @@ public sealed partial class EnvironmentService
         try
         {
             string mode = !status.IsManaged ? "external" : checkUltralytics ? "ready" : "torch";
-            int code = await RunAsync(CreatePythonStartInfo(status, ["-S", "-c", ProbeScript, mode, UltralyticsVersion], scratch),
+            int code = await RunAsync(CreatePythonStartInfo(status, ["-S", "-c", ProbeScript, mode, UltralyticsVersion, .. ModelWeights.Families], scratch),
                 line =>
                 {
                     const string marker = "YOLOSTUDIO_PROBE=";
@@ -523,6 +566,8 @@ public sealed partial class EnvironmentService
                     else
                         log(line);
                 }, timeout.Token);
+            if (code == 0 && result?.Checks is { } checks)
+                log(checks.Report(result.Device));
             return code == 0 ? result : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -532,7 +577,7 @@ public sealed partial class EnvironmentService
         }
         catch (System.ComponentModel.Win32Exception error)
         {
-            log(T($"无法启动 yolov8 环境中的 Python · {error.Message}", $"Could not start Python in the yolov8 environment · {error.Message}"));
+            log(T($"无法启动所选环境中的 Python · {error.Message}", $"Could not start Python in the selected environment · {error.Message}"));
             return null;
         }
         finally
@@ -544,8 +589,11 @@ public sealed partial class EnvironmentService
         }
     }
 
+    internal string? DriverAdvice { get; private set; }
+
     private async Task<Wheel[]> GetWheelCandidatesAsync(Action<string> log, CancellationToken ct)
     {
+        DriverAdvice = null;
         if (Environment.GetEnvironmentVariable("CUDA_VISIBLE_DEVICES") is "-1" or "")
         {
             log(T("当前会话使用 CPU。", "This session uses the CPU."));
@@ -606,7 +654,11 @@ public sealed partial class EnvironmentService
             (wheel == Cuda128 || gpu.ComputeMajor is null or < 10))).Concat(CpuWheels).ToArray();
 
         if (choices.Length == CpuWheels.Length)
-            log(T("当前显卡或驱动未匹配到 CUDA 版本，使用 CPU。", "No supported CUDA version matches this GPU or driver. Using CPU."));
+        {
+            if (devices.Any(g => g.ComputeMajor is >= 5 && g.Driver < (g.ComputeMajor >= 10 ? Cuda128 : Cuda118).MinimumDriver))
+                DriverAdvice = T("请更新 NVIDIA 驱动后重新检测，当前可用 CPU。", "Update the NVIDIA driver and check again. CPU is available.");
+            log(DriverAdvice ?? T("当前显卡或驱动未匹配到 CUDA 版本，使用 CPU。", "No supported CUDA version matches this GPU or driver. Using CPU."));
+        }
         return choices;
     }
 
@@ -707,10 +759,10 @@ public sealed partial class EnvironmentService
         }
         catch (System.ComponentModel.Win32Exception error)
         {
-            log(T($"正在修复 yolov8 环境中的 Python · {error.Message}", $"Repairing Python in the yolov8 environment · {error.Message}"));
+            log(T($"正在修复内置环境中的 Python · {error.Message}", $"Repairing Python in the selected environment · {error.Message}"));
         }
 
-        log(T("正在准备 yolov8 虚拟环境 · Python 3.11", "Preparing the yolov8 environment · Python 3.11"));
+        log(T("正在准备内置环境 · Python 3.11", "Preparing the managed environment · Python 3.11"));
         string condaMetadata = Path.Combine(BaseFromExecutable(conda), "conda-meta");
         bool hasLibmamba = Directory.Exists(condaMetadata) &&
             Directory.EnumerateFiles(condaMetadata, "conda-libmamba-solver-*.json").Any();
@@ -725,8 +777,8 @@ public sealed partial class EnvironmentService
             $"The Tsinghua conda-forge mirror failed. Retrying with the official channel · {CondaChannel}"));
         if (await CreateOrRepairPythonAsync(conda, CondaChannel, hasLibmamba, log, ct) != 0)
             throw new InvalidOperationException(T(
-                "创建 yolov8 虚拟环境失败。清华镜像和 conda-forge 官方源均未完成安装，请查看部署日志中的具体错误。",
-                "Could not create the yolov8 environment. Installation failed with both the Tsinghua mirror and the official conda-forge channel. See the deployment log for details."));
+                "创建内置环境失败。清华镜像和 conda-forge 官方源均未完成安装，请查看部署日志中的具体错误。",
+                "Could not create the managed environment. Installation failed with both the Tsinghua mirror and the official conda-forge channel. See the deployment log for details."));
     }
 
     private Task<int> CreateOrRepairPythonAsync(string conda, string channel, bool hasLibmamba, Action<string> log, CancellationToken ct)
@@ -1110,5 +1162,5 @@ public sealed partial class EnvironmentService
     private sealed record Gpu(Version Driver, int? ComputeMajor, string Name);
 
     private sealed record ProbeResult(string Python, string Torch, string Vision, string Cuda,
-        string Device, string Name, string Ultralytics);
+        string Device, string Name, string Ultralytics, ModelChecks? Checks);
 }

@@ -1,5 +1,42 @@
 namespace YoloStudio.Services;
 
+// Empty error = passed. Missing entries are never reported as compatible.
+internal sealed record ModelChecks(Dictionary<string, string> Cpu, Dictionary<string, string>? Gpu)
+{
+    internal string? Error(string device, string family) =>
+        (device == "cpu" ? Cpu : Gpu)?.GetValueOrDefault(family);
+
+    // Rechecking an unchanged interpreter should preserve an already loaded annotation session.
+    public bool Equals(ModelChecks? other) => other != null && (Gpu == null) == (other.Gpu == null) &&
+        ModelWeights.Families.All(f => Error("cpu", f) == other.Error("cpu", f) && Gpu?.GetValueOrDefault(f) == other.Gpu?.GetValueOrDefault(f));
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var family in ModelWeights.Families)
+        {
+            hash.Add(Cpu.GetValueOrDefault(family));
+            hash.Add(Gpu?.GetValueOrDefault(family));
+        }
+        return hash.ToHashCode();
+    }
+
+    internal bool Failed(string device) => ModelWeights.Families.Any(f => Error(device, f) != "");
+
+    internal string Report(string device)
+    {
+        string Row(string name, string target) => name + " · " + string.Join("   ", ModelWeights.Families.Select(f =>
+            f + " " + (Error(target, f) switch { "" => "✓", null => "—", _ => "!" })));
+        var rows = new List<string> { T("检测模型 · n 规格前向与反向计算", "Detection · n model forward and backward passes"), Row("CPU", "cpu") };
+        if (Gpu != null) rows.Add(Row("CUDA " + device, device));
+        foreach (var target in Gpu == null ? new[] { "cpu" } : new[] { "cpu", device })
+            foreach (var family in ModelWeights.Families)
+                if (Error(target, family) is { Length: > 0 } error)
+                    rows.Add($"{(target == "cpu" ? "CPU" : "CUDA " + target)} · {family} · {error}");
+        return string.Join("\n", rows);
+    }
+}
+
 internal sealed record EnvironmentIssue(string Python, bool Managed, string Title, string Details, bool Update = false)
 {
     internal string Action => !Managed ? T("部署兼容环境", "Set up compatible environment")

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.35.1",
+    "notes": "- 新安装使用 yolohelper 通用环境，旧版 yolov8 环境可继续使用。\n- 环境检测分别验证 YOLOv8、YOLO11、YOLO26 的 n 规格检测模型在 CPU 和可用显卡上的前向与反向计算，无需下载权重。\n- 训练前提示未通过的模型系列。可在环境健康报告查看详情，并根据情况切换 CPU、更新驱动或修复环境。",
+    "notes_en": "- New installations use a shared yolohelper environment. Existing yolov8 environments remain usable.\n- Check YOLOv8, YOLO11 and YOLO26 n detection models offline with forward and backward passes on CPU and the selected CUDA device. No weight downloads required.\n- Failed checks are flagged before training. Review the health report, switch to CPU, update drivers or repair the environment."
+  },
+  {
     "version": "v1.35.0",
     "notes": "- 矩形检测支持 YOLOv8、YOLO11 和 YOLO26，按项目记住版本和规格。其他任务沿用 YOLOv8。\n- 移除内置 YOLOv8n 和 Ultralytics ZIP。部署时按需获取依赖，训练页仅下载所选权重，校验后可离线复用。",
     "notes_en": "- Choose YOLOv8, YOLO11 or YOLO26 for detection. Family and size are saved per project. Other tasks keep YOLOv8.\n- Removed bundled YOLOv8n and the Ultralytics archive. Setup fetches dependencies on demand. Download and verify only the selected weights, then reuse them offline."

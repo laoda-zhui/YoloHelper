@@ -79,16 +79,22 @@ public sealed partial class EnvironmentService
         return status with
         {
             Device = probe.Device,
+            Checks = probe.Checks,
             Description = T(
                 $"已有环境 · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}",
                 $"Existing environment · {compute} · Python {probe.Python} · PyTorch {probe.Torch} · torchvision {probe.Vision} · Ultralytics {probe.Ultralytics}"),
         };
     }
 
+    private static readonly string[] SharedNames = ["yolohelper", "yolov8"];
+
+    internal static IEnumerable<string> WorkspacePrefixes(string root) =>
+        new[] { "yolohelper", "yolohelper-managed", "yolov8", "yolov8-helper" }
+            .Select(name => Path.Combine(root, "envs", name));
+
     private IEnumerable<string> LocalCondaPrefixes()
     {
-        yield return _prefix;
-        yield return Path.Combine(_root, "envs", "yolov8");
+        foreach (var path in WorkspacePrefixes(_root)) yield return path;
 
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string registry = Path.Combine(userProfile, ".conda", "environments.txt");
@@ -96,18 +102,17 @@ public sealed partial class EnvironmentService
         try { registered = File.Exists(registry) ? File.ReadAllLines(registry) : []; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { registered = []; }
 
-        var known = registered
-            .Append(Environment.GetEnvironmentVariable("CONDA_PREFIX"))
-            .Append(Path.Combine(userProfile, ".conda", "envs", "yolov8"));
+        var known = registered.Append(Environment.GetEnvironmentVariable("CONDA_PREFIX"));
         var roots = (Environment.GetEnvironmentVariable("CONDA_ENVS_PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(IsLocalPath)
+            .Append(Path.Combine(userProfile, ".conda", "envs"))
             .Concat(FindCondaExecutables().Select(executable => Path.Combine(BaseFromExecutable(executable), "envs")));
-        foreach (string? candidate in known.Concat(roots.Select(root => Path.Combine(root, "yolov8"))))
+        foreach (string? candidate in known.Concat(roots.SelectMany(root => SharedNames.Select(name => Path.Combine(root, name)))))
         {
             if (!IsLocalPath(candidate)) continue;
             string prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate!));
-            if (Path.GetFileName(prefix).Equals("yolov8", StringComparison.OrdinalIgnoreCase) &&
+            if (SharedNames.Contains(Path.GetFileName(prefix), StringComparer.OrdinalIgnoreCase) &&
                 File.Exists(Path.Combine(prefix, "conda-meta", "history")))
                 yield return prefix;
         }

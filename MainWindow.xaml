@@ -303,6 +303,12 @@
                                 <TextBlock x:Name="ExistingEnvironmentPath" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                             </DockPanel>
+                            <Border Height="1" Background="{DynamicResource Rule}" Margin="0,12,0,10"/>
+                            <DockPanel LastChildFill="False">
+                                <TextBlock Text="{l:Text Zh='检测模型兼容性', En='Detection compatibility'}" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="CheckDevice" Foreground="{DynamicResource Muted}" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12"/>
+                            </DockPanel>
+                            <UniformGrid x:Name="FamilyChecks" Columns="3" Margin="-3,8,-3,0" AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>
                     </Border>
                 </Grid>
