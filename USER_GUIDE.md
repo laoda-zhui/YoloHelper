@@ -1,12 +1,22 @@
-# YoloHelper v1.32.4 使用说明
+# YoloHelper v1.33.0 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
 YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、图片标注、数据集导出、模型训练、图片识别、窗口实时识别和摄像头实时识别。支持矩形框检测、实例分割、关键点和旋转框四种任务。训练后的 `.pt` 权重可导出为 ONNX。
 
+## 快速体验与离线环境
+
+首次使用可跳过引导。已有用户通过「设置 → 常规 → 打开入门指南」创建 24 张带圆形与方形标注的练习图。训练仍需可用环境。常规设置可选浅色、深色和跟随 Windows，重启生效。
+
+在部署页完成检测，选择「环境工具 → 环境健康报告」查看解释器、设备、磁盘空间和检测结论。报告可能包含本机路径，分享前请检查。
+
+1. 联网电脑上选择已验证的独立 Conda 环境，使用「环境工具 → 制作离线环境包」。程序临时下载 conda-pack。打包整个环境可能包含个人配置，分享前请检查内容及授权。建议使用专用的干净环境。预留足够磁盘空间，超过 4 GB 的文件请使用 NTFS 或 exFAT。
+2. 同时复制 ZIP 和同名 .sha256 文件。在另一台 Windows x64 电脑上选择「导入离线环境包」。只导入可信来源，校验值不能证明来源。导入过程运行包内脚本，在 envs 下创建独立环境，运算检测通过后才切换。原环境保留。
+3. 目标机仍需兼容的显卡驱动和系统运行库。项目通过备份迁移，外部权重、自动标注模型及首次使用的可选组件需另行准备。
+
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.32.4-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.32.4-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.32.4)
+1. 下载并运行 `YoloHelper-1.33.0-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.33.0-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.33.0)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会按显卡和驱动选择 PyTorch 和 torchvision，下载并校验后在 `yolov8` 环境内用 pip 安装。CUDA 版不可用时会尝试 CPU 版。部署页显示当前步骤和能获取到的下载进度。
@@ -40,7 +50,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLOv8 环境部署、�
 - `torch-2.11.0+cu128-cp311-cp311-win_amd64.whl` [上海交通大学镜像](https://mirror.sjtu.edu.cn/pytorch-wheels/cu128/torch-2.11.0%2Bcu128-cp311-cp311-win_amd64.whl)
 - `torchvision-0.26.0+cu128-cp311-cp311-win_amd64.whl` [上海交通大学镜像](https://mirror.sjtu.edu.cn/pytorch-wheels/cu128/torchvision-0.26.0%2Bcu128-cp311-cp311-win_amd64.whl)
 
-在目标电脑的部署页点「打开安装包目录」，将两个文件放入并保留原文件名，然后在原工作目录重新部署。程序会校验安装包。部署完成后，确认设备显示 CUDA 显卡，并检查「训练和识别使用 CPU」是否取消勾选。
+在目标电脑的部署页点「环境工具 → 打开安装包目录」，将两个文件放入并保留原文件名，然后在原工作目录重新部署。程序会校验安装包。部署完成后，确认设备显示 CUDA 显卡，并检查「训练和识别使用 CPU」是否取消勾选。
 
 ### 界面语言
 
@@ -253,4 +263,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.32.4 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.32.4)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.33.0 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.33.0)

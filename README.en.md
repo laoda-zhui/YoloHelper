@@ -21,7 +21,9 @@ Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://gi
 2. If YOLO is already installed, select **Check environment** to verify it offline. Use **Find existing environment** to choose a registered Conda environment or browse for `python.exe`. Run `conda env list` in Miniconda Prompt to see the list yourself.
 3. For a new installation, select **Install environment**. Watch the setup stages, download progress, and log on this page. Once setup finishes, check the detected device. Select **Use CPU for training and prediction** to run on CPU.
 
-Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolov8` environment. The setup page reports CPU fallback. Choose **Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
+General settings include themes and a 24-image sample project. Environment tools can save a health report and transfer a verified standalone Conda environment. Creation downloads conda-pack. Copy both the ZIP and .sha256 to the target PC. Import runs bundled scripts, so use only trusted packages. GPU drivers and external weights are separate.
+
+Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolov8` environment. The setup page reports CPU fallback. Choose **Tools → Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
 
 After a successful training run in the managed environment, YoloHelper removes its automatically downloaded installers from `downloads/automatic-installers`. Keep any offline wheels you want to reuse in `downloads/wheels`.
 

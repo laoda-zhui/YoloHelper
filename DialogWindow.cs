@@ -5,7 +5,7 @@ namespace YoloStudio;
 
 internal class DialogWindow : Window
 {
-    protected DialogWindow()
+    protected internal DialogWindow()
     {
         SetResourceReference(StyleProperty, "DialogWindow");
         CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => Close()));

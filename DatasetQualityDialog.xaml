@@ -3,7 +3,7 @@
     xmlns:l="clr-namespace:YoloStudio" Width="920" Height="650" Title="{l:Text Zh='数据集检查', En='Dataset check'}">
     <Window.Resources>
         <Style TargetType="DataGrid">
-            <Setter Property="Background" Value="White"/>
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
             <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource Rule}"/>

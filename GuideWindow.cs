@@ -40,6 +40,8 @@ internal sealed class GuideWindow : DialogWindow
         layout.Children.Add(scroll);
         Loaded += (_, _) => scroll.Focus();
 
+        AddSection(sections, T("快速入门与离线迁移", "Quick start and offline transfer"),
+            T("设置 → 常规可创建示例项目、切换主题。部署页的环境工具可保存健康报告、制作和导入离线包。请一并复制 ZIP 和 .sha256，且只使用可信来源。", "General settings include a sample project and themes. Use Environment tools to save a health report or transfer a Conda environment. Copy the ZIP and .sha256 together. Only import trusted packages."));
         AddSection(sections, T("部署和检查环境", "Set up and check the environment"),
             T("在「环境部署」点「环境检测」离线检查本机。可通过「查找已有环境」查看 Conda 清单，或手动选择环境里的 python.exe。通过验证后可用于训练和识别。", "Under Environment setup, choose Check environment to check your computer offline. Use Find existing environment to list Conda environments or browse for python.exe. A verified environment can be used for training and prediction."),
             T("版本过旧或缺少组件时，根据提示更新或修复内置环境。自行安装的环境会保留，选择「部署兼容环境」后，程序将在验证成功后切换。", "Update or repair managed environments when prompted. Set up compatible environment keeps external installations unchanged and switches after verification."),

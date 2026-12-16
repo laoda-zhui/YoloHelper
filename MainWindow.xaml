@@ -1,7 +1,7 @@
 <Window x:Class="YoloStudio.MainWindow" xmlns:l="clr-namespace:YoloStudio" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="YoloHelper" Icon="/YoloHelper;component/Assets/YoloHelper.ico"
         Width="1270" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Canvas}" UseLayoutRounding="True">
+        Foreground="{StaticResource Ink}" Background="{StaticResource Canvas}" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="ModelMenuSurface" TargetType="ContextMenu">
             <Setter Property="HasDropShadow" Value="False"/>
@@ -9,7 +9,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
-                        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource Rule}" Background="White" Padding="6" Margin="8">
+                        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource Rule}" Background="{StaticResource SurfaceBrush}" Padding="6" Margin="8">
                             <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Color="#1D2C54" Opacity="0.18"/></Border.Effect>
                             <StackPanel>
                                 <TextBlock Text="{TemplateBinding Tag}" Foreground="{StaticResource Muted}" FontWeight="SemiBold"
@@ -84,18 +84,18 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="Foreground" Value="#48566F" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="FontSize" Value="10" />
             <Setter Property="Margin" Value="0,0,0,5" />
             <Setter Property="ToolTipService.Placement" Value="Right" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#EAF0F9" />
+                    <Setter Property="Background" Value="{StaticResource HoverBrush}" />
                 </Trigger>
                 <Trigger Property="AutomationProperties.ItemStatus" Value="{l:Text Zh='当前页面', En='Current page'}">
-                    <Setter Property="Background" Value="#DFE6FF" />
-                    <Setter Property="BorderBrush" Value="#CDD8FC" />
-                    <Setter Property="Foreground" Value="#2E48BA" />
+                    <Setter Property="Background" Value="{StaticResource AccentSurface}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource Rule}" />
+                    <Setter Property="Foreground" Value="{StaticResource Accent}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </Trigger>
             </Style.Triggers>
@@ -105,7 +105,7 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style x:Key="WorkbenchLog" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Setter Property="Background" Value="#F6F8FC" />
+            <Setter Property="Background" Value="{StaticResource HoverBrush}" />
             <Setter Property="FontFamily" Value="Consolas, Microsoft YaHei UI" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Padding" Value="12,10" />
@@ -146,7 +146,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="InputGestureText" Value=""><Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed" /></Trigger>
-                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Surface" Property="Background" Value="#EAF0FF" /></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Surface" Property="Background" Value="{StaticResource AccentSurface}" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#8D9FFC" /></Trigger>
                             <Trigger Property="Tag" Value="moving">
                                 <Setter TargetName="Surface" Property="Background" Value="#DCE5FF"/>
@@ -166,7 +166,7 @@
     </Window.Resources>
     <Grid Background="{StaticResource Canvas}">
         <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavigationColumn" Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <Border x:Name="WorkbenchNavigation" Background="#F4F6FA" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0">
+        <Border x:Name="WorkbenchNavigation" Background="{StaticResource Canvas}" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0">
             <DockPanel Margin="0,11,0,6">
                 <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center">
                     <Border CornerRadius="9" Background="#253552" Width="38" Height="35" Margin="0,0,0,17" ToolTip="YoloHelper">
@@ -198,7 +198,7 @@
                                          FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
                                 <ContextMenu.Template>
                                     <ControlTemplate TargetType="ContextMenu">
-                                        <Border Background="White" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+                                        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
                                                 CornerRadius="13" Padding="7" Margin="2,2,9,9" SnapsToDevicePixels="True">
                                             <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.18" Color="#253552" /></Border.Effect>
                                             <StackPanel>
@@ -257,8 +257,16 @@
                                 <Button x:Name="DeployButton" Content="{l:Text Zh='一键部署环境', En='Install environment'}" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
                                 <Button x:Name="VerifyButton" Content="{l:Text Zh='环境检测', En='Check environment'}" Click="Verify_Click" Margin="0,0,8,2" />
                                 <Button x:Name="UseExistingButton" Content="{l:Text Zh='查找已有环境', En='Find existing environment'}" Click="UseExisting_Click" Margin="0,0,8,2" />
-                                <Button x:Name="OpenWheelFolderButton" Content="{l:Text Zh='打开安装包目录', En='Open wheel folder'}" Click="OpenWheelFolder_Click"
-                                        ToolTip="{l:Text Zh='将匹配的 PyTorch 和 torchvision 安装包放在此处，然后重新部署。', En='Place matching PyTorch and torchvision wheels here, then redeploy.'}" Margin="0,0,8,2" />
+                                <Button x:Name="EnvironmentTools" Content="{l:Text Zh='环境工具  ▾', En='Tools  ▾'}" Click="PredictionMenu_Click" Margin="0,0,8,2">
+                                    <Button.ContextMenu>
+                                        <ContextMenu Style="{StaticResource ModelMenuSurface}" Placement="Bottom" Tag="{l:Text Zh='环境工具', En='Environment tools'}">
+                                            <MenuItem Header="{l:Text Zh='环境健康报告', En='Health report'}" Click="Health_Click" Style="{StaticResource ModelCommand}"/>
+                                            <MenuItem x:Name="CreateOffline" Header="{l:Text Zh='制作离线环境包', En='Create offline package'}" Click="Offline_Click" Style="{StaticResource ModelCommand}"/>
+                                            <MenuItem Header="{l:Text Zh='导入离线环境包', En='Import offline package'}" Click="Offline_Click" Style="{StaticResource ModelCommand}"/>
+                                            <MenuItem x:Name="OpenWheelFolderButton" Header="{l:Text Zh='打开安装包目录', En='Open wheel folder'}" Click="OpenWheelFolder_Click" Style="{StaticResource ModelCommand}"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
                                 <Button x:Name="CancelDeploy" Content="{l:Text Zh='取消', En='Cancel'}" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
                             </WrapPanel>
                             <StackPanel x:Name="DeployProgressPanel" Visibility="Collapsed" Margin="0,12,0,0">
@@ -578,7 +586,7 @@
                                              HasDropShadow="False" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
                                     <ContextMenu.Template>
                                         <ControlTemplate TargetType="ContextMenu">
-                                            <Border Background="White" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+                                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
                                                     CornerRadius="13" Padding="6" Margin="3,3,9,9" SnapsToDevicePixels="True">
                                                 <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.18" Color="#253552" /></Border.Effect>
                                                 <ItemsPresenter />
@@ -645,7 +653,7 @@
                         <Setter Property="FontSize" Value="11" />
                         <Setter Property="FontWeight" Value="SemiBold" />
                         <Setter Property="Foreground" Value="{StaticResource Accent}" />
-                        <Setter Property="Background" Value="#F6F8FC" />
+                        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
                         <Setter Property="ToolTipService.ShowsToolTipOnKeyboardFocus" Value="True" />
                         <Setter Property="ToolTipService.InitialShowDelay" Value="100" />
                         <Setter Property="ToolTipService.ShowDuration" Value="16000" />
@@ -653,7 +661,7 @@
                     </Style>
                     <Style TargetType="ToolTip">
                         <Setter Property="Foreground" Value="{StaticResource Ink}" />
-                        <Setter Property="Background" Value="White" />
+                        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
                         <Setter Property="BorderBrush" Value="{StaticResource Rule}" />
                         <Setter Property="Padding" Value="10,7" />
                         <Setter Property="ContentTemplate">
@@ -664,7 +672,7 @@
                             </Setter.Value>
                         </Setter>
                     </Style>
-                    <Style x:Key="TrainingLabel" TargetType="Label">
+                    <Style x:Key="TrainingLabel" TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="VerticalAlignment" Value="Center" />
                         <Setter Property="FontWeight" Value="SemiBold" />
@@ -915,7 +923,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                <Border Grid.Row="1" Margin="0,12,0,0" Background="#EDF1F7" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="8" Padding="8">
+                <Border Grid.Row="1" Margin="0,12,0,0" Background="{StaticResource HoverBrush}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="8" Padding="8">
                     <Grid>
                         <Grid x:Name="ImagePredictionPreview">
                             <Image x:Name="PredictionImage" Stretch="Uniform" />
@@ -963,6 +971,21 @@
                         <Grid MaxWidth="760">
                             <StackPanel x:Name="GeneralSettings" Visibility="Collapsed">
                                 <TextBlock Text="{l:Text Zh='常规', En='General'}" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,18" />
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
+                                        <ComboBox x:Name="ThemeChoice" DockPanel.Dock="Right" Width="158" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Text Zh='界面主题', En='Appearance'}" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource Hint}" Text="{l:Text Zh='重启后应用所选主题', En='Restart to apply the selected theme'}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <DockPanel>
+                                        <Button x:Name="OpenWelcome" DockPanel.Dock="Right" Click="Welcome_Click" Content="{l:Text Zh='打开入门指南', En='Open quick start'}"/>
+                                        <TextBlock VerticalAlignment="Center" Text="{l:Text Zh='新手引导与示例项目', En='Quick start and sample project'}" FontWeight="SemiBold"/>
+                                    </DockPanel>
+                                </Border>
                                 <Border Style="{StaticResource SettingsRow}">
                                     <DockPanel>
                                         <ComboBox x:Name="SettingsLanguage" DockPanel.Dock="Right" Width="158" VerticalAlignment="Center"
@@ -1045,7 +1068,7 @@
                                         <TextBlock Text="{l:Text Zh='微信扫码赞助', En='Support via WeChat Pay'}" FontWeight="SemiBold" />
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                                                    Text="{l:Text Zh='打开手机微信，用「扫一扫」扫描下方二维码。赞助完全自愿，金额自定。', En='Open Scan in the WeChat app and scan the QR code below. Contributions are optional, and you choose the amount.'}" />
-                                        <Border HorizontalAlignment="Left" Background="White" BorderBrush="{StaticResource Rule}"
+                                        <Border HorizontalAlignment="Left" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource Rule}"
                                                 BorderThickness="1" CornerRadius="8" Margin="0,16,0,0" Padding="6">
                                             <Image Width="280" Height="280" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                                    Source="/YoloHelper;component/Assets/WeChatDonation.png"

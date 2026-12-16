@@ -55,6 +55,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializePredictionOptions();
+        ThemeChoice.ItemsSource = new[] { T("浅色", "Light"), T("深色", "Dark"), T("跟随 Windows", "Follow Windows") };
+        ThemeChoice.SelectedIndex = Math.Clamp(settings.Theme, 0, 2);
+        ThemeChoice.SelectionChanged += (_, _) => { settings.Theme = ThemeChoice.SelectedIndex; SaveSettings(); };
         successToastTimer.Tick += (_, _) => HideSuccess();
         SettingsMenu.Tag = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
         SettingsVersion.Text = $"v{UpdateService.CurrentVersion}";
@@ -121,6 +124,12 @@ public partial class MainWindow : Window
         }
         if (!App.SuppressAutomaticUpdateCheck) _ = CheckForUpdatesAsync(manual: false);
         if (settings.Root.Length > 0) await VerifyAsync();
+        if (!windowClosed && !settings.Welcomed && !IsBusy)
+        {
+            settings.Welcomed = true;
+            SaveSettings();
+            Welcome_Click(this, new());
+        }
     }
 
     private void LoadRoot()
@@ -975,7 +984,7 @@ public partial class MainWindow : Window
             if (current == Activity.ExportOnnx) { LogTrain(error.Message); TrainDetails.Text = T("ONNX 导出失败，请查看日志。", "ONNX export failed. Check the log."); }
             if (current == Activity.LivePredict) PredictDetails.Text = T("实时识别失败。", "Live prediction failed.");
             if (current == Activity.CameraPredict)
-                CameraStatus.Text = T($"摄像头实时识别已停止。{error.Message}", $"Live camera prediction stopped. {error.Message}");
+                CameraStatus.Text = T($"摄像头实时识别已停止。{Explain(error.Message)}", $"Live camera prediction stopped. {Explain(error.Message)}");
             if (!closeAfterOperation && showError)
             {
                 if (current == Activity.Deploy)
@@ -983,10 +992,10 @@ public partial class MainWindow : Window
                     // Let queued setup log entries reach the UI before making the feedback draft.
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     if (!closeAfterOperation && MessageDialog.Confirm(this, T("环境部署失败", "Environment setup failed"),
-                        error.Message, T("反馈此问题", "Report this problem"), T("关闭", "Close")))
+                        Explain(error.Message), T("反馈此问题", "Report this problem"), T("关闭", "Close")))
                         new FeedbackDialog(DeployLog.Text) { Owner = this }.ShowDialog();
                 }
-                else ShowError(error.Message, current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
+                else ShowError(Explain(error.Message), current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
             }
         }
         finally
@@ -1043,7 +1052,8 @@ public partial class MainWindow : Window
             : environment is { IsManaged: false } ? T("切换到内置环境", "Use managed environment")
             : T("一键部署环境", "Install environment"));
         DeployButton.Visibility = installed && environment!.IsManaged && !offerGpu ? Visibility.Collapsed : Visibility.Visible;
-        OpenWheelFolderButton.IsEnabled = idle && rooted;
+        OpenWelcome.IsEnabled = idle;
+        EnvironmentTools.IsEnabled = OpenWheelFolderButton.IsEnabled = idle && rooted;
         ClearExistingButton.IsEnabled = idle;
         ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
         ExistingEnvironmentPath.Text = settings.ExistingPython;

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.33.0",
+    "notes": "- 环境工具支持制作及导入独立 Conda 离线包、查看与保存健康报告。常见 Python 错误附处理建议。\n- 新增入门指南和 24 张带标注的示例图片。设置中可选择浅色、深色或跟随 Windows，重启生效。",
+    "notes_en": "- Transfer standalone Conda environments offline and save health reports. Common Python errors include troubleshooting tips.\n- Try a guided sample project with 24 labeled images. Choose light, dark or Windows appearance and restart to apply."
+  },
+  {
     "version": "v1.32.4",
     "notes": "- 存储管理与备份恢复分为两个页签，统一布局，用分段容量条展示空间占用。\n- 右键项目直接进入备份列表，跳过磁盘扫描。保留周期可直接点选。",
     "notes_en": "- Separate storage and backup tabs with a segmented usage bar and consistent controls.\n- Open backups directly from a project without scanning the disk. Choose retention with one click."

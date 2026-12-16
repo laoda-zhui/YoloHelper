@@ -12,6 +12,8 @@ internal sealed class StudioSettings
     public string? ExistingPython { get; set; }
     public Dictionary<string, int> HistoryRetention { get; set; } = [];
     internal int Days(string root) => HistoryRetention.GetValueOrDefault(root) switch { 7 => 7, 30 => 30, _ => 0 };
+    public int Theme { get; set; }
+    public bool Welcomed { get; set; } = true;
     public bool ForceCpu { get; set; }
     public UiLanguage Language { get; set; }
     public HotkeyBinding Screenshot { get; set; } = HotkeyBinding.Default;
@@ -32,7 +34,7 @@ internal sealed class StudioSettings
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
         }
-        return new StudioSettings();
+        return new StudioSettings { Welcomed = false };
     }
 
     public void Save()

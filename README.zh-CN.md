@@ -21,7 +21,9 @@ Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](h
 2. 已安装 YOLO 环境时，点「环境检测」离线检查。点「查找已有环境」可从 Conda 清单选择环境，也可以手动指定 `python.exe`。可在 Miniconda Prompt 运行 `conda env list` 查看清单。
 3. 需要新装时，点「一键部署环境」。安装阶段、下载进度和日志显示在本页。安装完成后检查计算设备，勾选「训练和识别使用 CPU」可强制使用 CPU。
 
-Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolov8` 环境中用 pip 安装。部署页会提示 CPU 回退。点「打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
+「设置 → 常规」可选主题和 24 张图片的示例项目。「环境工具」可导出健康报告、制作及导入独立 Conda 环境。请同时复制 ZIP 和 .sha256 文件，只导入可信来源。
+
+Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolov8` 环境中用 pip 安装。部署页会提示 CPU 回退。点「环境工具 → 打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
 
 使用内置部署环境成功完成训练后，软件会清理 `downloads/automatic-installers` 里的自动下载安装包。放在 `downloads/wheels` 里的离线包可继续用于重新部署。
 
