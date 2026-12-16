@@ -22,6 +22,7 @@
             </Setter>
         </Style>
         <Style x:Key="ModelCommand" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
@@ -34,7 +35,6 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
                                 <Setter TargetName="Face" Property="Background" Value="{StaticResource AccentSurface}"/>
-                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
@@ -328,7 +328,7 @@
                             <Setter.Value>
                                 <ControlTemplate TargetType="GridSplitter">
                                     <Grid Background="Transparent">
-                                        <Border x:Name="Line" Width="1" Background="#C1CBDE" Margin="0,6"/>
+                                        <Border x:Name="Line" Width="1" Background="{DynamicResource Rule}" Margin="0,6"/>
                                     </Grid>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="{StaticResource Accent}"/><Setter TargetName="Line" Property="Width" Value="3"/></Trigger>

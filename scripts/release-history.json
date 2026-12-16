@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.33.2",
+    "notes": "恢复 v1.33.0 的深色配色。项目页分隔线和数据集检查表格随主题显示，修复深色模式下的亮白竖线和白底黑字。提高「更多识别」和「识别结果」菜单文字与图标的对比度。",
+    "notes_en": "Restored the v1.33.0 dark palette. Project dividers and dataset check tables now follow the theme, fixing bright lines and white rows in dark mode. Improved text and icon contrast in More modes and Results."
+  },
+  {
     "version": "v1.33.1",
     "notes": "- 新手教程改为 8 步互动练习。跟随界面高亮完成操作，可随时跳过或按 Esc 退出。\n- 优化深色主题的层次和对比度，统一下拉框、复选框、滚动条及标注列表选中效果。",
     "notes_en": "- Follow eight interactive steps on the actual controls. Skip the tour at any time or press Esc.\n- Refined dark colors, dropdowns, checkboxes, scrollbars and annotation selection states."
