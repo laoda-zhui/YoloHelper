@@ -345,6 +345,14 @@
                         <Setter Property="FontFamily" Value="Consolas" />
                         <Setter Property="Margin" Value="0,3,0,0" />
                     </Style>
+                    <!-- Keep the card background when WPF disables the lists during a task. -->
+                    <ControlTemplate x:Key="ProjectListTemplate" TargetType="ListBox">
+                        <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False"
+                                      CanContentScroll="True" HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
                     <Style x:Key="ProjectListItem" TargetType="ListBoxItem" BasedOn="{StaticResource SettingsSectionItem}">
                         <Setter Property="ToolTip" Value="{Binding DirectoryPath}" />
                         <Setter Property="ContentTemplate">
@@ -386,8 +394,7 @@
                         <TextBlock DockPanel.Dock="Top" Text="{l:Text Zh='项目列表', En='Project list'}" Style="{StaticResource PanelTitle}" Margin="1,0,0,12" />
                         <Grid>
                             <ListBox x:Name="ProjectManagerList" PreviewMouseRightButtonUp="ProjectMenu" PreviewKeyDown="ProjectKeys" SelectionChanged="ProjectManager_SelectionChanged"
-                                     ItemContainerStyle="{StaticResource ProjectListItem}" Background="Transparent" BorderThickness="0" Padding="0"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemContainerStyle="{StaticResource ProjectListItem}" Template="{StaticResource ProjectListTemplate}"
                                      AutomationProperties.Name="{l:Text Zh='项目列表', En='Project list'}" />
                             <TextBlock Text="{l:Text Zh='还没有项目。点击「新建项目」开始。', En='No projects yet. Select New project to begin.'}"
                                        IsHitTestVisible="False" Margin="10,7,10,0">
@@ -416,8 +423,7 @@
                             <ListBox x:Name="ProjectModelsList" PreviewMouseLeftButtonDown="ModelDown" PreviewMouseLeftButtonUp="ModelUp" PreviewMouseMove="ModelMove"
                                      PreviewMouseRightButtonUp="ModelMenu" LostMouseCapture="ModelCaptureLost" PreviewKeyDown="ModelKeys"
                                      SelectionChanged="ProjectModels_SelectionChanged"
-                                     ItemContainerStyle="{StaticResource SettingsSectionItem}" Background="Transparent" BorderThickness="0" Padding="0"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemContainerStyle="{StaticResource SettingsSectionItem}" Template="{StaticResource ProjectListTemplate}"
                                      AutomationProperties.Name="{l:Text Zh='项目训练模型', En='Project trained models'}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
