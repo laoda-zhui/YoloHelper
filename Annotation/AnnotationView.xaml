@@ -16,7 +16,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E9EEFC"/>
+                    <Setter Property="Background" Value="{StaticResource HoverBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -43,12 +43,12 @@
                                 <Setter TargetName="ModeButton" Property="Opacity" Value="0.8"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ModeButton" Property="BorderBrush" Value="#8D9FFC"/>
+                                <Setter TargetName="ModeButton" Property="BorderBrush" Value="{StaticResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ModeButton" Property="Background" Value="#E7EBFF"/>
-                                <Setter TargetName="ModeButton" Property="BorderBrush" Value="#9AABE9"/>
-                                <Setter Property="Foreground" Value="#2C42A8"/>
+                                <Setter TargetName="ModeButton" Property="Background" Value="{StaticResource AccentSurface}"/>
+                                <Setter TargetName="ModeButton" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.48"/>
@@ -63,13 +63,27 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style TargetType="ListBox" x:Key="InspectorList">
+        <Style TargetType="ListBox" x:Key="InspectorList" BasedOn="{StaticResource {x:Type ListBox}}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ListBoxItem">
+                        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Item" CornerRadius="4" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{StaticResource HoverBrush}"/></Trigger>
+                                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{StaticResource AccentSurface}"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                         <Setter Property="Padding" Value="5,3"/>
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     </Style>
@@ -133,7 +147,7 @@
                     <StackPanel x:Name="RegularNavigation" Orientation="Horizontal" Margin="0,0,9,0" IsEnabled="{Binding IsEnabled, ElementName=CanvasCommands}">
                         <Border Width="1" Background="{DynamicResource Rule}" Margin="0,3,9,3"/>
                         <Button Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='← 上一张', En='← Previous'}" Click="OnPreviousImage" ToolTip="{l:Text Zh='A 或左方向键', En='A or Left Arrow'}"/>
-                        <Button Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='下一张 →', En='Next →'}" Click="OnNextImage" ToolTip="{l:Text Zh='D 或右方向键', En='D or Right Arrow'}"/>
+                        <Button x:Name="NextImageButton" Style="{StaticResource ToolbarButton}" Content="{l:Text Zh='下一张 →', En='Next →'}" Click="OnNextImage" ToolTip="{l:Text Zh='D 或右方向键', En='D or Right Arrow'}"/>
                     </StackPanel>
                     <StackPanel x:Name="CanvasCommands" IsEnabled="False" Orientation="Horizontal" Margin="0,0,9,0">
                         <Border Width="1" Background="{DynamicResource Rule}" Margin="0,3,9,3"/>
@@ -337,7 +351,7 @@
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Error}" Value="False">
                                                         <Setter Property="Visibility" Value="Visible"/>
-                                                        <Setter Property="Foreground" Value="#B66300"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource Warning}"/>
                                                         <Setter Property="Text" Value="&#xE7BA;"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>

@@ -472,7 +472,7 @@
                                     <Button x:Name="ProjectTrainButton" Content="{l:Text Zh='进入训练', En='Open training'}" Style="{StaticResource PrimaryButton}"
                                             Click="TrainProject_Click" IsEnabled="False" Margin="0,0,8,0" />
                                     <Button x:Name="DeleteManagedProjectButton" Content="{l:Text Zh='删除项目', En='Delete project'}"
-                                            Click="DeleteManagedProjectClick" IsEnabled="False" Foreground="Firebrick" BorderBrush="#E6B7B7" />
+                                            Click="DeleteManagedProjectClick" IsEnabled="False" Foreground="{StaticResource Danger}" BorderBrush="#E6B7B7" />
                                 </WrapPanel>
                                 <Label Content="{l:Text Zh='项目路径', En='Project path'}" Target="{Binding ElementName=ProjectManagerPath}"
                                        Padding="0" FontWeight="SemiBold" Margin="0,0,0,5" />
@@ -766,7 +766,7 @@
                             <Button x:Name="OpenLastRun" Content="{l:Text Zh='打开结果目录', En='Open results folder'}" Click="OpenLastRun_Click" Margin="0,0,8,0" />
                             <Button x:Name="ExportOnnxButton" Content="{l:Text Zh='导出 ONNX', En='Export ONNX'}" Click="ExportOnnx_Click" IsEnabled="False" />
                         </WrapPanel>
-                        <ProgressBar x:Name="TrainProgress" Foreground="{StaticResource Accent}" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
+                        <ProgressBar Background="{StaticResource Rule}" BorderThickness="0" x:Name="TrainProgress" Foreground="{StaticResource Accent}" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
                         <WrapPanel>
                             <TextBlock x:Name="TrainDetails" Style="{StaticResource Hint}" Margin="0,0,12,0" />
                             <TextBlock x:Name="TrainTime" Foreground="{StaticResource Accent}" FontSize="13" />
@@ -982,7 +982,7 @@
                                 </Border>
                                 <Border Style="{StaticResource SettingsRow}">
                                     <DockPanel>
-                                        <Button x:Name="OpenWelcome" DockPanel.Dock="Right" Click="Welcome_Click" Content="{l:Text Zh='打开入门指南', En='Open quick start'}"/>
+                                        <Button x:Name="OpenWelcome" DockPanel.Dock="Right" Click="Welcome_Click" Content="{l:Text Zh='开始新手教程', En='Start guided tour'}"/>
                                         <TextBlock VerticalAlignment="Center" Text="{l:Text Zh='新手引导与示例项目', En='Quick start and sample project'}" FontWeight="SemiBold"/>
                                     </DockPanel>
                                 </Border>
@@ -1102,5 +1102,25 @@
                 </StackPanel>
             </Border>
         </Grid>
+        <Canvas x:Name="Tour" Grid.ColumnSpan="2" Panel.ZIndex="100" Visibility="Collapsed">
+            <Path x:Name="TourShade" Fill="#A0070A12"/>
+            <Border x:Name="TourRing" BorderThickness="2" CornerRadius="8" BorderBrush="#8EACFF" IsHitTestVisible="False"/>
+            <Border x:Name="TourCard" Width="350" Padding="20,17" Background="{StaticResource SurfaceBrush}"
+                    CornerRadius="14" BorderBrush="{StaticResource Rule}" BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock x:Name="TourCount" Foreground="{StaticResource Accent}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button x:Name="TourSkip" HorizontalAlignment="Right" Padding="6,2" MinHeight="24" Click="SkipTour"
+                                Content="{l:Text Zh='跳过教程', En='Skip tour'}" ToolTip="Esc" Foreground="{StaticResource Muted}" BorderBrush="Transparent"/>
+                    </DockPanel>
+                    <Border Background="{StaticResource Rule}" Height="3" Margin="0,9,0,14" CornerRadius="2">
+                        <Border x:Name="TourProgress" HorizontalAlignment="Left" Background="{StaticResource Accent}" CornerRadius="2"/>
+                    </Border>
+                    <TextBlock x:Name="TourTitle" FontWeight="SemiBold" FontSize="19" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TourHint" Margin="0,7,0,0" LineHeight="22" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                    <Button x:Name="TourAction" HorizontalAlignment="Right" Margin="0,15,0,0" Click="TourAction_Click" Style="{StaticResource PrimaryButton}"/>
+                </StackPanel>
+            </Border>
+        </Canvas>
     </Grid>
 </Window>

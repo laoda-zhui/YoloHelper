@@ -18,9 +18,9 @@ public partial class App : Application
         if (!dark) return;
         var colors = new Dictionary<string,string>
         {
-            ["Ink"]="#EDF1FB", ["Muted"]="#B2BED3", ["Canvas"]="#131925", ["SurfaceBrush"]="#202939",
-            ["Rule"]="#384760", ["Accent"]="#849DFF", ["AccentSurface"]="#303F68", ["Danger"]="#FFA099",
-            ["Warning"]="#FFCF86", ["WarningSurface"]="#48361F", ["PrimaryInk"]="#10182C", ["HoverBrush"]="#2A364D"
+            ["Ink"]="#F1F2F5", ["Muted"]="#B2B6C2", ["Canvas"]="#151619", ["SurfaceBrush"]="#202226",
+            ["Rule"]="#393C44", ["Accent"]="#A5B4FF", ["AccentSurface"]="#323955", ["Danger"]="#FF9996",
+            ["Warning"]="#F7C57A", ["WarningSurface"]="#453625", ["PrimaryInk"]="#151A34", ["HoverBrush"]="#2C2F35"
         };
         foreach (var (key, value) in colors)
             Resources[key] = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value));
