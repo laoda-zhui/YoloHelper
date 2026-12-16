@@ -88,10 +88,13 @@ public partial class MainWindow
             $"{task} · {selected.Images.Count} images · {labeled} labeled or negative");
     }
 
-    private void Storage_Click(object sender, RoutedEventArgs e)
+    private void Storage_Click(object sender, RoutedEventArgs e) => OpenStorage(false);
+
+    private void OpenStorage(bool backup)
     {
         if (IsBusy || settings.Root.Length == 0) return;
         var dialog = new StorageDialog(settings.Root, projects, ProjectManagerList.SelectedItem as AnnotationProject, settings) { Owner = this };
+        if (backup) dialog.BackupTab.IsChecked = true;
         if (dialog.ShowDialog() != true || dialog.Restored is not { } restored) return;
         projects = projects.Append(restored).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         BindProjects(annotation.HasUnfinishedWork ? project : restored);

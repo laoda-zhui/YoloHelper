@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.32.4",
+    "notes": "- 存储管理与备份恢复分为两个页签，统一布局，用分段容量条展示空间占用。\n- 右键项目直接进入备份列表，跳过磁盘扫描。保留周期可直接点选。",
+    "notes_en": "- Separate storage and backup tabs with a segmented usage bar and consistent controls.\n- Open backups directly from a project without scanning the disk. Choose retention with one click."
+  },
+  {
     "version": "v1.32.3",
     "notes": "- 存储与备份单列识别结果占用，可手动清理旧版自动单图结果。\n- 支持永久保留（默认）、7 天和 30 天。启动时按工作目录清理过期记录，保留手动导出和来源不明的文件。",
     "notes_en": "- View prediction storage and clear legacy automatic single-image results.\n- Keep forever by default, or expire after 7 or 30 days at startup per workspace. Manual and unidentified exports are retained."

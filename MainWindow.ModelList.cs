@@ -374,7 +374,9 @@ public partial class MainWindow
             Add(T("打开项目目录", "Open project folder"), ProjectFolderButton, "\uE8B7");
             Add(T("打开图片目录", "Open images folder"), ProjectImagesButton, "\uEB9F");
             Add(T("打开训练目录", "Open training folder"), ProjectRunsButton, "\uE9D2");
-            Add(T("存储与备份", "Storage and backup"), StorageButton, "\uE74E");
+            var backup = new Button { IsEnabled = StorageButton.IsEnabled };
+            backup.Click += (_, _) => OpenStorage(true);
+            Add(T("备份与恢复", "Backup and restore"), backup, "\uE74E");
             menu.Items.Add(new Separator { Style = (Style)FindResource("ModelDivider") });
             Add(T("删除项目", "Delete project"), DeleteManagedProjectButton, "\uE74D", true);
         }

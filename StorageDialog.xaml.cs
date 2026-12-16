@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using YoloStudio.Data;
 using YoloStudio.Services;
@@ -19,6 +20,14 @@ internal partial class StorageDialog : DialogWindow
     {
         InitializeComponent();
         this.root = root;
+        MaxWidth = SystemParameters.WorkArea.Width;
+        Empty.Visibility = projects.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BackupTab.Checked += (_, _) =>
+        {
+            Status.Text = "";
+            Dispatcher.InvokeAsync(() => { if (ProjectList.SelectedItem != null) ProjectList.ScrollIntoView(ProjectList.SelectedItem); });
+        };
+        StorageTab.Checked += (_, _) => { if (IsLoaded) Refresh_Click(this, new()); };
         settings ??= new StudioSettings();
         Retention.ItemsSource = new[] { T("永久保留", "Keep forever"), T("7 天", "7 days"), T("30 天", "30 days") };
         int Index() => settings.Days(root) switch { 7 => 1, 30 => 2, _ => 0 };
@@ -26,6 +35,7 @@ internal partial class StorageDialog : DialogWindow
         Retention.SelectionChanged += (_, _) =>
         {
             if (Retention.SelectedIndex == Index()) return;
+            if (Retention.SelectedIndex < 0) { Retention.SelectedIndex = Index(); return; }
             int days = Retention.SelectedIndex switch { 1 => 7, 2 => 30, _ => 0 };
             if (days > 0 && !MessageDialog.Confirm(this, T("开启自动清理", "Enable automatic cleanup"),
                 T($"每次启动时，永久删除当前工作目录及其项目中超过 {days} 天的旧版自动单图结果。保留手动导出和来源不明的文件。",
@@ -48,7 +58,7 @@ internal partial class StorageDialog : DialogWindow
         if (ProjectList.SelectedItem != null) ProjectList.ScrollIntoView(ProjectList.SelectedItem);
         Clean.IsEnabled = false;
         ProjectTitle.Text = T($"选择备份项目 · {projects.Count}", $"Select project to back up · {projects.Count}");
-        Loaded += Refresh_Click;
+        Loaded += (_, _) => { if (StorageTab.IsChecked == true) Refresh_Click(this, new()); };
         Closing += (_, e) =>
         {
             if (running == null) return;
@@ -98,25 +108,33 @@ internal partial class StorageDialog : DialogWindow
         string[] names = [T("运行环境", "Environment"), T("缓存与临时文件", "Cache and temp"),
             T("项目与训练数据", "Projects and runs"), T("模型权重", "Model weights"), T("其他文件", "Other files"), T("识别结果", "Predictions")];
         Bars.Children.Clear();
+        Segments.Children.Clear();
+        Segments.ColumnDefinitions.Clear();
+        string[] colors = ["#415BD5", "#ECA54A", "#20A799", "#8A70D6", "#94A3B8", "#3599DB"];
         for (int i = 0; i < names.Length; i++)
         {
-            var row = new DockPanel { Margin = new(0,5,0,5) };
-            row.Children.Add(new TextBlock { Width = 155, Text = names[i] });
-            var amount = new TextBlock { Width = 100, TextAlignment = TextAlignment.Right, Text = Size(usage.Bytes[i]) };
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
+            Segments.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((double)usage.Bytes[i] / Math.Max(1, total), GridUnitType.Star) });
+            var segment = new Border { Background = brush, ToolTip = $"{names[i]} · {Size(usage.Bytes[i])}" };
+            Grid.SetColumn(segment, i);
+            Segments.Children.Add(segment);
+            var row = new DockPanel { Margin = new(i % 2 * 18, 4, (1 - i % 2) * 18, 4) };
+            row.Children.Add(new Border { Width = 9, Height = 9, CornerRadius = new(5), Background = brush, Margin = new(0,0,9,0) });
+            var amount = new TextBlock { Text = Size(usage.Bytes[i]), FontWeight = FontWeights.SemiBold };
             DockPanel.SetDock(amount, Dock.Right);
             row.Children.Add(amount);
-            row.Children.Add(new ProgressBar { Height = 9, Maximum = Math.Max(1,total), Value = usage.Bytes[i] });
+            row.Children.Add(new TextBlock { Text = names[i], Foreground = (Brush)FindResource("Muted") });
             Bars.Children.Add(row);
         }
         history = await Task.Run(() => PredictionHistory.Find(root, ct), ct);
         ClearHistory.IsEnabled = history.Count > 0;
         var available = Size(history.Sum(b => b.Size));
-        HistorySummary.Text = T($"可清理 {history.Count} 组 · {available}。仅清理旧版自动单图结果，手动导出和来源不明的文件保留。",
-            $"{history.Count} sets · {available} eligible. Only legacy automatic image results. Manual exports and unknown files are kept.");
+        HistorySummary.Text = T($"可清理 {history.Count} 组 · {available}。仅含旧版自动保存的单图结果。",
+            $"{history.Count} sets · {available}. Legacy automatic image results only.");
         Clean.IsEnabled = usage.Files.Count > 0;
         var size = Size(usage.Files.Sum(f => f.Size));
-        Reclaim.Text = T($"可清理 {size} · {usage.Files.Count} 个文件。仅自动安装包及超过 7 天的任务临时文件。",
-            $"Reclaimable {size} · {usage.Files.Count} files. Automatic installers and task files older than 7 days.");
+        Reclaim.Text = T($"可清理 {usage.Files.Count} 个文件 · {size}。含自动安装包和超过 7 天的任务文件。",
+            $"{usage.Files.Count} files · {size}. Installers and task files over 7 days old.");
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) =>
