@@ -130,7 +130,8 @@ public partial class MainWindow : Window
             if (windowClosed) return;
         }
         if (!App.SuppressAutomaticUpdateCheck) _ = CheckForUpdatesAsync(manual: false);
-        if (settings.Root.Length > 0) await VerifyAsync();
+        if (settings.Root.Length > 0 && !IsBusy && environment == null)
+            await RestoreOrCheckEnvironmentAsync();
         if (!windowClosed && !settings.Welcomed && !IsBusy)
         {
             settings.Welcomed = true;
@@ -142,6 +143,7 @@ public partial class MainWindow : Window
     private void LoadRoot()
     {
         RootPath.Text = settings.Root;
+        lastCheckUtc = null;
         environmentIssue = null;
         cudaAvailable = false;
         environment = null;
@@ -258,7 +260,8 @@ public partial class MainWindow : Window
             if (result?.Device == "cpu") result = result with { DriverAdvice = service.DriverAdvice };
             ct.ThrowIfCancellationRequested();
             // A failed manual selection must not invalidate the current working interpreter.
-            if (result is not null || candidate is null || environment is null)
+            bool applyResult = result is not null || candidate is null || environment is null;
+            if (applyResult)
             {
                 if (preparedGestureModel?.Environment != result) ReleaseGesture();
                 environment = result;
@@ -270,6 +273,7 @@ public partial class MainWindow : Window
                 settings.ExistingPython = selected.IsManaged ? null : selected.PythonExecutable;
                 SaveSettings();
             }
+            if (applyResult) RememberCheck(service);
             if (showResult)
                 LogDeploy(result?.Checks?.Failed(CurrentDevice) == true ? T("请查看未通过的模型和设备。", "Review failed model and device checks.")
                     : result is { } detected ? T($"环境检测通过。{detected.Description}", $"Environment check passed. {detected.Description}")
@@ -361,7 +365,11 @@ public partial class MainWindow : Window
                 if (operation?.Token == ct && !ct.IsCancellationRequested)
                     ShowEnvironmentProgress(step.Stage, step.Percent, step.DownloadPercent);
             });
-            if (environment?.IsManaged == true) environment = null;
+            if (environment?.IsManaged == true)
+            {
+                environment = null;
+                RememberCheck(service);
+            }
             try
             {
                 var deployed = await service.DeployAsync(LogDeploy, ct, progress);
@@ -389,6 +397,7 @@ public partial class MainWindow : Window
                 settings.ExistingPython = null;
                 SaveSettings();
             }
+            RememberCheck(service);
         });
     }
 
@@ -1095,6 +1104,7 @@ public partial class MainWindow : Window
         ExistingEnvironmentRow.Visibility = settings.ExistingPython is null ? Visibility.Collapsed : Visibility.Visible;
         ExistingEnvironmentPath.Text = settings.ExistingPython;
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
+        LastCheck.Text = preparingEnvironment ? "" : LastCheckText;
         RefreshModelChecks(preparingEnvironment);
         CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = predictionReady;

@@ -53,18 +53,23 @@ public sealed partial class EnvironmentService
         return null;
     }
 
-    private async Task<EnvironmentStatus?> VerifyExistingPythonAsync(string python, Action<string> log, CancellationToken ct)
+    private EnvironmentStatus ExistingInterpreter(string python)
     {
         string prefix = Path.GetDirectoryName(python)!;
         if (Path.GetFileName(prefix).Equals("Scripts", StringComparison.OrdinalIgnoreCase) &&
             Path.GetDirectoryName(prefix) is { } parent && File.Exists(Path.Combine(parent, "pyvenv.cfg")))
             prefix = parent;
 
-        var status = new EnvironmentStatus(_root, string.Empty, prefix, "cpu", string.Empty)
+        return new EnvironmentStatus(_root, string.Empty, prefix, "cpu", string.Empty)
         {
             IsManaged = false,
             PythonExecutable = python,
         };
+    }
+
+    private async Task<EnvironmentStatus?> VerifyExistingPythonAsync(string python, Action<string> log, CancellationToken ct)
+    {
+        var status = ExistingInterpreter(python);
         log(T($"正在离线检测已有环境 · {python}", $"Checking the existing environment offline · {python}"));
         ProbeResult? probe = await ProbeAsync(status, true, log, ct);
         if (probe is null)

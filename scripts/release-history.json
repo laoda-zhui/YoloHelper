@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.35.2",
+    "notes": "- 减少启动等待。环境检测全部通过后，7 天内环境未变化时直接复用结果，跳过 Python 启动和三代模型运算。\n- 环境部署页和健康报告显示上次检测时间。手动点击「环境检测」始终执行完整检查。",
+    "notes_en": "- Faster startup. Reuse successful environment checks for up to 7 days when the environment is unchanged, skipping Python startup and model computations.\n- See the last check time in Environment setup and the health report. Check environment always runs a full test."
+  },
+  {
     "version": "v1.35.1",
     "notes": "- 新安装使用 yolohelper 通用环境，旧版 yolov8 环境可继续使用。\n- 环境检测分别验证 YOLOv8、YOLO11、YOLO26 的 n 规格检测模型在 CPU 和可用显卡上的前向与反向计算，无需下载权重。\n- 训练前提示未通过的模型系列。可在环境健康报告查看详情，并根据情况切换 CPU、更新驱动或修复环境。",
     "notes_en": "- New installations use a shared yolohelper environment. Existing yolov8 environments remain usable.\n- Check YOLOv8, YOLO11 and YOLO26 n detection models offline with forward and backward passes on CPU and the selected CUDA device. No weight downloads required.\n- Failed checks are flagged before training. Review the health report, switch to CPU, update drivers or repair the environment."

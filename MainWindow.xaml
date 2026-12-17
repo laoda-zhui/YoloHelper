@@ -256,6 +256,8 @@
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <Ellipse x:Name="DeployStateDot" Width="8" Height="8" Fill="#B27415" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <TextBlock Text="{l:Text Zh='环境状态', En='Environment status'}" Foreground="{DynamicResource Muted}" />
+                                <TextBlock x:Name="LastCheck" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                           ToolTip="{l:Text Zh='通过检测后，环境未变化时可复用 7 天。点击「环境检测」可立即复查。', En='Successful checks can be reused for 7 days. Select Check environment to retest now.'}" />
                             </StackPanel>
                             <TextBlock x:Name="DeployStateTitle" TextWrapping="Wrap" Text="{l:Text Zh='尚未部署', En='Setup required'}" FontSize="26" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
                             <TextBlock x:Name="DeployDetails" Style="{StaticResource Hint}" Margin="0,5,0,0" />

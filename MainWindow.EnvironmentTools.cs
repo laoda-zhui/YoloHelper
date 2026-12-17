@@ -8,6 +8,32 @@ namespace YoloStudio;
 
 public partial class MainWindow
 {
+    private DateTimeOffset? lastCheckUtc;
+    private string LastCheckText => lastCheckUtc is { } time
+        ? T($"上次检测 {time.LocalDateTime:g}", $"Last checked {time.LocalDateTime:g}") : "";
+
+    private async Task RestoreOrCheckEnvironmentAsync()
+    {
+        var service = new EnvironmentService(settings.Root);
+        if (service.RestoreCheck(settings.ExistingPython) is not { } saved)
+        {
+            await VerifyAsync();
+            return;
+        }
+        environment = saved.Status;
+        cudaAvailable = saved.CudaAvailable;
+        lastCheckUtc = saved.CheckedUtc;
+        RefreshControls();
+        LogDeploy(T($"已复用环境检测结果 · {LastCheckText}", $"Reused environment check · {LastCheckText}"));
+    }
+
+    private void RememberCheck(EnvironmentService service)
+    {
+        var now = DateTimeOffset.UtcNow;
+        lastCheckUtc = environment == null ? null : now;
+        service.SaveCheck(environment, settings.ExistingPython, cudaAvailable, now);
+    }
+
     private void RefreshModelChecks(bool checking)
     {
         if (FamilyChecks.Children.Count == 0)
@@ -88,6 +114,7 @@ public partial class MainWindow
             string report = $"YoloHelper {UpdateService.CurrentVersion} · {DateTime.Now:g}\n\n{check}\n\nPython · {path}\n" +
                 T($"计算设备 · {(environment == null ? "—" : DeviceName(CurrentDevice))}\n工作目录 · {settings.Root}\n可用空间 · {space}",
                   $"Compute · {(environment == null ? "—" : DeviceName(CurrentDevice))}\nWorkspace · {settings.Root}\nFree space · {space}");
+            if (lastCheckUtc != null) report += "\n" + LastCheckText;
             if (environment?.Checks is { } checks) report += "\n\n" + checks.Report(environment.Device);
             if (environment?.DriverAdvice is { } advice) report += "\n\n" + advice;
             var tip = Advice(DeployLog.Text);
@@ -165,6 +192,7 @@ public partial class MainWindow
                 environmentIssue = null;
                 cudaAvailable = false;
                 SaveSettings();
+                RememberCheck(service);
                 StatusLine.Text = result.Description;
                 if (result.Checks?.Failed(CurrentDevice) == true)
                     MessageDialog.ShowNotice(this, T("已导入，部分模型未通过检测", "Imported with model check failures"),
