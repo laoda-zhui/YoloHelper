@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.2",
+    "notes": "选择识别区域时自动预览目标窗口，被其他窗口遮挡或移出屏幕的部分也能框选。若系统或应用不支持完整预览，可使用可见部分预览。开始实时识别后仍需露出选区。",
+    "notes_en": "Select region now previews the target window automatically, including covered and offscreen areas. If full capture is unavailable, use the visible area preview. Uncover the selected area for live prediction."
+  },
+  {
     "version": "v1.36.1",
     "notes": "窗口实时识别点击「开始」或「继续」后，窗口部分移出屏幕或位于后台时也会显示并识别露出的区域。完全隐藏时暂停，重新露出后自动恢复。自动点击和按键仍只在目标窗口处于前台时执行。",
     "notes_en": "Start and Resume now show and detect visible areas of the selected window even when it is partly offscreen or in the background. Prediction pauses when fully hidden and resumes when visible. Clicks and keystrokes still require the target in the foreground."

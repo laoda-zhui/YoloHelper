@@ -115,16 +115,34 @@ internal sealed partial class LivePredictionDialog
             var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(160) };
             long deadline = 0;
 
-            void BeginPreview()
+            var lifetime = new CancellationTokenSource();
+            bool fullPreview = false;
+
+            async Task BeginPreviewAsync()
             {
                 instructions.ClearValue(TextBlock.ForegroundProperty);
-                instructions.Text = T($"请在 30 秒内点击「{target.Title}」，露出要识别的部分即可。也可以直接预览当前可见部分。",
-                    $"Click “{target.Title}” within 30 seconds, or preview the area already visible on screen.");
-                direct.Visibility = Visibility.Visible;
+                timer.Stop();
+                instructions.Text = T("正在获取目标窗口预览…", "Capturing the target window…");
+                direct.Visibility = Visibility.Collapsed;
                 surface.Visibility = Visibility.Collapsed;
                 image.Source = null;
                 apply.IsEnabled = false;
                 retry.Visibility = Visibility.Collapsed;
+                var token = lifetime.Token;
+                var result = await target.TryWindowPreviewAsync(token);
+                if (token.IsCancellationRequested) return;
+                fullPreview = result.HasValue;
+                if (result is { } captured)
+                {
+                    preview = captured.Area;
+                    ShowPreview(captured.Image);
+                    return;
+                }
+                instructions.Text = T($"无法获取完整画面。请在 30 秒内点击「{target.Title}」，或直接预览当前可见部分。",
+                    $"Full preview unavailable. Click “{target.Title}” within 30 seconds, or preview the visible area.");
+                direct.Content = T("直接预览可见部分", "Preview visible area");
+                direct.SetResourceReference(StyleProperty, "PrimaryButton");
+                direct.Visibility = Visibility.Visible;
                 deadline = Environment.TickCount64 + 30_000;
                 timer.Start();
             }
@@ -134,6 +152,7 @@ internal sealed partial class LivePredictionDialog
                 timer.Stop();
                 instructions.Text = message;
                 instructions.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
+                if (!target.IsAvailable) apply.IsEnabled = false;
                 direct.Visibility = retry.Visibility = target.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             }
 
@@ -191,10 +210,38 @@ internal sealed partial class LivePredictionDialog
 
             void PreviewHint()
             {
-                instructions.Text = preview.IsPartial
-                    ? T("仅预览窗口可见部分，遮挡处已隐藏。拖框选择识别区域，或调整窗口后重新获取预览。",
+                instructions.Text = fullPreview
+                    ? T("拖框选择识别区域。预览包含被遮挡的内容，实时识别时请露出选区。",
+                        "Drag to select an area. The preview includes covered content. Uncover the area for live prediction.")
+                    : preview.IsPartial
+                    ? T("完整预览不可用。请在可见部分拖框，或移开遮挡后重新获取预览。",
                         "Only visible content is shown. Drag to select an area, or move the window and refresh the preview.")
                     : T("在预览中拖框选择识别区域。", "Drag a box on the preview to select a recognition area.");
+            }
+
+            void ShowPreview(BitmapSource snapshot)
+            {
+                timer.Stop();
+                instructions.ClearValue(TextBlock.ForegroundProperty);
+                direct.Visibility = fullPreview ? Visibility.Visible : Visibility.Collapsed;
+                direct.Content = T("仅预览可见部分", "Visible area only");
+                direct.SetResourceReference(StyleProperty, typeof(Button));
+                var scale = Math.Min(Math.Max(1, ActualWidth - 40) / snapshot.PixelWidth,
+                    Math.Clamp(MaxHeight - 175, 1, 520) / snapshot.PixelHeight);
+                surface.Width = image.Width = snapshot.PixelWidth * scale;
+                surface.Height = image.Height = snapshot.PixelHeight * scale;
+                image.Source = snapshot;
+                surface.Visibility = Visibility.Visible;
+                PreviewHint();
+                RestoreSelection();
+                retry.Visibility = Visibility.Visible;
+                // Raising the picker also makes the result visible when Windows denies activation.
+                if (!IsActive)
+                {
+                    Topmost = true;
+                    Activate();
+                    Topmost = false;
+                }
             }
 
             void CapturePreview(bool manual)
@@ -213,32 +260,26 @@ internal sealed partial class LivePredictionDialog
                 try
                 {
                     if (!manual && !target.IsForeground) return;
-                    if (target.TryCapturePreview(out preview, visibleOnly: manual) is not { } snapshot)
+                    if (target.TryCapturePreview(out var visible, visibleOnly: manual) is not { } snapshot)
                     {
-                        if (manual && !timer.IsEnabled) BeginPreview();
+                        if (fullPreview)
+                        {
+                            instructions.Text = T("目标窗口被遮挡，已保留完整预览。移开遮挡后可重试。",
+                                "The target is covered. The full preview is still available. Uncover it and try again.");
+                            return;
+                        }
+                        if (manual && !timer.IsEnabled)
+                        {
+                            deadline = Environment.TickCount64 + 30_000;
+                            timer.Start();
+                        }
                         instructions.Text = T("暂时看不到目标内容。请还原窗口或移开遮挡，再点击目标窗口或直接预览。",
                             "No content is visible yet. Restore or uncover the target, then click it or preview again.");
                         return;
                     }
-                    timer.Stop();
-                    instructions.ClearValue(TextBlock.ForegroundProperty);
-                    direct.Visibility = Visibility.Collapsed;
-                    var scale = Math.Min(Math.Max(1, ActualWidth - 40) / snapshot.PixelWidth,
-                        Math.Clamp(MaxHeight - 175, 1, 520) / snapshot.PixelHeight);
-                    surface.Width = image.Width = snapshot.PixelWidth * scale;
-                    surface.Height = image.Height = snapshot.PixelHeight * scale;
-                    image.Source = snapshot;
-                    surface.Visibility = Visibility.Visible;
-                    PreviewHint();
-                    RestoreSelection();
-                    retry.Visibility = Visibility.Visible;
-                    // Raising the picker also makes the result visible when Windows denies activation.
-                    if (!IsActive)
-                    {
-                        Topmost = true;
-                        Activate();
-                        Topmost = false;
-                    }
+                    fullPreview = false;
+                    preview = visible;
+                    ShowPreview(snapshot);
                 }
                 catch (Exception failure) when (failure is InvalidOperationException or ExternalException or IOException or NotSupportedException)
                 {
@@ -248,7 +289,7 @@ internal sealed partial class LivePredictionDialog
             timer.Tick += (_, _) => CapturePreview(false);
             direct.Click += (_, _) => CapturePreview(true);
             apply.Click += (_, _) => { Region = draft; DialogResult = true; };
-            retry.Click += (_, _) => BeginPreview();
+            retry.Click += async (_, _) => await BeginPreviewAsync();
             // SizeToContent expands downwards after capture. Keep the action row on this monitor.
             SizeChanged += (_, e) =>
             {
@@ -260,8 +301,13 @@ internal sealed partial class LivePredictionDialog
                 Top = Math.Clamp(Top, work.Top / dpi.DpiScaleY,
                     Math.Max(work.Top / dpi.DpiScaleY, work.Bottom / dpi.DpiScaleY - e.NewSize.Height));
             };
-            Loaded += (_, _) => BeginPreview();
-            Closed += (_, _) => timer.Stop();
+            Loaded += async (_, _) => await BeginPreviewAsync();
+            Closed += (_, _) =>
+            {
+                timer.Stop();
+                lifetime.Cancel();
+                lifetime.Dispose();
+            };
         }
     }
 }
