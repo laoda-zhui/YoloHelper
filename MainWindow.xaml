@@ -26,6 +26,58 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="EnvironmentAction" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="7" Padding="10,6" Margin="0,1">
+                            <DockPanel>
+                                <Border x:Name="Badge" Background="{DynamicResource AccentSurface}" CornerRadius="8"
+                                        Width="32" Height="32" Margin="0,0,11,0" VerticalAlignment="Center">
+                                    <ContentPresenter ContentSource="Icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{TemplateBinding Header}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{TemplateBinding Tag}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSurface}"/>
+                                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Row" Property="Opacity" Value="0.5"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="EnvironmentGroup" TargetType="Separator">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <DockPanel Margin="10,8,10,4">
+                            <TextBlock Text="{TemplateBinding Tag}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,10,0"/>
+                            <Border Background="{DynamicResource Rule}" Height="1" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="EnvironmentIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+            <Setter Property="StrokeThickness" Value="1.6"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+        </Style>
         <Style x:Key="ModelCommand" TargetType="MenuItem">
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="Template">
@@ -266,15 +318,64 @@
                                 <Button x:Name="DeployButton" Content="{l:Text Zh='一键部署环境', En='Install environment'}" Style="{StaticResource PrimaryButton}" Click="Deploy_Click" Margin="0,0,8,2" />
                                 <Button x:Name="VerifyButton" Content="{l:Text Zh='环境检测', En='Check environment'}" Click="Verify_Click" Margin="0,0,8,2" />
                                 <Button x:Name="UseExistingButton" Content="{l:Text Zh='查找已有环境', En='Find existing environment'}" Click="UseExisting_Click" Margin="0,0,8,2" />
-                                <Button x:Name="EnvironmentTools" Content="{l:Text Zh='环境工具  ▾', En='Tools  ▾'}" Click="PredictionMenu_Click" Margin="0,0,8,2">
+                                <Button x:Name="EnvironmentTools" Click="PredictionMenu_Click" Margin="0,0,8,2"
+                                        AutomationProperties.Name="{l:Text Zh='环境工具', En='Environment tools'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:Text Zh='环境工具', En='Tools'}"/>
+                                        <Path Data="M0 0 L4 4 8 0" Stroke="{DynamicResource Ink}" StrokeThickness="1.5"
+                                              StrokeLineJoin="Round" VerticalAlignment="Center" Margin="8,0,0,0" RenderTransformOrigin="0.5,0.5">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ContextMenu.IsOpen, ElementName=EnvironmentTools}" Value="True">
+                                                            <Setter Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                    </StackPanel>
                                     <Button.ContextMenu>
-                                        <ContextMenu Style="{StaticResource ModelMenuSurface}" Placement="Bottom" Tag="{l:Text Zh='环境工具', En='Environment tools'}">
-                                            <MenuItem Header="{l:Text Zh='环境健康报告', En='Health report'}" Click="Health_Click" Style="{StaticResource ModelCommand}"/>
-                                            <MenuItem x:Name="CreateOffline" Header="{l:Text Zh='制作离线环境包', En='Create offline package'}" Click="Offline_Click" Style="{StaticResource ModelCommand}"/>
-                                            <MenuItem Header="{l:Text Zh='导入离线环境包', En='Import offline package'}" Click="Offline_Click" Style="{StaticResource ModelCommand}"/>
-                                            <MenuItem x:Name="DownloadWheels" Header="{l:Text Zh='下载 PyTorch 离线安装包', En='Download PyTorch wheels'}" Click="WheelTools_Click" Style="{StaticResource ModelCommand}"/>
-                                            <MenuItem Header="{l:Text Zh='导入 PyTorch 安装包', En='Import PyTorch wheels'}" Click="WheelTools_Click" Style="{StaticResource ModelCommand}"/>
-                                            <MenuItem x:Name="OpenWheelFolderButton" Header="{l:Text Zh='打开安装包目录', En='Open wheel folder'}" Click="OpenWheelFolder_Click" Style="{StaticResource ModelCommand}"/>
+                                        <ContextMenu Placement="Bottom" HorizontalOffset="-8" VerticalOffset="-3" HasDropShadow="False"
+                                                     FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True"
+                                                     ItemContainerStyle="{StaticResource EnvironmentAction}">
+                                            <ContextMenu.Template>
+                                                <ControlTemplate TargetType="ContextMenu">
+                                                    <Border Width="330" Background="{DynamicResource SurfaceBrush}" CornerRadius="12"
+                                                            BorderThickness="1" BorderBrush="{DynamicResource Rule}" Padding="7" Margin="8">
+                                                        <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="2" Color="#1D2C54" Opacity="0.2"/></Border.Effect>
+                                                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                            <ItemsPresenter/>
+                                                        </ScrollViewer>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </ContextMenu.Template>
+                                            <MenuItem Header="{l:Text Zh='环境健康报告', En='Health report'}" Click="Health_Click"
+                                                      Tag="{l:Text Zh='查看 Python、显卡和依赖检测结果', En='Review Python, GPU and dependency checks'}">
+                                                <MenuItem.Icon><Path Style="{StaticResource EnvironmentIcon}" Data="M2 10 H6 L8 5 12 15 14 10 H18 M3 6 V4 Q3 2 5 2 H15 Q17 2 17 4 V6 M3 14 V16 Q3 18 5 18 H15 Q17 18 17 16 V14"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator Style="{StaticResource EnvironmentGroup}" Tag="{l:Text Zh='完整环境', En='Full environment'}"/>
+                                            <MenuItem x:Name="CreateOffline" Header="{l:Text Zh='制作离线环境包', En='Create offline package'}" Click="Offline_Click"
+                                                      Tag="{l:Text Zh='将当前 Conda 环境打包为 ZIP', En='Pack the current Conda environment as a ZIP'}">
+                                                <MenuItem.Icon><Path Style="{StaticResource EnvironmentIcon}" Data="M2 6 L10 2 18 6 V14 L10 18 2 14 Z M2 6 L10 10 18 6 M10 10 V18 M6 4 L14 8"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="{l:Text Zh='导入离线环境包', En='Import offline package'}" Click="Offline_Click"
+                                                      Tag="{l:Text Zh='用已有 ZIP 恢复并检测环境', En='Restore and verify an environment from ZIP'}">
+                                                <MenuItem.Icon><Path Style="{StaticResource EnvironmentIcon}" Data="M2 10 H12 M8 6 L12 10 8 14 M8 3 H16 Q18 3 18 5 V15 Q18 17 16 17 H8"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator Style="{StaticResource EnvironmentGroup}" Tag="{l:Text Zh='PyTorch 安装包', En='PyTorch wheels'}"/>
+                                            <MenuItem x:Name="DownloadWheels" Header="{l:Text Zh='下载 PyTorch 离线安装包', En='Download PyTorch wheels'}" Click="WheelTools_Click"
+                                                      Tag="{l:Text Zh='选择 CPU 或 CUDA 版本，无需安装 Python', En='Choose CPU or CUDA. No Python required.'}">
+                                                <MenuItem.Icon><Path Style="{StaticResource EnvironmentIcon}" Data="M10 2 V12 M5 7 L10 12 15 7 M3 12 V16 Q3 18 5 18 H15 Q17 18 17 16 V12"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="{l:Text Zh='导入 PyTorch 安装包', En='Import PyTorch wheels'}" Click="WheelTools_Click"
+                                                      Tag="{l:Text Zh='从文件夹导入 torch 和 torchvision', En='Load torch and torchvision from a folder'}">
+                                                <MenuItem.Icon><Path Style="{StaticResource EnvironmentIcon}" Data="M2 10 H18 L16 17 H4 Z M3 7 L5 3 H8 M12 3 H15 L17 7 M10 2 V8 M7 5 L10 8 13 5 M8 13 H12"/></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem x:Name="OpenWheelFolderButton" Header="{l:Text Zh='打开安装包目录', En='Open wheel folder'}" Click="OpenWheelFolder_Click"
+                                                      Tag="{l:Text Zh='查看或手动放入 .whl 文件', En='View or add .whl files manually'}">
+                                                <MenuItem.Icon><Path Style="{StaticResource EnvironmentIcon}" Data="M2 15 V5 Q2 3 4 3 H8 L10 5 H15 Q17 5 17 7 M2 16 L5 9 H19 L16 17 H3 Z"/></MenuItem.Icon>
+                                            </MenuItem>
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                 </Button>

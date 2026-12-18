@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.6",
+    "notes": "重新设计「环境工具」菜单。健康报告置顶，完整环境和 PyTorch 安装包分组显示，六项操作均配有图标和用途说明。",
+    "notes_en": "Redesigned the Tools menu. The health report comes first, followed by separate sections for full environments and PyTorch wheels. Each action has an icon and a short description."
+  },
+  {
     "version": "v1.36.5",
     "notes": "本次发布完整包。若上次运行的安装包早于 v1.36.4，请退出软件并运行 YoloHelper-1.36.5-win-x64-setup.exe，选择「升级」或「修复」以更新卸载器，无需先卸载。应用内完整 ZIP 更新只替换程序文件。便携版用户可直接更新。",
     "notes_en": "Full release. If your last installer predates v1.36.4, exit YoloHelper and run YoloHelper-1.36.5-win-x64-setup.exe. Choose Upgrade or Repair to update the uninstaller. In-app updates use the full ZIP and replace app files only. Portable users can update directly."
