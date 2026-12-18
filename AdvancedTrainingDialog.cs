@@ -53,7 +53,7 @@ internal sealed class AdvancedTrainingDialog : DialogWindow
     internal string? Initial;
     internal int Power;
 
-    internal AdvancedTrainingDialog(TrainingConfig config, string? initial, int power, IEnumerable<TrainingRun> history, Style help)
+    internal AdvancedTrainingDialog(TrainingConfig config, string? initial, int power, IEnumerable<TrainingRun> history, Style help, bool cloud=false)
     {
         Result = config;
         Initial = initial;
@@ -113,7 +113,7 @@ internal sealed class AdvancedTrainingDialog : DialogWindow
         var patience = new TextBox { Text=config.Patience.ToString() };
         panel.Children.Add(patience);
         Label(T("本次训练完成后","After this run"),T("仅成功完成时提示。电源操作需要再次确认。","Power actions require confirmation after successful training."));
-        var finish = new ComboBox { ItemsSource=new[]{T("仅通知","Notify only"),T("提示休眠","Ask to hibernate"),T("提示关机","Ask to shut down")},SelectedIndex=power };
+        var finish = new ComboBox { ItemsSource=new[]{T("仅通知","Notify only"),T("提示休眠","Ask to hibernate"),T("提示关机","Ask to shut down")},SelectedIndex=cloud?0:power,IsEnabled=!cloud };
         panel.Children.Add(finish);
         var actions = new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,18,0,0) };
         panel.Children.Add(actions);

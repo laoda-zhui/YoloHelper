@@ -69,12 +69,12 @@ internal static partial class YoloRunner
                 {
                     wasCapturing = captured;
                     if (!captured)
-                        status(T("已暂停。请将选定窗口切到前台，保持内容可见。", "Paused. Bring the selected window to the front and keep it visible."));
+                        status(T("已暂停。请将目标窗口切到前台，让识别区域露出。", "Paused. Bring the target to the foreground and show the recognition area."));
                 }
                 if (captured)
                 {
                     var frame = await predict(capturedAt).ConfigureAwait(false);
-                    if (region is not null)
+                    if (region is not null || area.IsPartial)
                         frame = frame with { Hits = frame.Hits.Select(area.ToClient)
                             .Where(hit => double.IsFinite(hit.X) && double.IsFinite(hit.Y)).ToArray() };
                     token.ThrowIfCancellationRequested();

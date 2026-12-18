@@ -13,6 +13,8 @@ internal sealed record ModelWeights(string Root, string Family, string Size, Yol
         JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "YoloHelper.weights.json"))) ?? throw new InvalidDataException());
 
+    internal static string Expected(string name) => Digests.Value[name];
+
     internal string Filename
     {
         get

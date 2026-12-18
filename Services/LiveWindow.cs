@@ -28,11 +28,13 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
     private const uint KeyExtended = 0x0001;
     private const uint KeyUp = 0x0002;
 
-    private Drawing.Rectangle? capturedClient;
+    private LiveCaptureArea? capturedArea;
+    private Rect? capturedRegion;
 
     public string Title { get; } = title;
     public bool IsAvailable => GetWindowThreadProcessId(handle, out uint owner) == threadId && owner == processId;
-    public bool IsForeground => GetForegroundWindow() == handle && IsAvailable &&
+    public bool IsForeground => GetForegroundWindow() == handle && IsShown;
+    private bool IsShown => IsAvailable &&
         IsWindowVisible(handle) && !IsIconic(handle) && !IsCloaked(handle);
 
     public override string ToString() => Title;
@@ -50,24 +52,25 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
 
     public bool TryCaptureJpeg(Stream output, Rect? region, out LiveCaptureArea area)
     {
-        capturedClient = null;
+        capturedArea = null;
         if (!TryCaptureJpegCore(output, region, out area)) return false;
-        capturedClient = area.Client;
+        capturedArea = area;
+        capturedRegion = region;
         return true;
     }
 
-    public BitmapSource? TryCapturePreview()
+    public BitmapSource? TryCapturePreview(out LiveCaptureArea area, bool visibleOnly = false)
     {
         using var output = new MemoryStream();
-        if (!TryCaptureJpegCore(output, null, out _)) return null;
+        if (!TryCaptureJpegCore(output, null, out area, requireForeground: !visibleOnly)) return null;
         output.Position = 0;
         return ProjectImageFile.Decode(output);
     }
 
-    private bool TryCaptureJpegCore(Stream output, Rect? region, out LiveCaptureArea area)
+    private bool TryCaptureJpegCore(Stream output, Rect? region, out LiveCaptureArea area, bool requireForeground = true)
     {
         area = default;
-        if (!TryGetCaptureBounds(out var bounds) || !LiveCaptureArea.TryCreate(bounds, region, out var capture)) return false;
+        if (!TryGetCaptureArea(region, out var capture, requireForeground)) return false;
 
         var source = capture.Source;
         double scale = Math.Min(1d, MaxFrameDimension / (double)Math.Max(source.Width, source.Height));
@@ -76,6 +79,7 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
         using var frame = new Drawing.Bitmap(width, height, Drawing.Imaging.PixelFormat.Format24bppRgb);
         using (var graphics = Drawing.Graphics.FromImage(frame))
         {
+            if (capture.Tiles.Length > 1) graphics.Clear(Drawing.Color.FromArgb(42, 46, 54));
             IntPtr screen = GetDC(IntPtr.Zero);
             if (screen == IntPtr.Zero)
                 throw new InvalidOperationException(T("无法读取当前屏幕。", "The current screen is unavailable."));
@@ -85,15 +89,23 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
                 try
                 {
                     SetStretchBltMode(canvas, 3);
-                    if (!StretchBlt(canvas, 0, 0, width, height, screen, source.Left, source.Top, source.Width, source.Height, SourceCopy))
-                        throw new InvalidOperationException(T("无法采集窗口图像。", "Could not capture the window image."));
+                    int X(int x) => (int)Math.Round((x - source.Left) * (double)width / source.Width);
+                    int Y(int y) => (int)Math.Round((y - source.Top) * (double)height / source.Height);
+                    foreach (var tile in capture.Tiles)
+                    {
+                        int left = X(tile.Left), top = Y(tile.Top);
+                        int w = X(tile.Right) - left, h = Y(tile.Bottom) - top;
+                        if (w == 0 || h == 0) continue;
+                        if (!StretchBlt(canvas, left, top, w, h, screen, tile.Left, tile.Top, tile.Width, tile.Height, SourceCopy))
+                            throw new InvalidOperationException(T("无法采集窗口图像。", "Could not capture the window image."));
+                    }
                 }
                 finally { graphics.ReleaseHdc(canvas); }
             }
             finally { ReleaseDC(IntPtr.Zero, screen); }
         }
 
-        if (!TryGetCaptureBounds(out var actual) || actual != bounds) return false;
+        if (!TryGetCaptureArea(region, out var actual, requireForeground) || !capture.SameView(actual)) return false;
         frame.Save(output, Drawing.Imaging.ImageFormat.Jpeg);
         area = capture;
         return true;
@@ -109,9 +121,10 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
 
     public bool TrySend(LiveAction action, LiveKeyBinding binding, double x, double y)
     {
-        if (action == LiveAction.None || capturedClient is not { } captured || !IsForeground ||
-            !TryGetClient(out var current) || captured != current || HasHeldModifier())
+        if (action == LiveAction.None || capturedArea is not { } captured || HasHeldModifier() ||
+            !TryGetCaptureArea(capturedRegion, out var actual) || !captured.SameView(actual))
             return false;
+        var current = actual.Client;
         var gui = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
         if (!GetGUIThreadInfo(0, ref gui) || gui.Active != handle || (gui.Flags & InMenuOrMove) != 0)
             return false;
@@ -192,28 +205,32 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
         return false;
     }
 
-    private bool TryGetCaptureBounds(out Drawing.Rectangle bounds)
+    private bool TryGetCaptureArea(Rect? region, out LiveCaptureArea area, bool requireForeground = true)
     {
-        bounds = default;
-        if (!IsForeground || !TryGetClient(out bounds)) return false;
+        area = default;
+        // Only a manual, one-shot preview may use a background window's exposed pixels.
+        bool CanCapture() => requireForeground ? IsForeground : IsShown;
+        if (!CanCapture() || !TryGetClient(out var client) ||
+            !LiveCaptureArea.TryCreate(client, region, out var requested)) return false;
 
-        using var uncovered = new Drawing.Region(bounds);
-        foreach (var screen in Forms.Screen.AllScreens) uncovered.Exclude(screen.Bounds);
-        using var transform = new Drawing.Drawing2D.Matrix();
-        if (uncovered.GetRegionScans(transform).Length != 0) return false;
+        using var visible = new Drawing.Region();
+        visible.MakeEmpty();
+        foreach (var screen in Forms.Screen.AllScreens) visible.Union(screen.Bounds);
 
         var window = GetTopWindow(IntPtr.Zero);
         // Windows above the selected client can enter a desktop capture, including always-on-top overlays.
         for (int count = 0; count < 8192 && window != IntPtr.Zero && window != handle; count++)
         {
-            if (IsWindowVisible(window) && !IsIconic(window) && !IsCloaked(window) &&
-                (DwmGetWindowAttribute(window, ExtendedFrameBounds, out NativeRect position, Marshal.SizeOf<NativeRect>()) == 0 ||
-                 GetWindowRect(window, out position)) &&
-                bounds.IntersectsWith(Drawing.Rectangle.FromLTRB(position.Left, position.Top, position.Right, position.Bottom)))
-                return false;
+            if (IsWindowVisible(window) && !IsIconic(window) && !IsCloaked(window))
+            {
+                if (DwmGetWindowAttribute(window, ExtendedFrameBounds, out NativeRect position, Marshal.SizeOf<NativeRect>()) != 0 &&
+                    !GetWindowRect(window, out position)) return false;
+                var obstacle = Drawing.Rectangle.FromLTRB(position.Left, position.Top, position.Right, position.Bottom);
+                if (requested.Source.IntersectsWith(obstacle)) visible.Exclude(obstacle);
+            }
             window = GetWindow(window, NextWindow);
         }
-        return window == handle && IsForeground;
+        return window == handle && CanCapture() && requested.TryClip(visible, out area);
     }
 
     private bool TryGetClient(out Drawing.Rectangle bounds)

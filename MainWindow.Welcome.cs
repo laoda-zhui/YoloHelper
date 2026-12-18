@@ -153,7 +153,7 @@ public partial class MainWindow
                 T("点击「选择图片」打开本地图片，或直接使用刚才看过的示例图。", "Choose a local image or use the sample you just viewed."), T("使用示例图", "Use sample image")),
             _ => (History, T("图片已就绪", "Image ready"),
                 ready ? T("这里可以选择训练好的模型，再点「开始识别」。练习项目已保留，你可以回训练页试跑。", "Choose a trained model here, then run prediction. Return to Train to try training your sample project.") :
-                T("练习项目已保留。请先检测或部署环境，再训练模型。训练完成后就能在这里选择模型。", "Your project is saved. Check or install your environment, then train a model. You can select it here afterwards."),
+                T("练习项目已保留。可检测或部署本机环境，也可在训练页使用云端训练。", "Your project is saved. Set up your local environment or select cloud training on the Train page."),
                 ready ? T("完成教程", "Finish") : T("完成并去部署", "Finish and open setup"))
         };
         spotlight = target;

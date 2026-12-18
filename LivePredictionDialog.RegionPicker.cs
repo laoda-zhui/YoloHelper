@@ -79,17 +79,20 @@ internal sealed partial class LivePredictionDialog
             var layout = new DockPanel { Margin = new Thickness(18) };
             Content = layout;
 
-            var instructions = new TextBlock { Margin = new Thickness(0, 0, 0, 10) };
+            var instructions = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
             instructions.SetResourceReference(StyleProperty, "Hint");
             AutomationProperties.SetLiveSetting(instructions, AutomationLiveSetting.Polite);
             DockPanel.SetDock(instructions, Dock.Top);
             layout.Children.Add(instructions);
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var direct = new Button { Content = T("直接预览可见部分", "Preview visible area"), Margin = new Thickness(0, 0, 6, 0) };
+            direct.SetResourceReference(StyleProperty, "PrimaryButton");
             var retry = new Button { Content = T("重新获取预览", "Retry preview"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 6, 0) };
             var cancel = new Button { Content = T("取消", "Cancel"), IsCancel = true };
             var apply = new Button { Content = T("使用此区域", "Use this region"), IsDefault = true, IsEnabled = false, Margin = new Thickness(6, 0, 0, 0) };
             apply.SetResourceReference(StyleProperty, "PrimaryButton");
+            buttons.Children.Add(direct);
             buttons.Children.Add(retry);
             buttons.Children.Add(cancel);
             buttons.Children.Add(apply);
@@ -107,6 +110,7 @@ internal sealed partial class LivePredictionDialog
             layout.Children.Add(surface);
 
             var draft = previous;
+            LiveCaptureArea preview = default;
             Point? start = null;
             var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(160) };
             long deadline = 0;
@@ -114,8 +118,12 @@ internal sealed partial class LivePredictionDialog
             void BeginPreview()
             {
                 instructions.ClearValue(TextBlock.ForegroundProperty);
-                instructions.Text = T($"请在 30 秒内切到「{target.Title}」，让窗口完整显示。停留约一秒后切回 YoloHelper 查看预览。",
-                    $"Switch to “{target.Title}” within 30 seconds and keep it fully visible. Wait about a second, then return to YoloHelper for the preview.");
+                instructions.Text = T($"请在 30 秒内点击「{target.Title}」，露出要识别的部分即可。也可以直接预览当前可见部分。",
+                    $"Click “{target.Title}” within 30 seconds, or preview the area already visible on screen.");
+                direct.Visibility = Visibility.Visible;
+                surface.Visibility = Visibility.Collapsed;
+                image.Source = null;
+                apply.IsEnabled = false;
                 retry.Visibility = Visibility.Collapsed;
                 deadline = Environment.TickCount64 + 30_000;
                 timer.Start();
@@ -126,7 +134,7 @@ internal sealed partial class LivePredictionDialog
                 timer.Stop();
                 instructions.Text = message;
                 instructions.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-                retry.Visibility = target.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+                direct.Visibility = retry.Visibility = target.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             }
 
             void DrawSelection(Rect? area)
@@ -158,53 +166,100 @@ internal sealed partial class LivePredictionDialog
                 var rectangle = new Rect(first, Relative(e.GetPosition(surface)));
                 start = null;
                 surface.ReleaseMouseCapture();
-                if (rectangle.Width * snapshot.PixelWidth >= 2 && rectangle.Height * snapshot.PixelHeight >= 2) draft = rectangle;
-                DrawSelection(draft);
-                apply.IsEnabled = draft.HasValue;
+                if (rectangle.Width * snapshot.PixelWidth >= 2 && rectangle.Height * snapshot.PixelHeight >= 2)
+                {
+                    draft = preview.ToClientRegion(rectangle);
+                    if (preview.ToPreviewRegion(draft) == null)
+                        instructions.Text = T("框选处不可见，请在有画面的区域重新拖框。", "The box is hidden. Draw over a visible part of the image.");
+                    else PreviewHint();
+                }
+                RestoreSelection();
             };
             surface.LostMouseCapture += (_, _) =>
             {
                 if (start is null) return;
                 start = null;
-                DrawSelection(draft);
-                apply.IsEnabled = draft.HasValue;
+                RestoreSelection();
             };
 
-            timer.Tick += (_, _) =>
+            void RestoreSelection()
+            {
+                var shown = preview.ToPreviewRegion(draft);
+                DrawSelection(shown);
+                apply.IsEnabled = shown.HasValue;
+            }
+
+            void PreviewHint()
+            {
+                instructions.Text = preview.IsPartial
+                    ? T("仅预览窗口可见部分，遮挡处已隐藏。拖框选择识别区域，或调整窗口后重新获取预览。",
+                        "Only visible content is shown. Drag to select an area, or move the window and refresh the preview.")
+                    : T("在预览中拖框选择识别区域。", "Drag a box on the preview to select a recognition area.");
+            }
+
+            void CapturePreview(bool manual)
             {
                 if (!target.IsAvailable)
                 {
                     StopWaiting(T("目标窗口已关闭。请返回选择其它窗口。", "The target window closed. Go back and choose another window."));
                     return;
                 }
-                if (Environment.TickCount64 >= deadline)
+                if (!manual && Environment.TickCount64 >= deadline)
                 {
-                    StopWaiting(T("未取得预览。请重试，并让目标窗口保持在前台且完整可见。",
-                        "No preview was captured. Retry and keep the target window fully visible in the foreground."));
+                    StopWaiting(T("未取得预览。请重试，把目标窗口切到前台并露出要识别的部分。",
+                        "No preview was captured. Retry with the target in the foreground and the desired area visible."));
                     return;
                 }
                 try
                 {
-                    if (target.TryCapturePreview() is not { } snapshot) return;
+                    if (!manual && !target.IsForeground) return;
+                    if (target.TryCapturePreview(out preview, visibleOnly: manual) is not { } snapshot)
+                    {
+                        if (manual && !timer.IsEnabled) BeginPreview();
+                        instructions.Text = T("暂时看不到目标内容。请还原窗口或移开遮挡，再点击目标窗口或直接预览。",
+                            "No content is visible yet. Restore or uncover the target, then click it or preview again.");
+                        return;
+                    }
                     timer.Stop();
+                    instructions.ClearValue(TextBlock.ForegroundProperty);
+                    direct.Visibility = Visibility.Collapsed;
                     var scale = Math.Min(Math.Max(1, ActualWidth - 40) / snapshot.PixelWidth,
                         Math.Clamp(MaxHeight - 175, 1, 520) / snapshot.PixelHeight);
                     surface.Width = image.Width = snapshot.PixelWidth * scale;
                     surface.Height = image.Height = snapshot.PixelHeight * scale;
                     image.Source = snapshot;
                     surface.Visibility = Visibility.Visible;
-                    instructions.Text = T("在预览中拖框，选择只在这个区域内识别。", "Drag a box on the preview to limit recognition to that area.");
-                    DrawSelection(draft);
-                    apply.IsEnabled = draft.HasValue;
-                    Activate();
+                    PreviewHint();
+                    RestoreSelection();
+                    retry.Visibility = Visibility.Visible;
+                    // Raising the picker also makes the result visible when Windows denies activation.
+                    if (!IsActive)
+                    {
+                        Topmost = true;
+                        Activate();
+                        Topmost = false;
+                    }
                 }
                 catch (Exception failure) when (failure is InvalidOperationException or ExternalException or IOException or NotSupportedException)
                 {
                     StopWaiting(failure.Message);
                 }
-            };
+            }
+            timer.Tick += (_, _) => CapturePreview(false);
+            direct.Click += (_, _) => CapturePreview(true);
             apply.Click += (_, _) => { Region = draft; DialogResult = true; };
             retry.Click += (_, _) => BeginPreview();
+            // SizeToContent expands downwards after capture. Keep the action row on this monitor.
+            SizeChanged += (_, e) =>
+            {
+                if (!IsLoaded || !e.HeightChanged) return;
+                var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                var work = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+                var dpi = VisualTreeHelper.GetDpi(this);
+                MaxHeight = work.Height / dpi.DpiScaleY;
+                Top = Math.Clamp(Top, work.Top / dpi.DpiScaleY,
+                    Math.Max(work.Top / dpi.DpiScaleY, work.Bottom / dpi.DpiScaleY - e.NewSize.Height));
+            };
             Loaded += (_, _) => BeginPreview();
             Closed += (_, _) => timer.Stop();
         }

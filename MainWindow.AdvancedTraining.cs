@@ -54,7 +54,7 @@ public partial class MainWindow
         if (initialWeight != null) summary.Add(T("初始权重 ","Initial weights ") + Path.GetFileName(initialWeight));
         if (config.Optimizer != "auto") summary.Add($"{config.Optimizer} · LR {config.LearningRate}");
         if (config.Patience != 100) summary.Add(T($"提前停止 {config.Patience}",$"Patience {config.Patience}"));
-        if (completionAction != 0) summary.Add(completionAction == 1 ? T("提示休眠","Ask to hibernate") : T("提示关机","Ask to shut down"));
+        if (!IsCloud && completionAction != 0) summary.Add(completionAction == 1 ? T("提示休眠","Ask to hibernate") : T("提示关机","Ask to shut down"));
         AdvancedSummary.Text = string.Join("   ·   ",summary);
         AdvancedSummary.Visibility = summary.Count==0 ? Visibility.Collapsed : Visibility.Visible;
         RefreshTrainingRecommendation();
@@ -64,11 +64,11 @@ public partial class MainWindow
     {
         if (project is not { } selected) return;
         var dialog = new AdvancedTrainingDialog(config,initialWeight,completionAction,
-            trainingRuns.Where(r => r.ProjectDirectory == selected.DirectoryPath && r.Task == selected.Task),(Style)TrainPage.FindResource("TrainingHelp")) { Owner=this };
+            trainingRuns.Where(r => r.ProjectDirectory == selected.DirectoryPath && r.Task == selected.Task),(Style)TrainPage.FindResource("TrainingHelp"),IsCloud) { Owner=this };
         if (dialog.ShowDialog()!=true) return;
         config=dialog.Result;
         initialWeight=dialog.Initial;
-        completionAction=dialog.Power;
+        if (!IsCloud) completionAction=dialog.Power;
         SaveTraining();
         RefreshAdvanced();
     }

@@ -22,7 +22,7 @@ public sealed record DeploymentProgress(string Stage, int Percent, int? Download
 
 public sealed partial class EnvironmentService
 {
-    private const string UltralyticsVersion = "8.4.230";
+    internal const string UltralyticsVersion = "8.4.230";
     private const string ArchiveName = $"ultralytics-{UltralyticsVersion}.zip";
     private const string ArchiveHash = "f3e3f9edb3d69ab580fd2b0aef3bc128e0cb5a26acfba6af3d26cae864abe969";
     private const string OfficialArchive = $"https://github.com/ultralytics/ultralytics/archive/refs/tags/v{UltralyticsVersion}.zip";
@@ -53,7 +53,7 @@ public sealed partial class EnvironmentService
     private static readonly Wheel[] CpuWheels = [CpuWheel, PyPiCpuWheel];
     private static readonly Wheel[] SupportedWheels = [Cuda128, Cuda126, Cuda118, .. CpuWheels];
 
-    private const string ProbeScript = """
+    internal const string ProbeScript = """
         import json, os, sys
 
         chinese = os.environ.get('YOLOHELPER_LANGUAGE', 'zh') == 'zh'

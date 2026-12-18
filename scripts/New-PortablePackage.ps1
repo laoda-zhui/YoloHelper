@@ -64,6 +64,9 @@ Ultralytics and pretrained models are downloaded on demand.
     }
 
     foreach ($name in @('coreclr.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll',
+        'Renci.SshNet.dll', 'BouncyCastle.Cryptography.dll', 'Microsoft.Extensions.Logging.Abstractions.dll',
+        'Microsoft.Extensions.DependencyInjection.Abstractions.dll', 'licenses/SSH.NET-LICENSE.txt',
+        'licenses/BouncyCastle-LICENSE.txt', 'licenses/Microsoft.Extensions-LICENSE.txt', 'licenses/Microsoft.Extensions-NOTICES.txt',
         'licenses/CsWinRT-LICENSE.txt', 'licenses/CsWinRT-NOTICE.txt', 'licenses/Unicode-Pinyin.txt', 'YoloHelper.weights.json', 'Worker/runner.py', 'Worker/auto_annotation.py',
         'licenses/YoloHelper-LICENSE.txt', 'licenses/YoloHelper-THIRD-PARTY-NOTICES.txt', 'licenses/YoloHelper-SOURCE.txt')) {
         if (!(Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) {

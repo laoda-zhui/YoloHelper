@@ -12,7 +12,7 @@ public partial class MainWindow
             ? new(settings.Root, family, size, p.Task) : null;
 
     private bool RequiresEnvironmentCheck(ModelWeights choice) =>
-        choice.TaskType == YoloTask.Detect && environment?.Checks?.Error(CurrentDevice, choice.Family) is { Length: > 0 };
+        !IsCloud && choice.TaskType == YoloTask.Detect && environment?.Checks?.Error(CurrentDevice, choice.Family) is { Length: > 0 };
 
     private void RefreshWeightChoice()
     {

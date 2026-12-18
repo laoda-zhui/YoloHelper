@@ -51,6 +51,7 @@ public sealed class AnnotationProject
     };
 
     public string Name { get; init; } = "";
+    public Guid ProjectId { get; set; }
     public YoloTask Task { get; init; }
     public IReadOnlyList<string> KeypointNames { get; init; } = [];
     public List<LabelCategory> Categories { get; init; } = [];
@@ -143,7 +144,7 @@ public sealed class AnnotationProject
 
     internal AnnotationProject SnapshotForDatasetImport() => new()
     {
-        Name = Name, Task = Task, KeypointNames = KeypointNames, NextCategoryId = NextCategoryId,
+        ProjectId = ProjectId, Name = Name, Task = Task, KeypointNames = KeypointNames, NextCategoryId = NextCategoryId,
         ModelOrder = [.. ModelOrder], ModelInfo = new(ModelInfo), BestModel = BestModel, IgnoredFindings = [.. IgnoredFindings], DirectoryPath = DirectoryPath, Categories = [.. Categories], Images = [.. Images]
     };
 

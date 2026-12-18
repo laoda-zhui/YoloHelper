@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.0",
+    "notes": "- 训练页可选择云端训练。使用 SSH 连接自有 Linux 服务器，支持矩形框检测、远程环境检查、仅上传和后台训练，本机无需安装 Python。\n- 可手动找回任务、查看训练曲线、取回模型及报告。断开查看或停止训练不会关闭云服务器，请到平台核对费用。\n- 窗口部分移出屏幕时，点击目标窗口或选择「直接预览可见部分」即可框选。实时识别仍需保持目标在前台，选区完全隐藏时自动暂停。\n- 云端训练已通过本机 SSH 模拟联调，尚未在真实 AutoDL 或通用 Linux 服务器上验证。建议先用小项目试跑。",
+    "notes_en": "- Train detection models on your own Linux server via SSH. Check the environment, upload now or start a background job without installing Python locally.\n- Recover jobs, monitor curves and retrieve verified models and reports. Disconnecting or stopping training leaves the server on. Check billing with your provider.\n- Select regions and run live prediction on visible parts of a window even when it extends beyond the desktop. Use Preview visible area for a one-time snapshot. Prediction requires the target in the foreground and pauses when the region is fully hidden.\n- Cloud training was tested with a local SSH simulation. Real AutoDL and Linux hosts remain unverified. Start with a small project."
+  },
+  {
     "version": "v1.35.2",
     "notes": "- 减少启动等待。环境检测全部通过后，7 天内环境未变化时直接复用结果，跳过 Python 启动和三代模型运算。\n- 环境部署页和健康报告显示上次检测时间。手动点击「环境检测」始终执行完整检查。",
     "notes_en": "- Faster startup. Reuse successful environment checks for up to 7 days when the environment is unchanged, skipping Python startup and model computations.\n- See the last check time in Environment setup and the health report. Check environment always runs a full test."

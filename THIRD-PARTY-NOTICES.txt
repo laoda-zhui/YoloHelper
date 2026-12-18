@@ -7,6 +7,13 @@ media retain their respective rights.
 
 Bundled with the official Windows distributions / 随 Windows 版本分发
 
+- SSH.NET 2026.0.1 (MIT) · https://github.com/sshnet/SSH.NET
+  See SSH.NET-LICENSE.txt.
+- BouncyCastle.Cryptography 2.7.0 (MIT) · https://github.com/bcgit/bc-csharp
+  See BouncyCastle-LICENSE.txt.
+- Microsoft.Extensions.Logging.Abstractions 8.0.3 and
+  Microsoft.Extensions.DependencyInjection.Abstractions 8.0.2 (MIT).
+  See Microsoft.Extensions-LICENSE.txt and Microsoft.Extensions-NOTICES.txt.
 - .NET, WPF and Windows Forms: MIT and applicable third-party notices.
   See dotnet-runtime-LICENSE.txt, dotnet-runtime-THIRD-PARTY-NOTICES.txt
   and windowsdesktop-runtime-LICENSE.txt in the licenses folder.

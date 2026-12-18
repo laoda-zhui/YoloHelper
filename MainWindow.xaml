@@ -276,6 +276,7 @@
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                 </Button>
+                                <Button x:Name="CloudShortcut" Click="CloudShortcut_Click" Content="{l:Text Zh='云端训练（无需本机 Python）', En='Cloud training (no local Python)'}" Margin="0,0,8,2"/>
                                 <Button x:Name="CancelDeploy" Content="{l:Text Zh='取消', En='Cancel'}" Click="Cancel_Click" Visibility="Collapsed" Margin="0,0,0,2" />
                             </WrapPanel>
                             <StackPanel x:Name="DeployProgressPanel" Visibility="Collapsed" Margin="0,12,0,0">
@@ -662,8 +663,38 @@
                 </Border>
             </Grid>
 
-            <Grid x:Name="TrainPage" Grid.Row="1" Visibility="Collapsed">
-                <Grid.Resources>
+            <DockPanel x:Name="TrainPage" Grid.Row="1" Visibility="Collapsed">
+                <DockPanel.Resources>
+                    <Style x:Key="TrainingLocationOption" TargetType="RadioButton">
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                        <Setter Property="FontSize" Value="{DynamicResource ControlSize}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Choice" CornerRadius="6" Background="Transparent" BorderThickness="1" Padding="13,5">
+                                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource AccentSurface}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Choice" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Choice" Property="Opacity" Value="0.6"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
                     <Style x:Key="TrainingHelp" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                         <Setter Property="Content" Value="?" />
                         <Setter Property="Width" Value="18" />
@@ -700,22 +731,71 @@
                         <Setter Property="FontSize" Value="{DynamicResource ControlSize}"/>
                         <Setter Property="FontWeight" Value="{DynamicResource HeadingWeight}" />
                     </Style>
-                </Grid.Resources>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <Border Style="{StaticResource Card}" Padding="20,15">
+                </DockPanel.Resources>
+                <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="20,15">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <DockPanel Margin="0,0,0,9">
-                            <Button x:Name="AugmentationButton" DockPanel.Dock="Right" Click="Augmentation_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <TextBlock Text="{l:Text Zh='数据增强', En='Augmentation'}" />
-                                    <TextBlock x:Name="AugmentationName" Foreground="{DynamicResource Accent}" Margin="10,0,0,0" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="AdvancedTrainingButton" DockPanel.Dock="Right" Margin="0,0,8,0" Click="AdvancedTraining_Click" Content="{l:Text Zh='高级设置', En='Advanced settings'}"/>
-                            <Button x:Name="ResumeTrainingButton" DockPanel.Dock="Right" Margin="0,0,8,0" Click="ResumeTraining_Click" Visibility="Collapsed" Content="{l:Text Zh='断点续训', En='Resume training'}"/>
-                            <TextBlock x:Name="TrainSetupHeading" TextTrimming="CharacterEllipsis" Text="{l:Text Zh='训练配置', En='Training setup'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
+                        <DockPanel Margin="0,0,0,11">
+                            <DockPanel x:Name="SetupActions" DockPanel.Dock="Right" LastChildFill="False">
+                                <Button x:Name="AugmentationButton" DockPanel.Dock="Right" Click="Augmentation_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="{l:Text Zh='数据增强', En='Augmentation'}" />
+                                        <TextBlock x:Name="AugmentationName" Foreground="{DynamicResource Accent}" Margin="10,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="AdvancedTrainingButton" DockPanel.Dock="Right" Margin="0,0,8,0" Click="AdvancedTraining_Click" Content="{l:Text Zh='高级设置', En='Advanced settings'}"/>
+                                <Button x:Name="ResumeTrainingButton" DockPanel.Dock="Right" Margin="0,0,8,0" Click="ResumeTraining_Click" Visibility="Collapsed" Content="{l:Text Zh='断点续训', En='Resume training'}"/>
+                            </DockPanel>
+                            <DockPanel VerticalAlignment="Center">
+                                <Border x:Name="TrainLocation" DockPanel.Dock="Left" Background="{DynamicResource HoverBrush}" CornerRadius="9" Padding="3">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="LocalMode" Style="{StaticResource TrainingLocationOption}" IsChecked="True"
+                                                     Content="{l:Text Zh='本机训练', En='Local training'}" Checked="TrainLocation_Changed"/>
+                                        <RadioButton x:Name="CloudMode" Style="{StaticResource TrainingLocationOption}"
+                                                     Content="{l:Text Zh='云端训练', En='Cloud training'}" Checked="TrainLocation_Changed"/>
+                                    </StackPanel>
+                                </Border>
+                                <Ellipse DockPanel.Dock="Left" x:Name="CloudPending" Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="7,0,0,0" Visibility="Collapsed"
+                                         ToolTip="{l:Text Zh='有待查看的云端任务', En='Cloud job pending'}"/>
+                                <TextBlock x:Name="TrainSetupHeading" Visibility="Collapsed" TextTrimming="CharacterEllipsis" Style="{StaticResource PanelTitle}" VerticalAlignment="Center"/>
+                            </DockPanel>
                         </DockPanel>
+                        <Border x:Name="CloudPanel" Background="{DynamicResource AccentSurface}" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="Collapsed">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Path Width="26" Height="22" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,0,12,0"
+                                          Data="M 7,18 L 5,18 C -1,18 -1,9 5,9 C 6,0 19,0 20,9 C 26,9 26,18 20,18 L 18,18 M 12.5,21 V 10 M 8.5,14 L 12.5,10 16.5,14"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="CloudHeading" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="CloudSummary" TextWrapping="Wrap" Margin="0,3,0,0" Style="{StaticResource Hint}" Foreground="{DynamicResource Muted}"/>
+                                    </StackPanel>
+                                    <Button x:Name="CloudConnect" Grid.Column="2" Click="CloudConnect_Click" Style="{StaticResource PrimaryButton}"
+                                            MinWidth="132" MinHeight="38" Padding="16,7" Margin="14,0,0,0" VerticalAlignment="Center" FontSize="14"
+                                            AutomationProperties.Name="{Binding Text, ElementName=CloudConnectLabel}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="CloudConnectLabel" VerticalAlignment="Center"/>
+                                            <Path x:Name="CloudConnectArrow" Stroke="{Binding Foreground, ElementName=CloudConnect}" StrokeThickness="1.6"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center"
+                                                  Data="M 1,7 H 13 M 8,2 L 13,7 8,12" Margin="10,0,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                                <WrapPanel x:Name="JobButtons" Margin="0,6,0,0">
+                                    <Button x:Name="CloudSync" Margin="0,0,6,0" Click="CloudSync_Click" Content="{l:Text Zh='找回任务', En='Recover job'}"/>
+                                    <Button x:Name="CloudDetach" Margin="0,0,6,0" Click="CloudDetach_Click" Content="{l:Text Zh='断开查看', En='Disconnect'}"/>
+                                    <Button x:Name="CloudStop" Margin="0,0,6,0" Click="CloudStop_Click" Content="{l:Text Zh='停止训练', En='Stop training'}"/>
+                                    <Button x:Name="CloudClean" Margin="0,0,6,0" Click="CloudClean_Click" Content="{l:Text Zh='清理远程数据', En='Clean up server'}"/>
+                                    <Button x:Name="CloudArchive" Click="CloudArchive_Click" Content="{l:Text Zh='移出当前任务', En='Dismiss job'}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                         <StackPanel x:Name="TrainSetup">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="2.3*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="0.85*" /></Grid.ColumnDefinitions>
@@ -794,23 +874,42 @@
                         <WrapPanel>
                             <Button x:Name="TrainButton" Content="{l:Text Zh='开始训练', En='Start training'}" Style="{StaticResource PrimaryButton}"
                                     Click="Train_Click" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
+                            <Button x:Name="UploadOnly" Visibility="Collapsed" Click="UploadOnly_Click" Content="{l:Text Zh='仅上传', En='Upload only'}" Margin="0,0,8,0"/>
                             <Button x:Name="StopTrain" Content="{l:Text Zh='停止', En='Stop'}" Click="Cancel_Click" IsEnabled="False" Margin="0,0,8,0" />
                             <Button x:Name="LatestTrainingReportButton" Content="{l:Text Zh='查看训练报告', En='View training report'}"
                                     Click="LatestTrainingReport_Click" IsEnabled="False" Margin="0,0,8,0" />
                             <Button x:Name="OpenLastRun" Content="{l:Text Zh='打开结果目录', En='Open results folder'}" Click="OpenLastRun_Click" Margin="0,0,8,0" />
                             <Button x:Name="ExportOnnxButton" Content="{l:Text Zh='导出 ONNX', En='Export ONNX'}" Click="ExportOnnx_Click" IsEnabled="False" />
                         </WrapPanel>
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Text, ElementName=TrainDetails}" Value=""/>
+                                                <Condition Binding="{Binding Text, ElementName=TrainTime}" Value=""/>
+                                                <Condition Binding="{Binding Value, ElementName=TrainProgress}" Value="0"/>
+                                                <Condition Binding="{Binding IsIndeterminate, ElementName=TrainProgress}" Value="False"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
                         <ProgressBar Background="{DynamicResource Rule}" BorderThickness="0" x:Name="TrainProgress" Foreground="{DynamicResource Accent}" Minimum="0" Maximum="1" Height="6" Margin="0,12,0,5" />
                         <WrapPanel>
                             <TextBlock x:Name="TrainDetails" Style="{StaticResource Hint}" Margin="0,0,12,0" />
                             <TextBlock x:Name="TrainTime" Foreground="{DynamicResource Accent}" FontSize="13" />
                         </WrapPanel>
+                        </StackPanel>
                     </StackPanel>
+                    </ScrollViewer>
                 </Border>
-                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,10">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <DockPanel Margin="0,0,0,8">
+                        <DockPanel Margin="0,0,0,6">
                             <Button x:Name="MonitorToggle" DockPanel.Dock="Right" Margin="8,0,0,0" Visibility="Collapsed"
                                     Click="MonitorToggle_Click" Content="{l:Text Zh='⇄  训练日志', En='⇄  Training log'}"/>
                             <TextBlock x:Name="MonitorTitle" Text="{l:Text Zh='训练日志', En='Training log'}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" />
@@ -820,7 +919,7 @@
                         <ScrollViewer x:Name="LiveScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                             <UniformGrid x:Name="LiveCharts" Columns="2" />
                         </ScrollViewer>
-                        <TextBox x:Name="TrainLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='训练日志', En='Training log'}" />
+                        <TextBox x:Name="TrainLog" Grid.Row="1" Padding="12,5" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='训练日志', En='Training log'}" />
                         <TextBlock x:Name="TrainEmpty" Grid.Row="1" Text="{l:Text Zh='开始训练后，可在此查看进度和运行记录。', En='Training progress and output appear here.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
@@ -831,7 +930,7 @@
                         </TextBlock>
                     </Grid>
                 </Border>
-            </Grid>
+            </DockPanel>
 
             <Grid x:Name="PredictPage" Grid.Row="1" Visibility="Collapsed">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>

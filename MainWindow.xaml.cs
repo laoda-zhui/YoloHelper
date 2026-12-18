@@ -16,7 +16,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Weights, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
+    private enum Activity { None, Cloud, Weights, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -114,6 +114,7 @@ public partial class MainWindow : Window
     {
         if (ready) return;
         ready = true;
+        RestoreCloud();
         if (!StudioSettings.TryPrepare(settings.Root, out _)) settings.Root = StudioSettings.DefaultRoot();
         LoadRoot();
         var workspace = settings.Root;
@@ -422,7 +423,7 @@ public partial class MainWindow : Window
         synchronizing = false;
         if (!ReferenceEquals(project, selected))
         {
-            if (activity != Activity.Train) ResetTrainingView();
+            if (activity != Activity.Train && !WatchingCloud) ResetTrainingView();
             project = selected;
             RestoreTraining();
             annotation.SetProject(project);
@@ -616,7 +617,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        bool cpu = CurrentDevice == "cpu";
+        bool cpu = !IsCloud && CurrentDevice == "cpu";
         var (imageSize, maxBatch, epochReduction) = (variant, cpu) switch
         {
             ("s", false) => (640, 4, 0),
@@ -632,7 +633,7 @@ public partial class MainWindow : Window
         int epochs = (prepared < 50 ? 30 : prepared < 500 ? 50 : 70) - epochReduction;
         int estimatedTrainCount = prepared - DatasetExporter.TargetValidationCount(prepared);
         int batch = new[] { 8, 4, 2, 1 }.First(value => value <= Math.Min(maxBatch, estimatedTrainCount));
-        string device = cpu ? "CPU" : "CUDA";
+        string device = IsCloud ? T("远程 GPU","Cloud GPU") : cpu ? "CPU" : "CUDA";
         TrainingRecommendation.Text = T(
             $"起步建议 · {prepared} 张就绪 · {device} · {ModelFamily.SelectedItem}{variant}   {epochs} 轮 / {imageSize} px / 批量 {batch}",
             $"Starting point · {prepared} images ready · {device} · {ModelFamily.SelectedItem}{variant}   {epochs} epochs / {imageSize} px / batch {batch}");
@@ -677,9 +678,10 @@ public partial class MainWindow : Window
 
     private async void Train_Click(object sender, RoutedEventArgs e) => await StartCheckedTrainingAsync(false);
 
-    private async Task StartCheckedTrainingAsync(bool alreadyChecked)
+    private async Task StartCheckedTrainingAsync(bool alreadyChecked, bool uploadOnly=false)
     {
-        if (!CanStartTraining || project is not { } selected || environment is not { } installed) return;
+        if (project is not { } selected || !(IsCloud ? CanSubmitCloud : CanStartTraining && environment != null)) return;
+        var installed = environment;
         if (!int.TryParse(Epochs.Text, out var epochs) || epochs < 1 ||
             !int.TryParse(ImageSize.Text, out var size) || size < 32 || size % 32 != 0 ||
             !int.TryParse(Batch.Text, out var batch) || batch < 1)
@@ -689,6 +691,12 @@ public partial class MainWindow : Window
         }
         SaveTraining();
         var job = config with { Imported = initialWeight != null };
+        if (IsCloud)
+        {
+            if (alreadyChecked || CheckDataset(selected,true))
+                await SubmitCloud(selected,job,uploadOnly);
+            return;
+        }
         if (!CheckTrainingFamily(job)) return;
         if (!alreadyChecked && !CheckDataset(selected, true)) return;
         if (!job.Imported && !await PrepareSelectedAsync(true)) return;
@@ -957,6 +965,7 @@ public partial class MainWindow : Window
         bool canStart = current switch
         {
             Activity.Predict or Activity.LivePredict or Activity.CameraPredict => CanStartPrediction,
+            Activity.Cloud => operation == null,
             Activity.Train or Activity.Weights => CanStartTraining,
             _ => !IsBusy
         };
@@ -984,6 +993,7 @@ public partial class MainWindow : Window
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
             Activity.ImportDataset => T("正在导入数据集。", "Importing the dataset."),
             Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
+            Activity.Cloud => T("正在处理云端任务。","Working on cloud job."),
             Activity.Weights => T("正在准备模型权重。", "Preparing model weights."),
             Activity.Train => T("正在训练模型。", "Training the model."),
             Activity.AutoAnnotation => T("正在准备自动标注。", "Preparing automatic labels."),
@@ -1123,7 +1133,7 @@ public partial class MainWindow : Window
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
         HotkeyButton.IsEnabled = predictionActivity != Activity.LivePredict;
-        AnnotationHost.IsEnabled = activity is not (Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
+        AnnotationHost.IsEnabled = activity is not (Activity.Cloud or Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
         ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         LabelTools.IsEnabled = idle && hasProject;
@@ -1134,6 +1144,7 @@ public partial class MainWindow : Window
             ? T("请先停止正在使用显卡的识别，再开始训练。", "Stop GPU prediction before starting training.")
             : null;
         ExportOnnxButton.IsEnabled = idle && installed;
+        RefreshCloud();
         OpenLastRun.IsEnabled = RecentRun(project) is not null;
         RefreshTrainingReportButtons();
         History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = predictionReady;
@@ -1201,6 +1212,7 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (!closeAfterOperation && !ConfirmCloudExit()) { e.Cancel=true; return; }
         if (IsBusy)
         {
             e.Cancel = true;
@@ -1222,6 +1234,7 @@ public partial class MainWindow : Window
             e.Cancel = false;
         }
         SaveTraining();
+        DisconnectCloud();
         hotkey?.Dispose();
     }
 
