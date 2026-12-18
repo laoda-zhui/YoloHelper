@@ -27,7 +27,11 @@ public sealed partial class EnvironmentService
                             $"The offline package failed verification. Using the automatic download folder · {destination}"));
                     destination = AutomaticInstallerPath(package.FileName);
                     if (!await HashMatchesAsync(destination, package.Sha256, ct))
-                        await DownloadWheelAsync(package, destination, log, percent => progress(message, percent), ct);
+                    {
+                        progress(message, null);
+                        await DownloadWithFallbackAsync(package.Sources, destination, package.Sha256, log, ct,
+                            percent => progress(message, percent));
+                    }
                 }
                 log(T($"使用已校验的安装包 · {package.FileName}", $"Using verified package · {package.FileName}"));
                 packages.Add(destination);
@@ -48,32 +52,9 @@ public sealed partial class EnvironmentService
         return await InstallPipAsync(status, reinstall ? ["--force-reinstall", .. packages] : [.. packages], log, ct) == 0;
     }
 
-    private static async Task DownloadWheelAsync(WheelPackage package, string destination, Action<string> log,
-        Action<int?> progress, CancellationToken ct)
-    {
-        for (int i = 0; i < package.Sources.Length; i++)
-        {
-            string source = package.Sources[i];
-            progress(null);
-            try
-            {
-                await DownloadAsync(source, destination, package.Sha256, log, ct, percent => progress(percent));
-                return;
-            }
-            catch (Exception error) when (!ct.IsCancellationRequested && i + 1 < package.Sources.Length &&
-                error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
-            {
-                string host = new Uri(source).Host;
-                string details = WheelDownloadDetails(error);
-                log(T($"下载失败，正在尝试备用地址 · {host} · {details}",
-                    $"Download failed. Trying the next source · {host} · {details}"));
-            }
-        }
-    }
-
     private static string WheelDownloadDetails(Exception error)
     {
         string cause = error.GetBaseException().Message;
-        return error.Message == cause ? cause : $"{error.Message} · {cause}";
+        return error.Message.Contains(cause, StringComparison.Ordinal) ? cause : $"{error.Message} · {cause}";
     }
 }

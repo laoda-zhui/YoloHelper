@@ -21,6 +21,10 @@ $partial = "$zipPath.$([Guid]::NewGuid().ToString('N')).partial"
 function New-PortableArchive([string]$stage) {
     $app = Join-Path $stage 'YoloHelper'
     Write-Host "Building YoloHelper $Version for Windows x64"
+    $archivePath = Join-Path $repo 'Assets/ultralytics-8.4.230.zip'
+    if ((Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash -ne 'f3e3f9edb3d69ab580fd2b0aef3bc128e0cb5a26acfba6af3d26cae864abe969') {
+        throw 'The bundled Ultralytics source archive failed verification.'
+    }
     & $dotnetCommand publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -o $app
     if ($LASTEXITCODE -ne 0) { throw '.NET publish failed. An installed .NET 10 SDK is required.' }
 
@@ -30,6 +34,21 @@ function New-PortableArchive([string]$stage) {
             throw "Unexpected product or version in $name."
         }
     }
+
+    # Read the SDK-generated apphost metadata without assuming a fixed PE offset.
+    $exe = [IO.File]::OpenRead((Join-Path $app 'YoloHelper.exe'))
+    try {
+        $pe = [System.Reflection.PortableExecutable.PEReader]::new($exe)
+        try {
+            foreach ($entry in $pe.ReadDebugDirectory()) {
+                if ([int]$entry.Type -ne 20) { continue }
+                $exe.Position = $entry.DataPointer
+                if ($entry.DataSize -lt 1 -or ($exe.ReadByte() -band 1)) {
+                    throw 'Unexpected CET compatibility flag on the YoloHelper apphost.'
+                }
+            }
+        } finally { $pe.Dispose() }
+    } finally { $exe.Dispose() }
 
     $config = Get-Content -LiteralPath (Join-Path $app 'YoloHelper.runtimeconfig.json') -Raw | ConvertFrom-Json
     $frameworks = @{}
@@ -53,7 +72,9 @@ https://github.com/laoda-zhui/YoloHelper/tree/$Version
 https://github.com/laoda-zhui/YoloHelper/archive/refs/tags/$Version.zip
 
 See YoloHelper-LICENSE.txt and YoloHelper-THIRD-PARTY-NOTICES.txt in this folder.
-Ultralytics and pretrained models are downloaded on demand.
+Ultralytics v8.4.230 source and license are embedded in YoloHelper.dll.
+https://github.com/ultralytics/ultralytics/tree/v8.4.230
+Pretrained models are downloaded on demand.
 "@
     [IO.File]::WriteAllText((Join-Path $licenseDirectory 'YoloHelper-SOURCE.txt'), $sourceInfo)
     foreach ($name in $licenses.Keys) {

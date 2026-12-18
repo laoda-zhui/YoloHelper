@@ -9,7 +9,7 @@ Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://gi
 ## Getting started
 
 - **Installer**. Run `YoloHelper-…-win-x64-setup.exe`. It installs for the current user under `%LOCALAPPDATA%\Programs\YoloHelper` by default. Administrator rights are unnecessary. Setup adds a Start menu entry and creates a desktop shortcut by default. Open `Uninstall YoloHelper` in the app folder to uninstall. Projects are kept by default. You can opt in to permanently deleting projects, datasets, and trained models in the current workspace. Run the new installer in the existing installation folder to refresh an older uninstaller.
-- **Portable ZIP**. Extract the complete ZIP and run `YoloHelper\YoloHelper.exe`. Setup downloads Ultralytics as needed. Detection supports YOLOv8, YOLO11 and YOLO26. Only the selected weights are downloaded.
+- **Portable ZIP**. Extract the complete ZIP and run `YoloHelper\YoloHelper.exe`. Both editions bundle the Ultralytics source archive. Other dependencies still require a connection or a local cache. Detection supports YOLOv8, YOLO11 and YOLO26. Only the selected weights are downloaded.
 
 [Environment setup](#environment-setup) · [Projects](#projects) · [Annotation](#annotation) · [Model training](#model-training) · [Image prediction](#image-prediction) · [Settings](#settings) · [In-app user guide](#in-app-user-guide)
 
@@ -25,7 +25,7 @@ General settings include themes and a 24-image sample project. Environment tools
 
 YOLOv8, YOLO11 and YOLO26 share one environment. Existing `yolov8` installations remain usable. **Check environment** runs offline forward and backward passes for each n detection model on CPU and the selected CUDA device when available. Weights download on demand.
 
-Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolohelper` environment. The setup page reports CPU fallback. Choose **Tools → Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
+CPU setup tries Shanghai Jiao Tong University and Nanjing University mirrors before the PyTorch servers and PyPI packages. Setup uses Tsinghua mirrors first for Miniconda, conda-forge, and standard pip dependencies. The app selects PyTorch and torchvision for your GPU and driver and tries the Shanghai Jiao Tong University mirror for CUDA wheels first. It verifies their SHA-256 hashes before installing them with pip in the Conda `yolohelper` environment. The setup page reports CPU fallback. Choose **Tools → Open wheel folder** to supply matching wheels before retrying. [RTX 5070 wheel links](USER_GUIDE.md#rtx-5070-部署)
 
 After a successful training run in the managed environment, YoloHelper removes its automatically downloaded installers from `downloads/automatic-installers`. Keep any offline wheels you want to reuse in `downloads/wheels`.
 

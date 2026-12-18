@@ -56,7 +56,7 @@ internal sealed record ModelWeights(string Root, string Family, string Size, Yol
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var part = target + "." + Guid.NewGuid().ToString("N") + ".part";
         var official = $"https://github.com/ultralytics/assets/releases/download/v8.4.0/{Filename}";
-        foreach (var url in new[] { official, "https://gh-proxy.org/" + official })
+        foreach (var url in EnvironmentService.GitHubSources(official))
         {
             ct.ThrowIfCancellationRequested();
             try

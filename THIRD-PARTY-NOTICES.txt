@@ -40,10 +40,11 @@ Bundled with the official Windows distributions / 随 Windows 版本分发
   https://github.com/jrsoftware/issrc/blob/is-6_7_4/license.txt
   https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/blob/master/LICENSE
 
-Downloaded as needed / 按需下载
-
-- Ultralytics v8.4.230: GNU AGPL v3.
+- Ultralytics v8.4.230: GNU AGPL v3. Unmodified source archive including LICENSE
+  embedded in YoloHelper.dll as YoloHelper.ultralytics-8.4.230.zip.
   https://github.com/ultralytics/ultralytics/tree/v8.4.230
+
+Downloaded as needed / 按需下载
 
 - Ultralytics official pretrained YOLO weights: GNU AGPL v3 terms provided
   by Ultralytics. Consult upstream licensing when redistributing weights.

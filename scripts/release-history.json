@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.3",
+    "notes": "- 内置 Ultralytics 8.4.230 源码包，首次本机部署无需联网获取该文件。其他依赖仍需下载或预先准备。\n- CPU 版 PyTorch 和 torchvision 增加上海交大、南京大学和腾讯云 PyPI 镜像。源码和权重下载增加备用地址，保留 SHA-256 校验。\n- 针对部分 Windows 10 22H2 设备启动闪退，关闭启动器的 CET 兼容标记。此调整也会影响 Windows 11 的硬件影子栈保护。原设备仍待复测。",
+    "notes_en": "- Bundled the Ultralytics 8.4.230 source archive. Other dependencies still need downloads or a local cache.\n- Added SJTU and NJU CPU wheel mirrors and a Tencent Cloud PyPI fallback. Added alternate sources for archives and weights with SHA-256 verification.\n- Disabled the launcher CET compatibility flag to address a reported Windows 10 22H2 startup crash. This also affects hardware shadow stack protection on Windows 11. Retesting on the affected PC is pending."
+  },
+  {
     "version": "v1.36.2",
     "notes": "选择识别区域时自动预览目标窗口，被其他窗口遮挡或移出屏幕的部分也能框选。若系统或应用不支持完整预览，可使用可见部分预览。开始实时识别后仍需露出选区。",
     "notes_en": "Select region now previews the target window automatically, including covered and offscreen areas. If full capture is unavailable, use the visible area preview. Uncover the selected area for live prediction."

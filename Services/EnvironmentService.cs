@@ -302,6 +302,9 @@ public sealed partial class EnvironmentService
                 break;
             }
 
+            if (candidate == PyPiCpuWheel)
+                log(T("正在改用 PyPI 的 Windows CPU 安装包，版本保持不变。",
+                    "Switching to the same CPU version from PyPI for Windows."));
             log(T(
                 $"正在安装官方 PyTorch {candidate.Torch} · {candidate.DisplayName}",
                 $"Installing official PyTorch {candidate.Torch} · {candidate.DisplayName}"));
@@ -317,6 +320,7 @@ public sealed partial class EnvironmentService
                 }
             }
 
+            if (candidate == CpuWheel && !installed) continue;
             log(installed
                 ? T($"{candidate.DisplayName} 算子验证未通过。", $"{candidate.DisplayName} failed operator validation.")
                 : T($"{candidate.DisplayName} 安装未完成，请查看前面的下载或 pip 错误。", $"{candidate.DisplayName} installation did not complete. See the download or pip error above."));
@@ -324,8 +328,8 @@ public sealed partial class EnvironmentService
 
         if (selected is null)
             throw new InvalidOperationException(T(
-                "PyTorch 安装失败。请检查上方日志中的网络、可用空间或依赖错误后重试。",
-                "PyTorch installation failed. Check the log above for network, disk space, or dependency errors, then retry."));
+                "PyTorch 安装失败。请检查上方日志。如果网络受限，可将配套的 torch 和 torchvision 放入「环境工具 → 打开安装包目录」后重试。",
+                "PyTorch installation failed. Check the log. For network errors, use Tools → Open wheel folder, add matching torch and torchvision wheels and retry."));
 
         return await FinishAsync(installing, archive);
 
@@ -688,8 +692,8 @@ public sealed partial class EnvironmentService
             {
                 string downloading = T("正在下载 Miniconda", "Downloading Miniconda");
                 progress(downloading, null);
-                await DownloadWithFallbackAsync($"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
-                    $"https://repo.anaconda.com/miniconda/{InstallerName}", installer, InstallerHash, log, ct,
+                await DownloadWithFallbackAsync([$"https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/{InstallerName}",
+                    $"https://repo.anaconda.com/miniconda/{InstallerName}"], installer, InstallerHash, log, ct,
                     value => progress(downloading, value));
             }
         }
@@ -961,24 +965,60 @@ public sealed partial class EnvironmentService
             }
         }
 
-        await DownloadWithFallbackAsync($"https://gh-proxy.org/{OfficialArchive}", OfficialArchiveDownload, cache, ArchiveHash, log, ct, progress);
+        // Keep the archive inside the assembly so older delta updaters can install it too.
+        await using var bundled = typeof(EnvironmentService).Assembly.GetManifestResourceStream($"YoloHelper.{ArchiveName}");
+        if (bundled is not null)
+        {
+            var partial = $"{cache}.{Guid.NewGuid():N}.partial";
+            try
+            {
+                await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, 128 * 1024, useAsync: true))
+                    await bundled.CopyToAsync(output, ct);
+                if (await HashMatchesAsync(partial, ArchiveHash, ct))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    File.Move(partial, cache, true);
+                    log(T($"已使用内置 Ultralytics 源码包，SHA-256 校验通过 · {ArchiveName}",
+                        $"Using bundled Ultralytics source archive, SHA-256 verified · {ArchiveName}"));
+                    return cache;
+                }
+            }
+            finally { File.Delete(partial); }
+        }
 
+        log(T("内置源码包缺失或未通过校验，正在尝试联网获取。",
+            "The bundled archive is missing or invalid. Trying online sources."));
+        await DownloadWithFallbackAsync(GitHubSources(OfficialArchive, OfficialArchiveDownload), cache,
+            ArchiveHash, log, ct, progress);
         return cache;
     }
 
-    private static async Task DownloadWithFallbackAsync(string primary, string fallback, string destination,
+    internal static string[] GitHubSources(string url, string? direct = null) =>
+    [
+        direct ?? url, $"https://gh-proxy.org/{url}", $"https://v4.gh-proxy.org/{url}",
+        $"https://cdn.gh-proxy.org/{url}", $"https://v6.gh-proxy.org/{url}"
+    ];
+
+    private static async Task DownloadWithFallbackAsync(string[] sources, string destination,
         string expectedHash, Action<string> log, CancellationToken ct, Action<int> progress)
     {
-        try
+        for (int i = 0; i < sources.Length; i++)
         {
-            await DownloadAsync(primary, destination, expectedHash, log, ct, progress);
-        }
-        catch (Exception error) when (!ct.IsCancellationRequested &&
-            error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
-        {
-            log(T($"下载失败，正在尝试备用地址 · {error.Message}", $"Download failed. Trying the alternate URL · {error.Message}"));
-            progress(0);
-            await DownloadAsync(fallback, destination, expectedHash, log, ct, progress);
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await DownloadAsync(sources[i], destination, expectedHash, log, ct, progress);
+                return;
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested && i + 1 < sources.Length &&
+                error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
+            {
+                string next = new Uri(sources[i + 1]).Host;
+                log(T($"下载失败，切换到 {next} · {error.Message}",
+                    $"Download failed. Switching to {next} · {error.Message}"));
+                progress(0);
+            }
         }
     }
 
@@ -987,7 +1027,7 @@ public sealed partial class EnvironmentService
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var idleTimeout = TimeSpan.FromMinutes(2);
-        timeout.CancelAfter(idleTimeout);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
         string partial = destination + $".{Guid.NewGuid():N}.partial";
         log(T(
             $"正在下载 · {Path.GetFileName(destination)} · {new Uri(url).Host}",
@@ -998,6 +1038,7 @@ public sealed partial class EnvironmentService
             request.Headers.UserAgent.ParseAdd("YoloHelper/1.0");
             using HttpResponseMessage response = await Downloader.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
+            timeout.CancelAfter(idleTimeout);
             await using (Stream source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false))
             await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
             {
@@ -1028,6 +1069,7 @@ public sealed partial class EnvironmentService
                     $"下载文件的 SHA-256 校验失败 · {Path.GetFileName(destination)}",
                     $"Download failed the SHA-256 check · {Path.GetFileName(destination)}"));
 
+            ct.ThrowIfCancellationRequested();
             File.Move(partial, destination, true);
             log(T($"下载完成，SHA-256 校验通过 · {Path.GetFileName(destination)}", $"Download complete. SHA-256 verified · {Path.GetFileName(destination)}"));
         }
@@ -1142,7 +1184,8 @@ public sealed partial class EnvironmentService
             {
                 string path = $"{pyPiPath}/{escapedName}";
                 return new WheelPackage(fileName, hash,
-                    [$"https://pypi.tuna.tsinghua.edu.cn{path}", $"https://files.pythonhosted.org{path}"]);
+                    [$"https://pypi.tuna.tsinghua.edu.cn{path}", $"https://mirrors.cloud.tencent.com/pypi{path}",
+                     $"https://files.pythonhosted.org{path}"]);
             }
 
             string wheelPath = $"/{Tag}/{escapedName}";
@@ -1151,6 +1194,7 @@ public sealed partial class EnvironmentService
             string sjtuMirror = $"https://mirror.sjtu.edu.cn/pytorch-wheels{wheelPath}";
             string[] sources = Tag switch
             {
+                "cpu" => [sjtuMirror, $"https://mirrors.nju.edu.cn/pytorch/whl{wheelPath}", official, officialAlternate],
                 "cu128" => [sjtuMirror, $"https://mirrors.aliyun.com/pytorch-wheels{wheelPath}", official, officialAlternate],
                 "cu126" or "cu118" => [sjtuMirror, official, officialAlternate],
                 _ => [official, officialAlternate]

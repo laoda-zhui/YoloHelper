@@ -9,7 +9,7 @@ Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](h
 ## 快速开始
 
 - **安装版**。运行 `YoloHelper-…-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也会在开始菜单添加入口。软件目录中的 `Uninstall YoloHelper` 默认保留项目，也可选择同时删除项目、数据集和训练模型。[卸载说明](USER_GUIDE.md#卸载)
-- **便携版**。完整解压 `YoloHelper-…-win-x64.zip` 后运行 `YoloHelper\YoloHelper.exe`。环境部署时按需下载 Ultralytics。矩形检测可选 YOLOv8、YOLO11 或 YOLO26，仅下载所选规格的权重。
+- **便携版**。完整解压 `YoloHelper-…-win-x64.zip` 后运行 `YoloHelper\YoloHelper.exe`。安装包和便携版均内置 Ultralytics 源码包，其他依赖仍需联网或提前准备。矩形检测可选 YOLOv8、YOLO11 或 YOLO26，仅下载所选规格的权重。
 
 [环境部署](#环境部署) · [项目管理](#项目管理) · [数据标注](#数据标注) · [训练模型](#训练模型) · [图片识别](#图片识别) · [设置](#设置) · [应用内操作说明](#应用内操作说明)
 
@@ -25,7 +25,7 @@ Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](h
 
 YOLOv8、YOLO11 和 YOLO26 共用环境。旧版 `yolov8` 可继续使用。「环境检测」可离线验证三代 n 规格检测模型在 CPU 和可用 CUDA 设备上的前向与反向计算。权重按需下载。[查看检测说明](USER_GUIDE.md#检测模型兼容性)
 
-Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolohelper` 环境中用 pip 安装。部署页会提示 CPU 回退。点「环境工具 → 打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
+Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CPU 安装包优先尝试上海交通大学、南京大学镜像，失败后切换到官方源和 PyPI 备用包。CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolohelper` 环境中用 pip 安装。部署页会提示 CPU 回退。点「环境工具 → 打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
 
 使用内置部署环境成功完成训练后，软件会清理 `downloads/automatic-installers` 里的自动下载安装包。放在 `downloads/wheels` 里的离线包可继续用于重新部署。
 
