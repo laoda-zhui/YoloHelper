@@ -189,9 +189,10 @@ public partial class MainWindow
                     PredictionImage.Source = frame.Image;
                     ResultActions.IsEnabled = SavePrediction.IsEnabled = true;
                     NoPrediction.Visibility = Visibility.Collapsed;
+                    bool background = !options.Window.IsForeground;
                     bool blocked = false;
                     bool mouseBusy = false;
-                    if (options.Action != LiveAction.None)
+                    if (!background && options.Action != LiveAction.None)
                     {
                         var match = frame.FindTriggerHit(options.TriggerClass);
                         var now = Environment.TickCount64;
@@ -221,7 +222,9 @@ public partial class MainWindow
                     PredictDetails.Text = T(
                         $"实时 · {DeviceName(device)} · {frame.Hits.Length} 个目标 · 动作 {actionsSent} 次",
                         $"Live · {DeviceName(device)} · {frame.Hits.Length} detections · {actionsSent} actions") + stats.Format(frame);
-                    if (mouseBusy) PredictDetails.Text += T(" · 鼠标使用中，已跳过点击", " · Mouse in use, click skipped");
+                    if (background && options.Action != LiveAction.None)
+                        PredictDetails.Text += T(" · 目标在后台，动作已暂停", " · Target in background, actions paused");
+                    else if (mouseBusy) PredictDetails.Text += T(" · 鼠标使用中，已跳过点击", " · Mouse in use, click skipped");
                     else if (blocked) PredictDetails.Text += T(" · 动作已跳过", " · Action skipped");
                     PredictDetails.Text += stopRegistered
                         ? T(" · Ctrl+Alt+F12 停止", " · Ctrl+Alt+F12 to stop")

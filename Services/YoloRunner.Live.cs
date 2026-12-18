@@ -57,19 +57,16 @@ internal static partial class YoloRunner
             while (window.IsAvailable)
             {
                 token.ThrowIfCancellationRequested();
-                bool captured = false;
-                LiveCaptureArea area = default;
                 long capturedAt = Environment.TickCount64;
-                if (window.IsForeground)
-                {
-                    using var stream = File.Create(source);
+                bool captured;
+                LiveCaptureArea area;
+                using (var stream = File.Create(source))
                     captured = window.TryCaptureJpeg(stream, region, out area);
-                }
                 if (captured != wasCapturing)
                 {
                     wasCapturing = captured;
                     if (!captured)
-                        status(T("已暂停。请将目标窗口切到前台，让识别区域露出。", "Paused. Bring the target to the foreground and show the recognition area."));
+                        status(T("已暂停。请还原窗口或移开遮挡，识别区域露出后会自动继续。", "Paused. Restore or uncover the target to resume automatically."));
                 }
                 if (captured)
                 {

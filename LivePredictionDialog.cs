@@ -185,8 +185,8 @@ internal sealed partial class LivePredictionDialog : DialogWindow
 
         var hint = new TextBlock
         {
-            Text = T("开始后切换到目标窗口。动作只在目标窗口处于前台且可见时执行。按 Ctrl+Alt+F12 可停止。",
-                "Switch to the target after starting. Actions run while that window is visible and in the foreground. Press Ctrl+Alt+F12 to stop."),
+            Text = T("开始后只识别窗口露出的部分。自动点击和按键仅在目标窗口处于前台时执行。按 Ctrl+Alt+F12 可停止。",
+                "Prediction uses the visible area. Clicks and keystrokes require the target in the foreground. Press Ctrl+Alt+F12 to stop."),
             Margin = new Thickness(0, 2, 0, 8)
         };
         hint.SetResourceReference(StyleProperty, "Hint");

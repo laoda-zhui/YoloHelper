@@ -53,8 +53,10 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
     public bool TryCaptureJpeg(Stream output, Rect? region, out LiveCaptureArea area)
     {
         capturedArea = null;
-        if (!TryCaptureJpegCore(output, region, out area)) return false;
-        capturedArea = area;
+        // An exposed background window can supply a preview, never an input action.
+        bool foreground = IsForeground;
+        if (!TryCaptureJpegCore(output, region, out area, requireForeground: foreground)) return false;
+        if (foreground && IsForeground) capturedArea = area;
         capturedRegion = region;
         return true;
     }
@@ -67,7 +69,7 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
         return ProjectImageFile.Decode(output);
     }
 
-    private bool TryCaptureJpegCore(Stream output, Rect? region, out LiveCaptureArea area, bool requireForeground = true)
+    private bool TryCaptureJpegCore(Stream output, Rect? region, out LiveCaptureArea area, bool requireForeground)
     {
         area = default;
         if (!TryGetCaptureArea(region, out var capture, requireForeground)) return false;
@@ -208,7 +210,6 @@ internal sealed partial class LiveWindow(IntPtr handle, uint processId, uint thr
     private bool TryGetCaptureArea(Rect? region, out LiveCaptureArea area, bool requireForeground = true)
     {
         area = default;
-        // Only a manual, one-shot preview may use a background window's exposed pixels.
         bool CanCapture() => requireForeground ? IsForeground : IsShown;
         if (!CanCapture() || !TryGetClient(out var client) ||
             !LiveCaptureArea.TryCreate(client, region, out var requested)) return false;
