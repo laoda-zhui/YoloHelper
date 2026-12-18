@@ -8,3 +8,7 @@
 ## 完整包更新
 
 ✅ [v1.36.5](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.5) 使用 `-FullOnly` 发布。清单无增量项，四个公开附件通过大小与 SHA-256 校验。上次使用的安装包早于 v1.36.4 时，运行完整安装包升级或修复以更新卸载器。应用内完整 ZIP 仅更新程序文件。
+
+## 环境工具菜单
+
+✅ [v1.36.6](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.6) 将健康报告置顶，完整环境和 PyTorch 安装包分组展示。Windows 11 上以 900 × 560 窗口检查中英文和深浅主题，40 次菜单开合通过，核对右下角边界和六项焦点。Windows 10 和高 DPI 多屏尚未实测。
