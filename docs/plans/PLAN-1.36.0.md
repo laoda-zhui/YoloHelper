@@ -4,7 +4,7 @@
 
 [GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.0) 已发布，7 个公开附件全部通过大小和 SHA-256 校验。
 
-## 窗口实时识别补丁 v1.36.1
+## ✅ 窗口实时识别补丁 [v1.36.1](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.1)
 
 - 点击开始和继续后仅识别实际露出的内容。完全隐藏时暂停。后台帧不得触发按键或点击，动作前复查目标身份、前台状态和可见区域。
 - Windows 11 自建测试窗右侧越界，后台露出 60 像素。YOLOv8n 本机 CPU 实际推理，整窗和选区分别得到 60 和 42 像素宽画面，完全遮挡后暂停，重新露出后恢复。未发送真实输入，未对 ChatGPT 窗口进行实测。
