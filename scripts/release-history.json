@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.5",
+    "notes": "本次发布完整包。若上次运行的安装包早于 v1.36.4，请退出软件并运行 YoloHelper-1.36.5-win-x64-setup.exe，选择「升级」或「修复」以更新卸载器，无需先卸载。应用内完整 ZIP 更新只替换程序文件。便携版用户可直接更新。",
+    "notes_en": "Full release. If your last installer predates v1.36.4, exit YoloHelper and run YoloHelper-1.36.5-win-x64-setup.exe. Choose Upgrade or Repair to update the uninstaller. In-app updates use the full ZIP and replace app files only. Portable users can update directly."
+  },
+  {
     "version": "v1.36.4",
     "notes": "- 环境工具支持下载和导入成对的 PyTorch 安装包。自动选择响应较快的下载源，支持断点续传和 SHA-256 校验。\n- 卸载默认保留个人数据。可选清理内置环境、自动下载缓存、设置和项目，显示预计空间并再次确认。应用内更新不会替换旧卸载器，请使用新版安装包升级或修复。",
     "notes_en": "- Download or import matching PyTorch wheels in Tools. Setup ranks sources by response time, resumes supported downloads and verifies SHA-256.\n- The uninstaller keeps data by default. Review estimated sizes and confirm removal of managed environments, caches, preferences or projects. Upgrade or repair with the installer to replace the old uninstaller."

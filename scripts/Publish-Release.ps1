@@ -7,6 +7,7 @@ param(
     [string]$Dotnet,
     [string]$GitHubCli,
     [string]$InnoSetupCompiler,
+    [switch]$FullOnly,
     [switch]$BuildOnly
 )
 
@@ -239,6 +240,7 @@ if (Test-Path -LiteralPath $directory) {
     $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
     if ($receipt.version -cne $version -or $receipt.commit -cne $commit) { throw 'Local artifacts were built for another version or commit.' }
     $deltaAssets = @(Get-ReleaseDeltaAssets $directory)
+    if ($FullOnly -and $deltaAssets.Count) { throw 'Existing receipt contains incremental packages.' }
     $assetNames += $deltaAssets | ForEach-Object Name
     $receiptNames = $assetNames + 'release-notes.md'
     if ($receipt.assets.Count -ne $receiptNames.Count) { throw 'The receipt does not list the expected release files.' }
@@ -316,13 +318,13 @@ if (Test-Path -LiteralPath $directory) {
         $source = "https://github.com/$github/tree/$version"
         $sourceZip = "https://github.com/$github/archive/refs/tags/$version.zip"
         [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'),
-            "## 简体中文`n`n$zh`n`n## English`n`n$en`n`n[对应源码 / Corresponding source]($source) · [Source ZIP]($sourceZip) · [AGPL-3.0-only]($source/LICENSE)`n", $utf8)
+            "[下载完整安装包 / Download installer](https://github.com/$github/releases/download/$version/$setupName)`n`n## 简体中文`n`n$zh`n`n## English`n`n$en`n`n[对应源码 / Corresponding source]($source) · [Source ZIP]($sourceZip) · [AGPL-3.0-only]($source/LICENSE)`n", $utf8)
         Copy-Item -LiteralPath (Join-Path $repo 'USER_GUIDE.md') -Destination $stage
         $baseReceipts = [ordered]@{}
         $manifest = @{
             Version = $version; ZipPath = $zipPath
             ReleaseNotesPath = $zhPath; EnglishReleaseNotesPath = $enPath
-            DeltaPaths = @(New-ReleaseDeltas $zipPath $baseReceipts)
+            DeltaPaths = @(if (!$FullOnly) { New-ReleaseDeltas $zipPath $baseReceipts })
         }
         if (Test-Path -LiteralPath $historyPath -PathType Leaf) { $manifest['HistoryPath'] = $historyPath }
         & (Join-Path $PSScriptRoot 'New-UpdateManifest.ps1') @manifest | Out-Null
