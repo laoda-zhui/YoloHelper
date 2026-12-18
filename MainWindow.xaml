@@ -422,7 +422,7 @@
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <TextBlock Text="{l:Text Zh='部署日志', En='Setup log'}" Style="{StaticResource PanelTitle}" Margin="0,0,0,10" />
-                        <TextBox x:Name="DeployLog" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='部署日志', En='Setup log'}" />
+                        <TextBox x:Name="DeployLog" ScrollViewer.ScrollChanged="DeployLog_ScrollChanged" Grid.Row="1" Style="{StaticResource WorkbenchLog}" AutomationProperties.Name="{l:Text Zh='部署日志', En='Setup log'}" />
                         <TextBlock Grid.Row="1" Text="{l:Text Zh='部署或检测后，运行记录会显示在这里。', En='Installation and check results appear here.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">

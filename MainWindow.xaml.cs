@@ -156,7 +156,7 @@ public partial class MainWindow : Window
         NoPrediction.Visibility = Visibility.Visible;
         ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
         PredictDetails.Text = "";
-        DeployLog.Clear();
+        ResetDeployLog();
         DeployProgressPanel.Visibility = Visibility.Collapsed;
         TrainLog.Clear();
         TrainProgress.Value = 0;
@@ -357,7 +357,7 @@ public partial class MainWindow : Window
 
     private async Task InstallEnvironmentAsync(EnvironmentService service)
     {
-        DeployLog.Clear();
+        ResetDeployLog();
         await DoAsync(Activity.Deploy, async ct =>
         {
             ReleaseGesture();
@@ -1048,7 +1048,7 @@ public partial class MainWindow : Window
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     if (!closeAfterOperation && MessageDialog.Confirm(this, T("环境部署失败", "Environment setup failed"),
                         Explain(error.Message), T("反馈此问题", "Report this problem"), T("关闭", "Close")))
-                        new FeedbackDialog(DeployLog.Text) { Owner = this }.ShowDialog();
+                        new FeedbackDialog(LatestDeployLog) { Owner = this }.ShowDialog();
                 }
                 else ShowError(Explain(error.Message), current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
             }
@@ -1240,6 +1240,25 @@ public partial class MainWindow : Window
         hotkey?.Dispose();
     }
 
+    // Keep the visible snapshot intact if trimming would remove the lines being read.
+    private string? pendingDeployLog;
+    private string LatestDeployLog => pendingDeployLog ?? DeployLog.Text;
+
+    private void ResetDeployLog()
+    {
+        pendingDeployLog = null;
+        DeployLog.Clear();
+    }
+
+    private void DeployLog_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (pendingDeployLog is not { } latest || e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 1)
+            return;
+        pendingDeployLog = null;
+        DeployLog.Text = latest;
+        DeployLog.ScrollToEnd();
+    }
+
     private void LogDeploy(string message) => AppendLog(DeployLog, message);
     private void LogTrain(string message) => AppendLog(TrainLog, message);
 
@@ -1247,9 +1266,24 @@ public partial class MainWindow : Window
     {
         _ = Dispatcher.InvokeAsync(() =>
         {
+            bool setup = control == DeployLog;
+            bool follow = !setup || control.Text.Length == 0 ||
+                control.VerticalOffset + control.ViewportHeight >= control.ExtentHeight - 1;
+            string line = message + System.Environment.NewLine;
+            if (setup && !follow && (pendingDeployLog != null || control.Text.Length > 60_000))
+            {
+                var latest = LatestDeployLog;
+                pendingDeployLog = (latest.Length > 60_000 ? latest[^40_000..] : latest) + line;
+                return;
+            }
+            if (setup && pendingDeployLog != null)
+            {
+                control.Text = pendingDeployLog;
+                pendingDeployLog = null;
+            }
             if (control.Text.Length > 60_000) control.Text = control.Text[^40_000..];
-            control.AppendText(message + System.Environment.NewLine);
-            control.ScrollToEnd();
+            control.AppendText(line);
+            if (follow) control.ScrollToEnd();
         });
     }
 

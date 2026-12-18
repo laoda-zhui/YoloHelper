@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.7",
+    "notes": "修复环境部署日志自动跳到末尾的问题。停留在上方阅读时保留位置和选择文本，滚到底部后恢复跟随。长日志在阅读时暂存新内容，避免截断正在查看的内容。",
+    "notes_en": "Fixed setup logs jumping to the end while reading older entries. The view and text selection stay in place. Scrolling to the bottom resumes live following. New entries are buffered during long-log reading to avoid trimming the visible text."
+  },
+  {
     "version": "v1.36.6",
     "notes": "重新设计「环境工具」菜单。健康报告置顶，完整环境和 PyTorch 安装包分组显示，六项操作均配有图标和用途说明。",
     "notes_en": "Redesigned the Tools menu. The health report comes first, followed by separate sections for full environments and PyTorch wheels. Each action has an icon and a short description."
