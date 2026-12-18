@@ -82,7 +82,7 @@ public partial class App : Application
         }
 
         using var user = WindowsIdentity.GetCurrent();
-        bool uninstallProjects = e.Args is [UninstallProjects.Argument];
+        bool uninstallProjects = e.Args is [UninstallProjects.Argument or UninstallProjects.OptionsArgument];
         if (uninstallProjects) ShutdownMode = ShutdownMode.OnExplicitShutdown;
         instance = new DesktopInstance($@"Local\YoloHelper.Desktop-{user.User?.Value}");
         if (!instance.TryAcquire())
@@ -101,7 +101,10 @@ public partial class App : Application
 
         if (uninstallProjects)
         {
-            Shutdown(await UninstallProjects.RunAsync(settings));
+            ApplyTheme(settings.Theme);
+            Shutdown(e.Args[0] == UninstallProjects.OptionsArgument
+                ? UninstallProjects.Choose(settings)
+                : await UninstallProjects.RunAsync(settings));
             return;
         }
 

@@ -8,6 +8,8 @@ internal sealed class StudioSettings
     private static readonly string SettingsFile = Path.Combine(LocalData, "YoloHelper", "settings.json");
     private static readonly string LegacySettingsFile = Path.Combine(LocalData, "YOLOStudioSettings", "settings.json");
 
+    internal static IEnumerable<string> PreferenceFiles => [SettingsFile, LegacySettingsFile];
+
     public string Root { get; set; } = "";
     public string? ExistingPython { get; set; }
     public Dictionary<string, int> HistoryRetention { get; set; } = [];

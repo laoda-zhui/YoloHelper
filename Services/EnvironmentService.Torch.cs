@@ -5,10 +5,10 @@ namespace YoloStudio.Services;
 public sealed partial class EnvironmentService
 {
     private const string WindowsWheelSuffix = "-cp311-cp311-win_amd64.whl";
-    private sealed record WheelPackage(string FileName, string Sha256, string[] Sources);
+    internal sealed record WheelPackage(string FileName, string Sha256, string[] Sources);
 
     private async Task<bool> InstallTorchAsync(EnvironmentStatus status, Wheel candidate, Action<string> log,
-        Action<string, int?> progress, CancellationToken ct)
+        Action<string, int?> progress, CancellationToken ct, bool lastCandidate = false)
     {
         string offline = Path.Combine(_downloads, "wheels");
         string installed = Path.Combine(status.Prefix, "Lib", "site-packages");
@@ -43,6 +43,9 @@ public sealed partial class EnvironmentService
             {
                 string details = WheelDownloadDetails(error);
                 log(T($"无法获取 {package.FileName} · {details}", $"Could not obtain {package.FileName} · {details}"));
+                if (candidate.Cuda.Length == 0 && lastCandidate)
+                    throw new WheelFailure(T("自动下载失败。请在其他电脑下载这两个文件，放在同一个文件夹后导入。",
+                        "Download both files on another PC and import the folder."), candidate.Packages());
                 return false;
             }
         }

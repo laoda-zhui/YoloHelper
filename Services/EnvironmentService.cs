@@ -284,6 +284,9 @@ public sealed partial class EnvironmentService
         var working = candidates.FirstOrDefault(w => w.Cuda.Length > 0 && Accepts(w, probe));
         if (working is not null) candidates = [working];
         Wheel? selected = null;
+        // Prefer a complete verified local CPU pair before making any CPU network requests.
+        if (candidates.Contains(PyPiCpuWheel) && await HasOfflinePairAsync(PyPiCpuWheel, ct))
+            candidates = [.. candidates.Where(w => w.Cuda.Length != 0), PyPiCpuWheel, CpuWheel];
         bool triedCuda = false;
         foreach (Wheel candidate in candidates)
         {
@@ -303,12 +306,12 @@ public sealed partial class EnvironmentService
             }
 
             if (candidate == PyPiCpuWheel)
-                log(T("正在改用 PyPI 的 Windows CPU 安装包，版本保持不变。",
-                    "Switching to the same CPU version from PyPI for Windows."));
+                log(T("使用 PyPI 的 Windows CPU 安装包，版本保持不变。",
+                    "Using the same CPU version from PyPI for Windows."));
             log(T(
                 $"正在安装官方 PyTorch {candidate.Torch} · {candidate.DisplayName}",
                 $"Installing official PyTorch {candidate.Torch} · {candidate.DisplayName}"));
-            bool installed = await InstallTorchAsync(installing, candidate, log, (stage, value) => Report(50, stage, value), ct);
+            bool installed = await InstallTorchAsync(installing, candidate, log, (stage, value) => Report(50, stage, value), ct, candidate == candidates[^1]);
             if (installed || probe is not null)
             {
                 Report(50, T($"正在验证 PyTorch · {candidate.DisplayName}", $"Verifying PyTorch · {candidate.DisplayName}"));
@@ -320,7 +323,7 @@ public sealed partial class EnvironmentService
                 }
             }
 
-            if (candidate == CpuWheel && !installed) continue;
+            if (candidate != candidates[^1] && candidate.Cuda.Length == 0 && !installed) continue;
             log(installed
                 ? T($"{candidate.DisplayName} 算子验证未通过。", $"{candidate.DisplayName} failed operator validation.")
                 : T($"{candidate.DisplayName} 安装未完成，请查看前面的下载或 pip 错误。", $"{candidate.DisplayName} installation did not complete. See the download or pip error above."));
@@ -815,7 +818,7 @@ public sealed partial class EnvironmentService
         start.Environment.Remove("PYTHONPATH");
         start.Environment["PYTHONUTF8"] = "1";
         start.Environment["PYTHONNOUSERSITE"] = "1";
-        start.Environment["CONDA_PKGS_DIRS"] = Path.Combine(_downloads, "conda");
+        start.Environment["CONDA_PKGS_DIRS"] = CacheDirectory("conda");
         start.Environment["CONDA_ENVS_PATH"] = Path.GetDirectoryName(_prefix);
         start.Environment["CONDA_REGISTER_ENVS"] = "false";
         start.Environment["CONDA_OFFLINE"] = "false";
@@ -1003,6 +1006,8 @@ public sealed partial class EnvironmentService
     private static async Task DownloadWithFallbackAsync(string[] sources, string destination,
         string expectedHash, Action<string> log, CancellationToken ct, Action<int> progress)
     {
+        if (destination.EndsWith(".whl", StringComparison.OrdinalIgnoreCase))
+            sources = await RankSourcesAsync(sources, log, ct);
         for (int i = 0; i < sources.Length; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -1027,24 +1032,55 @@ public sealed partial class EnvironmentService
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var idleTimeout = TimeSpan.FromMinutes(2);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        string partial = destination + $".{Guid.NewGuid():N}.partial";
+        bool resume = destination.EndsWith(".whl", StringComparison.OrdinalIgnoreCase);
+        string partial = destination + (resume ? ".partial" : $".{Guid.NewGuid():N}.partial");
+        UpdateInstaller.EnsurePlainPath(partial);
+        long offset = resume && File.Exists(partial) ? new FileInfo(partial).Length : 0;
+        if (resume && offset == 0 && File.Exists(partial)) File.Delete(partial);
+        if (offset > 0 && await HashMatchesAsync(partial, expectedHash, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            File.Move(partial, destination, true);
+            progress?.Invoke(100);
+            return;
+        }
         log(T(
             $"正在下载 · {Path.GetFileName(destination)} · {new Uri(url).Host}",
             $"Downloading · {Path.GetFileName(destination)} · {new Uri(url).Host}"));
         try
         {
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.UserAgent.ParseAdd("YoloHelper/1.0");
+            if (offset > 0) request.Headers.Range = new(offset, null);
             using HttpResponseMessage response = await Downloader.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable && offset > 0)
+            {
+                response.Dispose();
+                File.Delete(partial);
+                await DownloadAsync(url, destination, expectedHash, log, ct, progress);
+                return;
+            }
             response.EnsureSuccessStatusCode();
+            if (response.StatusCode == System.Net.HttpStatusCode.PartialContent)
+            {
+                var range = response.Content.Headers.ContentRange;
+                if (range?.From != offset || range.Unit != "bytes" || range.Length is null || range.To != range.Length - 1)
+                    throw new InvalidDataException(T("下载分段不匹配。", "Invalid download range."));
+                log(T($"正在续传 · {offset / 1048576d:N1} MB", $"Resuming from {offset / 1048576d:N1} MB"));
+            }
+            else
+            {
+                if (offset > 0) File.Delete(partial);
+                offset = 0;
+            }
             timeout.CancelAfter(idleTimeout);
             await using (Stream source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false))
-            await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+            await using (var output = new FileStream(partial, offset > 0 ? FileMode.Append : FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
             {
                 byte[] buffer = new byte[128 * 1024];
-                long total = response.Content.Headers.ContentLength.GetValueOrDefault();
-                long received = 0;
+                long total = response.Content.Headers.ContentLength is long length ? length + offset : 0;
+                long received = offset;
                 int lastPercent = -1;
                 while (true)
                 {
@@ -1065,10 +1101,17 @@ public sealed partial class EnvironmentService
             }
 
             if (!await HashMatchesAsync(partial, expectedHash, ct))
+            {
+                File.Delete(partial);
+                if (offset > 0)
+                {
+                    await DownloadAsync(url, destination, expectedHash, log, ct, progress);
+                    return;
+                }
                 throw new InvalidDataException(T(
                     $"下载文件的 SHA-256 校验失败 · {Path.GetFileName(destination)}",
                     $"Download failed the SHA-256 check · {Path.GetFileName(destination)}"));
-
+            }
             ct.ThrowIfCancellationRequested();
             File.Move(partial, destination, true);
             log(T($"下载完成，SHA-256 校验通过 · {Path.GetFileName(destination)}", $"Download complete. SHA-256 verified · {Path.GetFileName(destination)}"));
@@ -1079,8 +1122,7 @@ public sealed partial class EnvironmentService
         }
         finally
         {
-            if (File.Exists(partial))
-                File.Delete(partial);
+            if (!resume && File.Exists(partial)) File.Delete(partial);
         }
     }
 
@@ -1110,7 +1152,7 @@ public sealed partial class EnvironmentService
         string[] pip =
         [
             "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input", "--timeout", "60", "--retries", "2",
-            "--cache-dir", Path.Combine(_downloads, "pip"), "install", "--index-url", index, "--prefer-binary", "--progress-bar", "off",
+            "--cache-dir", CacheDirectory("pip"), "install", "--index-url", index, "--prefer-binary", "--progress-bar", "off",
         ];
         var start = CreatePythonStartInfo(status, pip.Concat(packages));
         start.Environment["PIP_CONFIG_FILE"] = "NUL";

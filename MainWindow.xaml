@@ -272,6 +272,8 @@
                                             <MenuItem Header="{l:Text Zh='环境健康报告', En='Health report'}" Click="Health_Click" Style="{StaticResource ModelCommand}"/>
                                             <MenuItem x:Name="CreateOffline" Header="{l:Text Zh='制作离线环境包', En='Create offline package'}" Click="Offline_Click" Style="{StaticResource ModelCommand}"/>
                                             <MenuItem Header="{l:Text Zh='导入离线环境包', En='Import offline package'}" Click="Offline_Click" Style="{StaticResource ModelCommand}"/>
+                                            <MenuItem x:Name="DownloadWheels" Header="{l:Text Zh='下载 PyTorch 离线安装包', En='Download PyTorch wheels'}" Click="WheelTools_Click" Style="{StaticResource ModelCommand}"/>
+                                            <MenuItem Header="{l:Text Zh='导入 PyTorch 安装包', En='Import PyTorch wheels'}" Click="WheelTools_Click" Style="{StaticResource ModelCommand}"/>
                                             <MenuItem x:Name="OpenWheelFolderButton" Header="{l:Text Zh='打开安装包目录', En='Open wheel folder'}" Click="OpenWheelFolder_Click" Style="{StaticResource ModelCommand}"/>
                                         </ContextMenu>
                                     </Button.ContextMenu>

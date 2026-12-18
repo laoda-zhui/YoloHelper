@@ -1040,7 +1040,9 @@ public partial class MainWindow : Window
                 CameraStatus.Text = T($"摄像头实时识别已停止。{Explain(error.Message)}", $"Live camera prediction stopped. {Explain(error.Message)}");
             if (!closeAfterOperation && showError)
             {
-                if (current == Activity.Deploy)
+                if (error is EnvironmentService.WheelFailure wheelError)
+                    ShowWheelHelp(wheelError);
+                else if (current == Activity.Deploy)
                 {
                     // Let queued setup log entries reach the UI before making the feedback draft.
                     await Dispatcher.Yield(DispatcherPriority.Background);

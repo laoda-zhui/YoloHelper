@@ -25,7 +25,7 @@ Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](h
 
 YOLOv8、YOLO11 和 YOLO26 共用环境。旧版 `yolov8` 可继续使用。「环境检测」可离线验证三代 n 规格检测模型在 CPU 和可用 CUDA 设备上的前向与反向计算。权重按需下载。[查看检测说明](USER_GUIDE.md#检测模型兼容性)
 
-Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，CPU 安装包优先尝试上海交通大学、南京大学镜像，失败后切换到官方源和 PyPI 备用包。CUDA 安装包优先从上海交通大学镜像下载。通过 SHA-256 校验后，在 Conda 的 `yolohelper` 环境中用 pip 安装。部署页会提示 CPU 回退。点「环境工具 → 打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
+Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按显卡和驱动选择配套的 PyTorch 和 torchvision，按响应时间排序下载源，支持断点续传。可通过「环境工具」下载或导入 PyTorch 安装包。通过 SHA-256 校验后，在 Conda 的 `yolohelper` 环境中用 pip 安装。部署页会提示 CPU 回退。点「环境工具 → 打开安装包目录」可放入匹配的轮子后重新部署。[RTX 5070 安装包说明](USER_GUIDE.md#rtx-5070-部署)
 
 使用内置部署环境成功完成训练后，软件会清理 `downloads/automatic-installers` 里的自动下载安装包。放在 `downloads/wheels` 里的离线包可继续用于重新部署。
 

@@ -3,7 +3,7 @@ using YoloStudio.Data;
 
 namespace YoloStudio.Services;
 
-internal static class UninstallProjects
+internal static partial class UninstallProjects
 {
     internal const string Argument = "--uninstall-projects";
     private static string Title => T("卸载 YoloHelper", "Uninstall YoloHelper");
