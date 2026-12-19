@@ -647,11 +647,20 @@ public partial class AnnotationView
             case Key.F when autoStrokePoints.Count == 0:
                 FitImage();
                 break;
-            case Key.Delete when ImageList.IsKeyboardFocusWithin:
-                RemoveSelectedImages();
-                break;
-            case Key.Delete when (adjusting || UnifiedBoxEditing) && selected is not null:
-                DeleteObject();
+            case Key.Delete when modifiers == ModifierKeys.None:
+                // Loading the next image can move focus from the list to the canvas.
+                // Never turn a held Delete key into a second removal.
+                if (e.IsRepeat) break;
+                if (ImageList.IsKeyboardFocusWithin)
+                    RemoveSelectedImages();
+                else if (selected is not null && (Surface.IsKeyboardFocused || ObjectList.IsKeyboardFocusWithin))
+                {
+                    if (!HasUnfinishedWork && autoStrokeClass is null) DeleteObject();
+                }
+                else if (Surface.IsKeyboardFocused && selected is null && image is not null)
+                    RemoveImages([image]);
+                else
+                    return;
                 break;
             case Key.Enter when autoStrokeClass is not null && Surface.IsKeyboardFocused && ApplyAutoCandidates.IsEnabled:
                 ApplyAutoAnnotations();

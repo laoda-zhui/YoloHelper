@@ -1,8 +1,8 @@
 [
   {
-    "version": "v1.36.9",
-    "notes": "标注页打开「截图热键」窗口时，也能使用已生效的快捷键进行全屏或区域截图。窗口会显示截图结果和快捷键是否可用，修改后点击「应用」即可试用。框选期间不会重复触发。",
-    "notes_en": "Use active full-screen and region capture shortcuts while the Screenshot shortcuts dialog is open on the annotation page. The dialog shows shortcut availability and capture results. Apply a change to try it immediately. Further presses are ignored while selecting a region."
+    "version": "v1.36.10",
+    "notes": "在待标注和已标注列表按 Delete 可移除所选图片。在画布上按 Delete 优先删除选中的标注，未选中时移除当前图片。可用「撤回移除」恢复图片及标注。标注页打开「截图热键」窗口时，也能使用已生效的快捷键进行全屏或区域截图。窗口会显示截图结果和快捷键是否可用，修改后点击「应用」即可试用。框选期间不会重复触发。",
+    "notes_en": "Press Delete in either image group to remove selected images. On the canvas, Delete removes the selected annotation or, if none is selected, the current image. Undo removal restores images and their annotations. Use active full-screen and region capture shortcuts while the Screenshot shortcuts dialog is open on the annotation page. The dialog shows shortcut availability and capture results. Apply a change to try it immediately. Further presses are ignored while selecting a region."
   },
   {
     "version": "v1.36.8",

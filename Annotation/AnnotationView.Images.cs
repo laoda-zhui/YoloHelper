@@ -126,10 +126,17 @@ public partial class AnnotationView
 
     private void OnRemoveImage(object sender, RoutedEventArgs e) => RemoveSelectedImages();
 
-    private void RemoveSelectedImages()
+    private void RemoveSelectedImages() =>
+        RemoveImages(ImageList.SelectedItems.OfType<ImageRow>().Select(row => row.Image).ToHashSet());
+
+    private void RemoveImages(HashSet<ProjectImage> targets)
     {
-        if (project is not { } currentProject) return;
-        var targets = ImageList.SelectedItems.OfType<ImageRow>().Select(row => row.Image).ToHashSet();
+        if (project is not { } currentProject || targets.Count == 0) return;
+        if (image is not null && targets.Contains(image) && (HasUnfinishedWork || autoStrokeClass is not null))
+        {
+            Hint.Text = T("请先完成或取消当前标注，再移除图片。", "Finish or cancel the current annotation before removing the image.");
+            return;
+        }
         var removed = currentProject.Images.Select((item, index) => new RemovedImage(index, item))
             .Where(entry => targets.Contains(entry.Image)).ToArray();
         if (removed.Length == 0) return;
