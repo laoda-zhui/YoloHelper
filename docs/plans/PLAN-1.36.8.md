@@ -1,4 +1,4 @@
-# v1.36.8 Windows 10 菜单定位
+# ✅ [v1.36.8](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.8) Windows 10 菜单定位
 
 ## 范围
 
