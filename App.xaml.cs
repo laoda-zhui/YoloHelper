@@ -7,6 +7,12 @@ namespace YoloStudio;
 
 public partial class App : Application
 {
+    static App() => EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ContextMenu),
+        System.Windows.Controls.ContextMenu.OpenedEvent, new RoutedEventHandler(PopupPlacement.MenuOpened));
+
+    private void DropDown_Opened(object sender, EventArgs e) =>
+        PopupPlacement.DropDownOpened((System.Windows.Controls.Primitives.Popup)sender);
+
     private bool? activeDark;
     private int themeChoice;
     private readonly Dictionary<string, object> lightBrushes = new();

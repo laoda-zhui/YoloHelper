@@ -304,9 +304,9 @@ public partial class MainWindow
             ProjectModelsList.ReleaseMouseCapture();
             e.Handled = true;
         }
-        if (e.Key == Key.Apps && ProjectModelsList.SelectedItem is TrainingRun run)
+        if ((e.Key == Key.Apps || e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift) && ProjectModelsList.SelectedItem is TrainingRun run)
         {
-            OpenModelMenu(run);
+            OpenModelMenu(run, keyboard: true);
             e.Handled = true;
         }
     }
@@ -318,10 +318,10 @@ public partial class MainWindow
         OpenModelMenu(run);
     }
 
-    private ContextMenu OpenModelMenu(TrainingRun run)
+    private ContextMenu OpenModelMenu(TrainingRun run, bool keyboard = false)
     {
         ProjectModelsList.SelectedItem = run;
-        return OpenListMenu(ProjectModelsList, run, run.Title);
+        return OpenListMenu(ProjectModelsList, run, run.Title, keyboard);
     }
 
     private void ProjectMenu(object sender, MouseButtonEventArgs e)
@@ -359,14 +359,14 @@ public partial class MainWindow
             };
             menu.Items.Add(item);
         }
+        if (keyboard)
+        {
+            menu.PlacementTarget = list.ItemContainerGenerator.ContainerFromItem(selection) as UIElement ?? list;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
+        }
         if (selection is AnnotationProject)
         {
             ProjectModelsList.SelectedIndex = -1;
-            if (keyboard)
-            {
-                menu.PlacementTarget = list.ItemContainerGenerator.ContainerFromItem(selection) as UIElement ?? list;
-                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
-            }
             Add(T("标注图片", "Annotate images"), ProjectAnnotateButton, "\uE70F");
             Add(T("训练模型", "Train model"), ProjectTrainButton, "\uE768");
             Add(T("模型对比", "Compare models"), CompareModels, "\uE8A9");
