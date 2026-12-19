@@ -16,6 +16,7 @@ public partial class MainWindow
 
     private void RestoreTraining()
     {
+        CloseModelChoices();
         restoring = true;
         config = project == null ? new() : TrainingConfig.Read(project.DirectoryPath) ?? new();
         initialWeight = null;

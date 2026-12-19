@@ -1,4 +1,4 @@
-# YoloHelper v1.36.11 使用说明
+# YoloHelper v1.36.12 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -16,7 +16,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLO 环境部署、图
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.36.11-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.36.11-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.11)
+1. 下载并运行 `YoloHelper-1.36.12-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.36.12-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.12)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。在部署日志中可查看安装和环境检查过程。查看较早记录时，日志会保留当前位置；滚到末尾后恢复实时跟随。
@@ -69,7 +69,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会
 
 安装版可以从软件目录双击 `Uninstall YoloHelper`，也可以从 Windows 的已安装应用列表卸载。默认只卸载程序，所有清理项均不勾选。可以分别勾选内置 Python 环境、自动下载缓存和未完成的下载、软件设置、当前工作目录内的项目和旧版训练记录。显示的额外释放空间为文件大小估算，不含程序。额外清理需要再次确认，删除前请备份图片、标注、模型和报告。
 
-只清理能确认归属的环境和缓存。外部 Python、手动放入的安装包、未标记的旧缓存、其他工作目录和云端数据会保留。卸载不会终止云端任务或计费。静默卸载不清理数据。上次运行的安装包早于 v1.36.4 时，请退出程序，运行 [完整安装包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.36.11/YoloHelper-1.36.11-win-x64-setup.exe) 并选择「升级」或「修复」。应用内完整 ZIP 更新不会更换 Windows 卸载器。
+只清理能确认归属的环境和缓存。外部 Python、手动放入的安装包、未标记的旧缓存、其他工作目录和云端数据会保留。卸载不会终止云端任务或计费。静默卸载不清理数据。上次运行的安装包早于 v1.36.4 时，请退出程序，运行 [完整安装包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.36.12/YoloHelper-1.36.12-win-x64-setup.exe) 并选择「升级」或「修复」。应用内完整 ZIP 更新不会更换 Windows 卸载器。
 
 用安装包升级或修复后，原安装目录会重新创建卸载入口。便携版可关闭程序后手动移除程序文件。
 
@@ -256,7 +256,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 增强只在训练时在线执行，不改动原图、标注和验证集。自定义关键点缺少左右映射，禁用翻转。除 YOLO 默认外，拼图和叠图概率在整个训练期间生效；实际参数见结果目录的 `args.yaml`。
 
-1. 打开「训练模型」，选择项目和模型大小。初次使用可从 `n` 开始。`s`、`m`、`l`、`x` 依次增大，对计算资源的要求也随之提高。
+1. 打开「训练模型」，选择项目和模型大小。矩形框检测项目还可以选择模型版本。聚焦选择框后按 `F4` 展开，用方向键选择，按 `Enter` 确认或 `Esc` 取消。初次使用可从 `n` 开始。`s`、`m`、`l`、`x` 依次增大，对计算资源的要求也随之提高。
 2. 至少准备两张标有目标的图片，供程序划分训练集与验证集。训练集需要覆盖所有要识别的类别。「训练参数」默认展开，推荐行会根据可用的已标注图片和负样本数量、模型大小及当前 CPU 或 GPU 更新。建议值供首次尝试参考，实际训练采用输入框中的值。
 3. 将鼠标停在每项参数旁的「?」上可查看说明。训练轮数表示完整遍历训练集的次数。图片尺寸是训练输入的缩放目标，须为 32 的正整数倍。批量大小表示每批处理的图片数，较大的批量会占用更多内存或显存。
 4. 点击「开始训练」，在日志区查看进度。矩形检测可选择 YOLOv8、YOLO11 或 YOLO26 的 n、s、m、l、x 规格。分割、姿态和旋转框使用 YOLOv8。切换选项不会联网。点击「下载权重」或首次开始训练时确认下载，包含 YOLOv8n 在内的所有权重均按需获取。本地校验通过后可离线复用。优先从 GitHub 下载，失败后尝试 gh-proxy.org 及其 v4、cdn、v6 地址，均按官方 SHA-256 校验。也可提前将 [v8.4.0 官方权重](https://github.com/ultralytics/assets/releases/tag/v8.4.0) 按原文件名放到工作目录的 `weights` 文件夹中。新训练的权重位于项目的 `runs\<训练记录>\trained\weights\best.pt`，也可以从「图片识别」的训练历史直接选用。
@@ -308,4 +308,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.36.11 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.11)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.36.12 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.12)

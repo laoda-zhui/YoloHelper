@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeModelChoices();
         InitializePredictionOptions();
         ThemeChoice.SelectedIndex = Math.Clamp(settings.Theme, 0, 2);
         ThemeChoice.SelectionChanged += (_, _) =>

@@ -13,7 +13,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <WebView2NeverCopyLoaderDllToOutputDirectory Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</WebView2NeverCopyLoaderDllToOutputDirectory>
     <AssemblyName>YoloHelper</AssemblyName>
-    <Version>1.36.11</Version>
+    <Version>1.36.12</Version>
     <!-- Compatibility workaround for reported pre-main startup failures on Windows 10 22H2. -->
     <CetCompat>false</CetCompat>
     <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>

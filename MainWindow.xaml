@@ -768,6 +768,28 @@
 
             <DockPanel x:Name="TrainPage" Grid.Row="1" Visibility="Collapsed">
                 <DockPanel.Resources>
+                    <Style TargetType="l:ModelChoiceBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="l:ModelChoiceBox">
+                                    <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                        <DockPanel>
+                                            <Path DockPanel.Dock="Right" Margin="8,0,2,0" VerticalAlignment="Center" Data="M0,0 L4,4 L8,0"
+                                                  Stroke="{DynamicResource Muted}" StrokeThickness="1.5"/>
+                                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                                        <Trigger Property="IsExpanded" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
                     <Style x:Key="TrainingLocationOption" TargetType="RadioButton">
                         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                         <Setter Property="FontSize" Value="{DynamicResource ControlSize}"/>
@@ -919,7 +941,7 @@
                                     <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='模型版本说明', En='Model family help'}"
                                             AutomationProperties.HelpText="{l:Text Zh='矩形检测支持 YOLOv8、YOLO11 和 YOLO26。仅下载选定规格，其他任务沿用 YOLOv8。', En='Detection supports YOLOv8, YOLO11 and YOLO26. Only your selected size is downloaded. Other tasks use YOLOv8.'}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="ModelFamily" AutomationProperties.Name="{l:Text Zh='模型版本', En='Model family'}"/>
+                                <l:ModelChoiceBox x:Name="ModelFamily" AutomationProperties.Name="{l:Text Zh='模型版本', En='Model family'}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -927,7 +949,7 @@
                                     <Button Style="{StaticResource TrainingHelp}" AutomationProperties.Name="{l:Text Zh='模型大小说明', En='Model size help'}"
                                             AutomationProperties.HelpText="{l:Text Zh='模型从 n、s、m、l 到 x 逐渐增大。n 适合快速试训，较大模型通常更慢，也需要更多内存或显存。', En='Model size increases from n through s, m, l, and x. Use n for a quick trial. Larger models generally run more slowly and use more memory.'}" />
                                 </StackPanel>
-                                <ComboBox x:Name="ModelSize" SelectionChanged="ModelSize_Changed" AutomationProperties.Name="{l:Text Zh='模型大小', En='Model size'}" />
+                                <l:ModelChoiceBox x:Name="ModelSize" SelectionChanged="ModelSize_Changed" AutomationProperties.Name="{l:Text Zh='模型大小', En='Model size'}" />
                             </StackPanel>
                         </Grid>
                         <TextBlock x:Name="AdvancedSummary" Visibility="Collapsed" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Foreground="{DynamicResource Accent}" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" />
@@ -1391,6 +1413,47 @@
                 </StackPanel>
             </Border>
         </Grid>
+        <Canvas x:Name="ModelOverlay" Grid.ColumnSpan="2" Panel.ZIndex="90" ClipToBounds="True">
+            <Border x:Name="ChoiceFrame" Visibility="Collapsed" CornerRadius="7" BorderThickness="1" Padding="4"
+                    BorderBrush="{DynamicResource Rule}" Background="{DynamicResource SurfaceBrush}">
+                <ListBox x:Name="ChoiceList" IsSynchronizedWithCurrentItem="False" IsTabStop="False"
+                         Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" KeyboardNavigation.DirectionalNavigation="Contained">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="MinHeight" Value="30"/>
+                            <Setter Property="Padding" Value="8,5"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSurface}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"/>
+                                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+                                            </MultiDataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+            </Border>
+        </Canvas>
         <Canvas x:Name="Tour" Grid.ColumnSpan="2" Panel.ZIndex="100" Visibility="Collapsed">
             <Path x:Name="TourShade" Fill="#A0070A12"/>
             <Border x:Name="TourRing" BorderThickness="2" CornerRadius="8" BorderBrush="#8EACFF" IsHitTestVisible="False"/>

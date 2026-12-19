@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.12",
+    "notes": "修复 Windows 10 上训练页「模型版本」和「模型大小」列表偶尔出现在桌面左上角的问题。两个列表现在直接在主窗口内展开，空间不足时向上展开。可单击切换列表，按 Enter 确认，按 Esc 取消并保留原配置。",
+    "notes_en": "Fixed the Model family and Model size lists occasionally appearing in the top-left corner of the desktop on Windows 10. Both lists now open inside the training window and flip upward when space is limited. Click the other selector to switch lists, press Enter to confirm or Esc to keep the previous setting."
+  },
+  {
     "version": "v1.36.11",
     "notes": "修复 Windows 10 上「数据集检查」的问题记录和类别分布挤到左侧、训练报告的末轮表头被截断，以及「忽略此项」图标显示方框的问题。表格会随可用空间调整列宽，较长的指标名称可换行，窄窗口可横向滚动查看完整报告。",
     "notes_en": "Fixed collapsed columns in Dataset check, clipped final-epoch headers in training reports and missing Ignore icons on Windows 10. Tables now fit the available space, long metric names wrap and narrow windows support horizontal scrolling."
