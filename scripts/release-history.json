@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.9",
+    "notes": "标注页打开「截图热键」窗口时，也能使用已生效的快捷键进行全屏或区域截图。窗口会显示截图结果和快捷键是否可用，修改后点击「应用」即可试用。框选期间不会重复触发。",
+    "notes_en": "Use active full-screen and region capture shortcuts while the Screenshot shortcuts dialog is open on the annotation page. The dialog shows shortcut availability and capture results. Apply a change to try it immediately. Further presses are ignored while selecting a region."
+  },
+  {
     "version": "v1.36.8",
     "notes": "针对 Windows 10 上「设置」和「截图 ▾」菜单偶尔出现在桌面左上角的问题，增加弹出位置校正。环境工具、识别页菜单及下拉列表也会检查位置，靠近屏幕边缘时自动调整。项目和模型列表支持按 Shift+F10 在选中行旁打开菜单。",
     "notes_en": "Added a positioning fallback for Settings and Capture menus that could open at the desktop origin on Windows 10. Tools, prediction menus and drop-down lists also check their position and adjust near screen edges. Press Shift+F10 to open a menu next to the selected project or model."

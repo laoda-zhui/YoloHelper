@@ -27,7 +27,12 @@ internal sealed class ScreenshotModesDialog : DialogWindow
         .Where(key => key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or >= Key.F1 and <= Key.F11)
         .Select(key => new KeyOption(key, key is >= Key.D0 and <= Key.D9 ? key.ToString()[1..] : key.ToString())).ToArray();
 
-    public ScreenshotModesDialog(HotkeyBinding region, HotkeyBinding fullScreen, Func<ScreenshotMode, HotkeyBinding, bool> register)
+    private readonly TextBlock captureStatus = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+
+    internal void SetCaptureStatus(string text) => captureStatus.Text = text;
+
+    public ScreenshotModesDialog(HotkeyBinding region, HotkeyBinding fullScreen, Func<ScreenshotMode, HotkeyBinding, bool> register,
+        bool regionRegistered, bool fullScreenRegistered)
     {
         Title = T("截图快捷键", "Screenshot shortcuts");
         Width = 490;
@@ -35,11 +40,14 @@ internal sealed class ScreenshotModesDialog : DialogWindow
         var layout = new DockPanel { Margin = new Thickness(22) };
         Content = layout;
         var content = new StackPanel();
-        AddMode(content, ScreenshotMode.FullScreen, T("快速全屏截图", "Full-screen capture"), T("立即截取鼠标所在的屏幕。", "Capture the whole screen under the pointer."), fullScreen, register);
-        AddMode(content, ScreenshotMode.Region, T("指定区域截图", "Region capture"), T("在鼠标所在的屏幕上拖选截图区域。", "Drag to capture a region on the screen under the pointer."), region, register);
+        AddMode(content, ScreenshotMode.FullScreen, T("快速全屏截图", "Full-screen capture"), T("立即截取鼠标所在的屏幕。", "Capture the whole screen under the pointer."), fullScreen, register, fullScreenRegistered);
+        AddMode(content, ScreenshotMode.Region, T("指定区域截图", "Region capture"), T("在鼠标所在的屏幕上拖选截图区域。", "Drag to capture a region on the screen under the pointer."), region, register, regionRegistered);
         var hint = new TextBlock { Text = T("字母和数字需搭配修饰键。F1–F11 可单独使用。", "Letters and numbers need a modifier. F1–F11 can be used on their own.") };
         hint.SetResourceReference(StyleProperty, "Hint");
         content.Children.Add(hint);
+        captureStatus.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        SetCaptureStatus(T("可直接按已生效的快捷键，截图将加入当前项目。", "Try an active shortcut here. Captures are added to the current project."));
+        content.Children.Add(captureStatus);
         var close = new Button { Content = T("关闭", "Close"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         close.SetResourceReference(StyleProperty, "PrimaryButton");
         close.Click += (_, _) => Close();
@@ -49,7 +57,7 @@ internal sealed class ScreenshotModesDialog : DialogWindow
     }
 
     private static void AddMode(Panel layout, ScreenshotMode mode, string title, string detail, HotkeyBinding current,
-        Func<ScreenshotMode, HotkeyBinding, bool> register)
+        Func<ScreenshotMode, HotkeyBinding, bool> register, bool registered)
     {
         var content = new StackPanel();
         var card = new Border { Child = content, Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10) };
@@ -74,9 +82,12 @@ internal sealed class ScreenshotModesDialog : DialogWindow
         AutomationProperties.SetName(key, T($"{title}主键", $"{title} key"));
         var status = new TextBlock
         {
-            Text = T($"已设为 {current.Display}", $"Set to {current.Display}"), Margin = new Thickness(0, 5, 0, 0), TextWrapping = TextWrapping.Wrap
+            Text = registered ? T($"已设为 {current.Display}", $"Set to {current.Display}")
+                : T($"{current.Display} 未生效，请更换组合后应用。", $"{current.Display} is unavailable. Apply another shortcut."),
+            Margin = new Thickness(0, 5, 0, 0), TextWrapping = TextWrapping.Wrap
         };
         status.SetResourceReference(StyleProperty, "Hint");
+        if (!registered) status.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         var apply = new Button { Content = T("应用", "Apply") };
         AutomationProperties.SetName(apply, T($"应用{title}快捷键", $"Apply {title} shortcut"));
         apply.Click += (_, _) =>

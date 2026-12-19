@@ -178,7 +178,7 @@ public partial class MainWindow
 
     private void ShowUpdatePrompt()
     {
-        if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || SettingsMenu.IsOpen ||
+        if (pendingUpdate is not { } release || windowClosed || closeAfterOperation || !IsActive || !IsEnabled || capturing || screenshotDialog is not null || SettingsMenu.IsOpen ||
             SettingsLanguage.IsDropDownOpen ||
             IsBusy || updateDialogOpen || trainingReportOpen) return;
 

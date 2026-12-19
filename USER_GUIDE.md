@@ -1,4 +1,4 @@
-# YoloHelper v1.36.8 使用说明
+# YoloHelper v1.36.9 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -16,7 +16,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLO 环境部署、图
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.36.8-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.36.8-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.8)
+1. 下载并运行 `YoloHelper-1.36.9-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.36.9-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.9)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。在部署日志中可查看安装和环境检查过程。查看较早记录时，日志会保留当前位置；滚到末尾后恢复实时跟随。
@@ -69,7 +69,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会
 
 安装版可以从软件目录双击 `Uninstall YoloHelper`，也可以从 Windows 的已安装应用列表卸载。默认只卸载程序，所有清理项均不勾选。可以分别勾选内置 Python 环境、自动下载缓存和未完成的下载、软件设置、当前工作目录内的项目和旧版训练记录。显示的额外释放空间为文件大小估算，不含程序。额外清理需要再次确认，删除前请备份图片、标注、模型和报告。
 
-只清理能确认归属的环境和缓存。外部 Python、手动放入的安装包、未标记的旧缓存、其他工作目录和云端数据会保留。卸载不会终止云端任务或计费。静默卸载不清理数据。上次运行的安装包早于 v1.36.4 时，请退出程序，运行 [完整安装包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.36.8/YoloHelper-1.36.8-win-x64-setup.exe) 并选择「升级」或「修复」。应用内完整 ZIP 更新不会更换 Windows 卸载器。
+只清理能确认归属的环境和缓存。外部 Python、手动放入的安装包、未标记的旧缓存、其他工作目录和云端数据会保留。卸载不会终止云端任务或计费。静默卸载不清理数据。上次运行的安装包早于 v1.36.4 时，请退出程序，运行 [完整安装包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.36.9/YoloHelper-1.36.9-win-x64-setup.exe) 并选择「升级」或「修复」。应用内完整 ZIP 更新不会更换 Windows 卸载器。
 
 用安装包升级或修复后，原安装目录会重新创建卸载入口。便携版可关闭程序后手动移除程序文件。
 
@@ -193,7 +193,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 ### 截图和快捷键
 
-打开标注项目并让 YoloHelper 保持运行。两种截图都会加入当前项目，可在「截图热键」分别修改绑定。
+打开标注项目并让 YoloHelper 保持运行。两种截图都会加入当前项目，可在「截图热键」分别修改绑定。窗口打开时仍可直接按已生效的快捷键截图，修改后点「应用」即可试用，无需关闭窗口。截图会实际保存到项目。若有未完成的标注，请先完成或取消。
 
 | 默认快捷键 | 操作 |
 | --- | --- |
@@ -308,4 +308,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.36.8 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.8)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.36.9 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.9)

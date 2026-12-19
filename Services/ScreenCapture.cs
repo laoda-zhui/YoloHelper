@@ -69,6 +69,13 @@ internal sealed class ScreenshotHotkey : IDisposable
         return true;
     }
 
+    // ShowDialog disables the owner HWND without necessarily changing WPF IsEnabled.
+    internal static bool CanReceiveCapture(Window window) =>
+        window.IsEnabled && IsWindowEnabled(new WindowInteropHelper(window).Handle);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr window);
+
     private static bool SameKey(HotkeyBinding left, HotkeyBinding right) =>
         left.Modifiers == right.Modifiers && left.VirtualKey == right.VirtualKey;
 

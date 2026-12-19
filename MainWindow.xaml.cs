@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private bool cudaAvailable;
     private IReadOnlyList<TrainingRun> trainingRuns = [];
     private ScreenshotHotkey? hotkey;
+    private ScreenshotModesDialog? screenshotDialog;
     private bool regionHotkeyRegistered;
     private bool fullScreenHotkeyRegistered;
     private CancellationTokenSource? operation;
@@ -487,13 +488,13 @@ public partial class MainWindow : Window
 
     private void Hotkey_Click(object sender, RoutedEventArgs e)
     {
-        if (predictionActivity == Activity.LivePredict) return;
-        var window = new ScreenshotModesDialog(settings.Screenshot, settings.FullScreenScreenshot, RegisterScreenshotHotkey) { Owner = this };
-        capturing = true;
-        try { window.ShowDialog(); }
+        if (predictionActivity == Activity.LivePredict || capturing || screenshotDialog is not null) return;
+        screenshotDialog = new ScreenshotModesDialog(settings.Screenshot, settings.FullScreenScreenshot,
+            RegisterScreenshotHotkey, regionHotkeyRegistered, fullScreenHotkeyRegistered) { Owner = this };
+        try { screenshotDialog.ShowDialog(); }
         finally
         {
-            capturing = false;
+            screenshotDialog = null;
             ScheduleUpdatePrompt();
         }
     }
@@ -533,14 +534,32 @@ public partial class MainWindow : Window
 
     private void CaptureScreenshot(ScreenshotMode mode)
     {
-        if (capturing || updateDialogOpen || predictionActivity == Activity.LivePredict ||
-            activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset || !IsEnabled) return;
+        var dialog = screenshotDialog;
+        if (windowClosed || closeAfterOperation || capturing || updateDialogOpen ||
+            !ScreenshotHotkey.CanReceiveCapture((Window?)dialog ?? this)) return;
+        if (dialog is not null && (!dialog.IsVisible || !LabelPage.IsVisible)) return;
+        if (predictionActivity == Activity.LivePredict ||
+            activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset)
+        {
+            dialog?.SetCaptureStatus(T("请等当前任务结束后再截图。", "Wait for the current task to finish before capturing."));
+            return;
+        }
         if (project is null)
         {
-            Navigate("label");
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Activate();
-            StatusLine.Text = T("请先新建或选择一个标注项目。", "Create or select an annotation project first.");
+            var message = T("请先新建或选择一个标注项目。", "Create or select an annotation project first.");
+            if (dialog is not null) dialog.SetCaptureStatus(message);
+            else
+            {
+                Navigate("label");
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Activate();
+                StatusLine.Text = message;
+            }
+            return;
+        }
+        if (dialog is not null && annotation.HasUnfinishedWork)
+        {
+            dialog.SetCaptureStatus(T("请先完成或取消当前标注。", "Finish or cancel the current annotation first."));
             return;
         }
         capturing = true;
@@ -549,17 +568,34 @@ public partial class MainWindow : Window
         {
             var fullScreen = mode == ScreenshotMode.FullScreen;
             var image = fullScreen ? RegionCapture.CaptureFullScreen() : RegionCapture.Select();
-            if (image is null) return;
+            if (image is null)
+            {
+                dialog?.SetCaptureStatus(T("已取消区域截图。", "Region capture cancelled."));
+                return;
+            }
             var directory = Path.Combine(settings.Root, "temp");
             Directory.CreateDirectory(directory);
             path = Path.Combine(directory, $"{(fullScreen ? "screen" : "region")}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}.png");
             ProjectImageFile.WritePng(image, path);
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Activate();
-            Navigate("label");
-            if (annotation.ImportFiles([path]) > 0) StatusLine.Text = fullScreen ? T("全屏截图已加入当前项目。", "Full-screen capture added to the current project.") : T("区域截图已加入当前项目。", "Region capture added to the current project.");
+            if (dialog is null)
+            {
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Activate();
+                Navigate("label");
+            }
+            if (annotation.ImportFiles([path]) > 0)
+            {
+                StatusLine.Text = fullScreen ? T("全屏截图已加入当前项目。", "Full-screen capture added to the current project.")
+                    : T("区域截图已加入当前项目。", "Region capture added to the current project.");
+                dialog?.SetCaptureStatus(StatusLine.Text);
+            }
+            else dialog?.SetCaptureStatus(T("未添加截图，请查看标注页提示。", "No image added. See the annotation page for details."));
         }
-        catch (Exception error) { ShowError(error.Message); }
+        catch (Exception error)
+        {
+            if (dialog is null) ShowError(error.Message);
+            else MessageDialog.ShowNotice(dialog, "YoloHelper", error.Message, warning: true);
+        }
         finally
         {
             if (path is not null)
@@ -791,7 +827,7 @@ public partial class MainWindow : Window
         try
         {
             var metrics = await Task.Run(() => TrainingMetrics.Load(run));
-            if (windowClosed || IsBusy || capturing || !IsEnabled) return;
+            if (windowClosed || IsBusy || capturing || screenshotDialog is not null || !IsEnabled) return;
             new TrainingReportDialog(run, metrics) { Owner = this }.ShowDialog();
         }
         catch (Exception error)
