@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.11",
+    "notes": "修复 Windows 10 上「数据集检查」的问题记录和类别分布挤到左侧、训练报告的末轮表头被截断，以及「忽略此项」图标显示方框的问题。表格会随可用空间调整列宽，较长的指标名称可换行，窄窗口可横向滚动查看完整报告。",
+    "notes_en": "Fixed collapsed columns in Dataset check, clipped final-epoch headers in training reports and missing Ignore icons on Windows 10. Tables now fit the available space, long metric names wrap and narrow windows support horizontal scrolling."
+  },
+  {
     "version": "v1.36.10",
     "notes": "在待标注和已标注列表按 Delete 可移除所选图片。在画布上按 Delete 优先删除选中的标注，未选中时移除当前图片。可用「撤回移除」恢复图片及标注。标注页打开「截图热键」窗口时，也能使用已生效的快捷键进行全屏或区域截图。窗口会显示截图结果和快捷键是否可用，修改后点击「应用」即可试用。框选期间不会重复触发。",
     "notes_en": "Press Delete in either image group to remove selected images. On the canvas, Delete removes the selected annotation or, if none is selected, the current image. Undo removal restores images and their annotations. Use active full-screen and region capture shortcuts while the Screenshot shortcuts dialog is open on the annotation page. The dialog shows shortcut availability and capture results. Apply a change to try it immediately. Further presses are ignored while selecting a region."

@@ -120,7 +120,7 @@
             <DockPanel Margin="0,7,0,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Border Width="1" Background="{DynamicResource Rule}" Margin="12,4"/>
-                    <Button x:Name="IgnoreCurrent" Style="{StaticResource ReviewAction}" Tag="&#xED1A;" Content="{l:Text Zh='忽略此项', En='Ignore'}" Click="IgnoreCurrent_Click" ToolTipService.ShowOnDisabled="True"/>
+                    <Button x:Name="IgnoreCurrent" Style="{StaticResource ReviewAction}" Content="{l:Text Zh='忽略此项', En='Ignore'}" Click="IgnoreCurrent_Click" ToolTipService.ShowOnDisabled="True"/>
                     <Button x:Name="Recheck" Style="{StaticResource ReviewPrimary}" Tag="&#xE72C;" Content="{l:Text Zh='重新检查', En='Recheck'}" Click="OnRecheck" Margin="8,0"/>
                     <Button Style="{StaticResource ReviewAction}" Tag="&#xE711;" Content="{l:Text Zh='退出复核', En='Exit review'}" Click="OnExitReview"/>
                 </StackPanel>

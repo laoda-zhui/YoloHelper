@@ -164,7 +164,7 @@ internal sealed class TrainingReportDialog : DialogWindow
             ItemsSource = rows, IsReadOnly = true, AutoGenerateColumns = false, CanUserSortColumns = false,
             CanUserResizeRows = false, CanUserReorderColumns = false, BorderThickness = new Thickness(0),
             HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
-            RowHeight = 29,
+            MinRowHeight = 29,
             SelectionUnit = DataGridSelectionUnit.Cell, Margin = new Thickness(0, 8, 0, 0)
         };
         table.SetResourceReference(DataGrid.BackgroundProperty, "SurfaceBrush");
@@ -178,28 +178,32 @@ internal sealed class TrainingReportDialog : DialogWindow
         headerStyle.Setters.Add(new Setter(DataGridColumnHeader.BackgroundProperty, Application.Current.FindResource("Canvas")));
         headerStyle.Setters.Add(new Setter(DataGridColumnHeader.FontWeightProperty, FontWeights.SemiBold));
         table.ColumnHeaderStyle = headerStyle;
-        ScrollViewer.SetHorizontalScrollBarVisibility(table, ScrollBarVisibility.Auto);
         AutomationProperties.SetName(table, minimize ? T("损失汇总表", "Loss summary table") : T("评估汇总表", "Validation summary table"));
 
         void AddColumn(string label, string property, double width, double minWidth)
         {
             var text = new Style(typeof(TextBlock));
             text.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center));
-            text.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(5, 0, 5, 0)));
-            text.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
-            if (property == nameof(MetricRow.Name)) text.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(MetricRow.Description))));
+            text.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(5, 3, 5, 3)));
+            if (property == nameof(MetricRow.Name))
+            {
+                text.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+                text.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(MetricRow.Description))));
+            }
+            else text.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
             table.Columns.Add(new DataGridTextColumn { Header = label, Binding = new Binding(property), ElementStyle = text,
                 Width = new DataGridLength(width, DataGridLengthUnitType.Star), MinWidth = minWidth });
         }
 
-        AddColumn(T("指标", "Metric"), nameof(MetricRow.Name), 3, 150);
+        AddColumn(T("指标", "Metric"), nameof(MetricRow.Name), 3, 156);
         if (lastEpoch is { } epoch)
         {
-            AddColumn(T($"末轮（{epoch}）", $"Final ({epoch})"), nameof(MetricRow.Latest), 1, 72);
-            AddColumn(minimize ? T("最低值", "Lowest") : T("最高值", "Highest"), nameof(MetricRow.Optimum), 1, 68);
-            AddColumn(T("对应轮次", "At epoch"), nameof(MetricRow.Epoch), 1, 78);
+            AddColumn(T($"末轮（{epoch}）", $"Final ({epoch})"), nameof(MetricRow.Latest), 1, 108);
+            AddColumn(minimize ? T("最低值", "Lowest") : T("最高值", "Highest"), nameof(MetricRow.Optimum), 1, 82);
+            AddColumn(T("对应轮次", "At epoch"), nameof(MetricRow.Epoch), 1, 94);
         }
-        if (hasCheckpoint) AddColumn(T("best.pt 验证", "best.pt validation"), nameof(MetricRow.Checkpoint), 1.3, 112);
+        if (hasCheckpoint) AddColumn(T("best.pt 验证", "best.pt validation"), nameof(MetricRow.Checkpoint), 1.3, 142);
+        ReportTableLayout.Attach(table, 788);
         return table;
     }
 

@@ -18,6 +18,8 @@ internal partial class DatasetQualityDialog : DialogWindow
     internal DatasetQualityDialog(AnnotationProject project, bool training, bool recheck = false)
     {
         InitializeComponent();
+        ReportTableLayout.Attach(Issues, 832);
+        ReportTableLayout.Attach(Classes, 832);
         MaxWidth = SystemParameters.WorkArea.Width;
         Title += " · " + project.Name;
         Summary.Text = T("正在检查图片和标注…", "Checking images and labels…");
@@ -137,7 +139,7 @@ internal partial class DatasetQualityDialog : DialogWindow
         ToggleIgnored.Content = ignored ? T("返回问题列表", "Back to issues") :
             T($"已忽略 ({Result.Ignored.Count})", $"Ignored ({Result.Ignored.Count})");
         ToggleIgnored.Visibility = Result.Ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        IgnoreIssue.Tag = ignored ? "\uE7A7" : "\uED1A";
+        IgnoreIssue.Tag = ignored ? "\uE7A7" : ReviewIcons.Ignore;
         ToggleIgnored.Tag = ignored ? "\uE72B" : "\uE81C";
         IgnoreIssue.Content = ignored ? T("恢复提醒", "Restore") : T("忽略此项", "Ignore issue");
         IgnoreIssue.Visibility = list.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

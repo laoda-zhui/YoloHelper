@@ -28,6 +28,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     public AnnotationView()
     {
         InitializeComponent();
+        IgnoreCurrent.Tag = ReviewIcons.Ignore;
         Surface.DrawContent = DrawContent;
     }
 
