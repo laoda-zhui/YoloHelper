@@ -60,6 +60,16 @@ public partial class AnnotationView
 
     internal void ForgetImageRemovalHistory(AnnotationProject deleted) => imageRemovalHistory.Remove(deleted);
 
+    internal void ClearImageRemovalHistory() => imageRemovalHistory.Clear();
+
+    private void SelectCurrentImage()
+    {
+        var rows = (ImageList.ItemsSource as ListCollectionView)?.SourceCollection as List<ImageRow>;
+        int index = image is null ? -1 : project?.Images.IndexOf(image) ?? -1;
+        if (ImageList.SelectedItems.Count > 1) ImageList.SelectedItems.Clear();
+        ImageList.SelectedItem = rows != null && index >= 0 && index < rows.Count ? rows[index] : null;
+    }
+
     private void RefreshImageList(bool preserveSelection)
     {
         IReadOnlyList<ProjectImage> images = project?.Images ?? [];
@@ -92,15 +102,12 @@ public partial class AnnotationView
 
         if (restoreSelection || !preserveSelection)
         {
-            ImageList.SelectedItems.Clear();
             if (selectedImages is not null)
             {
+                ImageList.SelectedItems.Clear();
                 foreach (var row in rows.Where(row => selectedImages.Contains(row.Image))) ImageList.SelectedItems.Add(row);
             }
-            else
-            {
-                ImageList.SelectedItem = rows.FirstOrDefault(row => ReferenceEquals(row.Image, image));
-            }
+            else SelectCurrentImage();
         }
         UpdateImageActions();
     }

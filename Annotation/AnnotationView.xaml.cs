@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -155,7 +156,8 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
     private static IEnumerable<string> ImageDropPaths(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) is string[] paths ? paths.Where(ProjectImageFile.IsSupported) : [];
 
-    private void LoadImage(ProjectImage? value, bool preserveImageSelection = false, bool resetViewport = false)
+    private void LoadImage(ProjectImage? value, bool preserveImageSelection = false, bool resetViewport = false,
+        bool navigating = false)
     {
         resetViewport |= !ReferenceEquals(image, value);
         ResetDraft();
@@ -195,7 +197,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
         if (resetViewport) FitImage();
         else UpdateZoom();
-        RefreshLists(preserveImageSelection);
+        RefreshLists(preserveImageSelection, navigating);
         if (!preserveImageSelection && ImageList.SelectedItem is { } selectedImage)
             ImageList.ScrollIntoView(selectedImage);
         if (!preserveImageSelection && bitmap is not null && IsVisible)
@@ -208,6 +210,9 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
     internal bool HasUnfinishedWork => polygon.Count > 0 || poseDraft is not null || drag is not null ||
         placingPosePoint || autoRegionClass is not null || autoStrokePoints.Count > 0 || autoCandidates.Count > 0;
+
+    // A batch survives changing images, but leaving the project clears the entire queue.
+    internal bool HasPendingProjectWork => HasUnfinishedWork || HasBatch;
 
     private bool ConfirmDiscardDraft() =>
         (polygon.Count == 0 && poseDraft is null)
@@ -226,7 +231,7 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         if (ConfirmDiscardDraft() && ConfirmDiscardAutoCandidates())
         {
             var strokeClass = autoStrokePoints.Count == 0 && autoCandidates.Count == 0 ? autoStrokeClass : null;
-            LoadImage(value, preserveImageSelection);
+            LoadImage(value, preserveImageSelection, navigating: true);
             if (bitmap is not null && strokeClass is not null)
             {
                 autoStrokeClass = strokeClass;
@@ -543,16 +548,26 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
         return true;
     }
 
-    private void RefreshLists(bool preserveImageSelection = true)
+    private void RefreshLists(bool preserveImageSelection = true, bool navigating = false)
     {
-        var selectedClass = ClassList.SelectedItem as LabelCategory;
         var currentKeypoint = PosePointSelection.SelectedIndex;
         updatingLists = true;
-        RefreshImageList(preserveImageSelection);
-        UpdateProgress();
-        ClassList.ItemsSource = project?.Categories.ToList();
-        ClassList.SelectedItem = selectedClass is not null && project?.Categories.Contains(selectedClass) == true
-            ? selectedClass : project?.Categories.FirstOrDefault();
+        if (navigating)
+        {
+            // No project data changed on A/D or a list click. Keep the grouped
+            // collection, counts and category selection intact.
+            if (!preserveImageSelection) SelectCurrentImage();
+            UpdateImageActions();
+        }
+        else
+        {
+            var selectedClass = ClassList.SelectedItem as LabelCategory;
+            RefreshImageList(preserveImageSelection);
+            UpdateProgress();
+            ClassList.ItemsSource = project?.Categories.ToList();
+            ClassList.SelectedItem = selectedClass is not null && project?.Categories.Contains(selectedClass) == true
+                ? selectedClass : project?.Categories.FirstOrDefault();
+        }
 
         if (selected is not null && (image?.Annotations.Contains(selected) != true || hiddenAnnotations.Contains(selected)))
         {
@@ -676,6 +691,10 @@ public partial class AnnotationView : System.Windows.Controls.UserControl
 
     private void UpdateZoom()
     {
+        // With Auto, two existing scrollbars can keep each other visible even
+        // when the fitted image would fit the full viewport without them.
+        var bars = fitImage ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;
+        Viewport.HorizontalScrollBarVisibility = Viewport.VerticalScrollBarVisibility = bars;
         if (bitmap is null || image is null)
         {
             Surface.Width = Surface.Height = 0;

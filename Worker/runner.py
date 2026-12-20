@@ -49,7 +49,27 @@ def augmentation_options(args):
     return options
 
 
+def local_font(font='Arial.Unicode.ttf'):
+    fonts = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts'
+    names = ('msyh.ttc', 'Deng.ttf', 'arial.ttf')
+    if Path(font).name == 'Arial.ttf':
+        names = ('arial.ttf', 'msyh.ttc', 'Deng.ttf')
+    return next((fonts / name for name in names if (fonts / name).is_file()), None)
+
+
+def use_local_training_fonts():
+    # Ultralytics checks for Arial.ttf even during dataset validation. Its
+    # case-sensitive lookup misses Windows' arial.ttf and can abort an offline
+    # run. Limit the override to this training process, including plot labels.
+    from ultralytics.data import utils as data_utils
+    from ultralytics.utils import plotting
+
+    data_utils.check_font = plotting.check_font = local_font
+
+
 def train(args):
+    if os.name == 'nt':
+        use_local_training_fonts()
     options = augmentation_options(args)
     emit('state', message=translate('数据增强', 'Augmentation') + ' · ' +
          (translate('YOLO 默认', 'YOLO defaults') if not args.augmentation else '') +
@@ -118,11 +138,12 @@ def train(args):
 
 
 def get_font(size):
-    windows_fonts = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts'
-    for name in ('msyh.ttc', 'Deng.ttf', 'arial.ttf'):
-        font = windows_fonts / name
-        if font.is_file():
+    font = local_font()
+    if font is not None:
+        try:
             return ImageFont.truetype(str(font), size)
+        except OSError:
+            pass
     return ImageFont.load_default()
 
 

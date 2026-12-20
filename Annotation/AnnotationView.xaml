@@ -182,8 +182,9 @@
                               SizeChanged="OnViewportResized" PreviewMouseWheel="OnCanvasWheel" CanContentScroll="False"
                               PreviewMouseDown="OnPanStart" PreviewMouseMove="OnPanMove" PreviewMouseUp="OnPanEnd"
                               LostMouseCapture="OnPanLostCapture">
-                    <Grid MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
-                          MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
+                    <!-- ScrollContentPresenter already arranges content to at least the viewport.
+                         Binding back its changing size can toggle both auto scrollbars indefinitely. -->
+                    <Grid>
                         <local:AnnotationSurface x:Name="Surface" Width="0" Height="0" Focusable="True"
                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
                                                  MouseLeftButtonDown="OnLeftDown" MouseLeftButtonUp="OnLeftUp"
@@ -208,7 +209,7 @@
             </Grid>
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource Rule}"/>
             <ScrollViewer x:Name="InspectorScroll" Grid.Column="2" Background="{DynamicResource SurfaceBrush}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <Grid MinHeight="{Binding ViewportHeight, ElementName=InspectorScroll}">
+                <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="1*" MinHeight="101"/>

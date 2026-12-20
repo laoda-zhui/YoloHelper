@@ -14,9 +14,27 @@ namespace YoloStudio;
 // desktop origin. Check the actual window once layout and any DPI change settle.
 internal static class PopupPlacement
 {
+    private const uint KeepSizeOrderAndFocus = 0x0001 | 0x0004 | 0x0010 | 0x0200;
+
+    internal static void FitDialog(Window dialog)
+    {
+        if (PresentationSource.FromVisual(dialog) is not HwndSource source ||
+            !GetWindowRect(source.Handle, out var frame)) return;
+        var work = Screen.FromHandle(source.Handle).WorkingArea;
+        if (work.Width <= 0 || work.Height <= 0) return;
+        var dpi = VisualTreeHelper.GetDpi(dialog);
+        dialog.MaxWidth = work.Width / dpi.DpiScaleX;
+        dialog.MaxHeight = work.Height / dpi.DpiScaleY;
+        int x = Math.Clamp(frame.Left, work.Left, Math.Max(work.Left, work.Right - (frame.Right - frame.Left)));
+        int y = Math.Clamp(frame.Top, work.Top, Math.Max(work.Top, work.Bottom - (frame.Bottom - frame.Top)));
+        if (x != frame.Left || y != frame.Top)
+            SetWindowPos(source.Handle, 0, x, y, 0, 0, KeepSizeOrderAndFocus);
+    }
+
     internal static void MenuOpened(object sender, RoutedEventArgs e)
     {
         if (sender is not ContextMenu { PlacementTarget: FrameworkElement target } menu) return;
+        DismissWhenDetached(menu, target, () => menu.IsOpen = false);
         if (menu.Placement is PlacementMode.Bottom or PlacementMode.Right)
             Check(menu, target, menu.Placement, menu.HorizontalOffset, menu.VerticalOffset);
         else if (target is ListBox && menu.Placement is PlacementMode.MousePoint or PlacementMode.Mouse)
@@ -26,7 +44,38 @@ internal static class PopupPlacement
     internal static void DropDownOpened(Popup popup)
     {
         if (popup.PlacementTarget is ComboBox target && popup.Child is FrameworkElement content)
+        {
+            DismissWhenDetached(content, target, () => target.SetCurrentValue(ComboBox.IsDropDownOpenProperty, false));
             Check(content, target, PlacementMode.Bottom, 0, 0);
+        }
+    }
+
+    // Native popup windows do not follow an owner dragged across monitors.
+    // A hidden or moved trigger must not leave a clickable menu behind.
+    private static void DismissWhenDetached(FrameworkElement surface, FrameworkElement target, Action dismiss)
+    {
+        if (Window.GetWindow(target) is not { } owner) return;
+        owner.LocationChanged += Moved;
+        owner.StateChanged += Moved;
+        owner.SizeChanged += Moved;
+        owner.DpiChanged += Moved;
+        target.IsVisibleChanged += VisibilityChanged;
+        surface.Unloaded += Unloaded;
+
+        void Moved(object? sender, EventArgs args) => dismiss();
+        void VisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
+        {
+            if (!target.IsVisible) dismiss();
+        }
+        void Unloaded(object sender, RoutedEventArgs args)
+        {
+            owner.LocationChanged -= Moved;
+            owner.StateChanged -= Moved;
+            owner.SizeChanged -= Moved;
+            owner.DpiChanged -= Moved;
+            target.IsVisibleChanged -= VisibilityChanged;
+            surface.Unloaded -= Unloaded;
+        }
     }
 
     private static void Check(FrameworkElement surface, FrameworkElement target, PlacementMode mode,
@@ -60,8 +109,7 @@ internal static class PopupPlacement
             var point = Position(anchor, size, work, mode, (int)Math.Round(offsetX * dpi.DpiScaleX),
                 (int)Math.Round(offsetY * dpi.DpiScaleY));
             if (Math.Abs(frame.Left - point.X) <= 2 && Math.Abs(frame.Top - point.Y) <= 2) return;
-            const uint keepSizeOrderAndFocus = 0x0001 | 0x0004 | 0x0010 | 0x0200;
-            SetWindowPos(popup.Handle, 0, point.X, point.Y, 0, 0, keepSizeOrderAndFocus);
+            SetWindowPos(popup.Handle, 0, point.X, point.Y, 0, 0, KeepSizeOrderAndFocus);
         }
 
         // Check before normal input, then once more after any queued WPF reposition.

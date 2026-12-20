@@ -113,12 +113,14 @@ public partial class MainWindow
     private System.Collections.ObjectModel.ObservableCollection<TrainingRun> VisibleModels =>
         (System.Collections.ObjectModel.ObservableCollection<TrainingRun>)ProjectModelsList.ItemsSource;
 
+    private IEnumerable<TrainingRun> ProjectModels(AnnotationProject owner) =>
+        trainingRuns.Where(m => string.Equals(m.ProjectDirectory, owner.DirectoryPath, StringComparison.OrdinalIgnoreCase));
+
     private TrainingRun[] OrderedModels(AnnotationProject? owner)
     {
         if (owner == null) return [];
         var ranks = owner.ModelOrder.Distinct().Select((key, index) => (key, index)).ToDictionary(x => x.key, x => x.index);
-        return trainingRuns.Where(m => string.Equals(m.ProjectDirectory, owner.DirectoryPath, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(m => ranks.GetValueOrDefault(m.Key, -1)).ToArray();
+        return ProjectModels(owner).OrderBy(m => ranks.GetValueOrDefault(m.Key, -1)).ToArray();
     }
 
     private void FilterModels_Click(object sender, RoutedEventArgs e)

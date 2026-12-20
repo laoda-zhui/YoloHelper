@@ -117,7 +117,7 @@ public partial class MainWindow
             if (lastCheckUtc != null) report += "\n" + LastCheckText;
             if (environment?.Checks is { } checks) report += "\n\n" + checks.Report(environment.Device);
             if (environment?.DriverAdvice is { } advice) report += "\n\n" + advice;
-            var tip = Advice(LatestDeployLog);
+            var tip = Advice(setupOutput.Latest);
             if (environment == null && tip.Length > 0) report += "\n\n" + tip;
             if (!MessageDialog.Confirm(this,title,report,T("保存报告", "Save report"),T("关闭", "Close"))) return;
             var picker = new SaveFileDialog { FileName = "YoloHelper-health.txt", Filter = "Text (*.txt)|*.txt" };
@@ -164,7 +164,7 @@ public partial class MainWindow
         var service = new EnvironmentService(settings.Root);
         await DoAsync(Activity.Verify, async ct =>
         {
-            ResetDeployLog();
+            setupOutput.Clear();
             var stage = create ? T("正在制作离线包", "Packing environment") : T("正在导入离线包", "Importing environment");
             StatusLine.Text = stage;
             ShowEnvironmentProgress(stage);

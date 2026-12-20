@@ -13,7 +13,24 @@ public static class DatasetExporter
 
     private sealed record Sample(ProjectImage Image, string SourcePath, int[] Classes, string[] LabelRows);
 
-    public static DatasetExport Export(AnnotationProject project, string destination, CancellationToken ct = default)
+    public static DatasetExport Export(AnnotationProject project, string destination, CancellationToken ct = default) =>
+        Export(project, destination, ct, compactNames: false);
+
+    internal static DatasetExport ExportForTraining(AnnotationProject project, string destination, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        // Python image readers on Windows without long paths fail at MAX_PATH
+        // even when .NET successfully copied every sample. Keep manual exports
+        // unchanged and shorten only the paired files in deep training folders.
+        string train = Path.Combine(Path.GetFullPath(destination), "images", "train");
+        if (Path.Combine(train, "0000000000.png").Length >= 260)
+            throw new InvalidOperationException(T(
+                "训练数据路径过长。请将项目移到较短的工作目录（例如 D:\\YoloHelper）后重试。",
+                "The training dataset path is too long. Move the project to a shorter workspace such as D:\\YoloHelper and try again."));
+        return Export(project, destination, ct, compactNames: Path.Combine(train, new string('0', 64) + ".png").Length >= 260);
+    }
+
+    private static DatasetExport Export(AnnotationProject project, string destination, CancellationToken ct, bool compactNames)
     {
         ct.ThrowIfCancellationRequested();
         destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
@@ -79,12 +96,15 @@ public static class DatasetExporter
                 Directory.CreateDirectory(Path.Combine(staging, "labels", split));
             }
 
+            int index = 0;
             foreach (Sample sample in samples)
             {
                 ct.ThrowIfCancellationRequested();
                 string split = validation.Contains(sample.Image.Id) ? "val" : "train";
-                File.Copy(sample.SourcePath, Path.Combine(staging, "images", split, sample.Image.FileName));
-                File.WriteAllLines(Path.Combine(staging, "labels", split, sample.Image.Id + ".txt"), sample.LabelRows);
+                string id = compactNames ? (++index).ToString("D10", CultureInfo.InvariantCulture) : sample.Image.Id;
+                string fileName = compactNames ? id + ".png" : sample.Image.FileName;
+                File.Copy(sample.SourcePath, Path.Combine(staging, "images", split, fileName));
+                File.WriteAllLines(Path.Combine(staging, "labels", split, id + ".txt"), sample.LabelRows);
             }
 
             File.WriteAllText(Path.Combine(staging, "data.yaml"), BuildYaml(project, categories));

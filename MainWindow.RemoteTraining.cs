@@ -295,8 +295,7 @@ public partial class MainWindow
                 TrainDetails.Text=$"{status.Epoch}/{job.Config.Epochs} · {TimeSpan.FromSeconds(status.Elapsed):hh\\:mm\\:ss} · "+
                     T("上次同步 ","Last sync ")+DateTime.Now.ToString("HH:mm:ss");
                 HardwareStatus.Text=status.Gpu??"";
-                TrainLog.Text=status.Log??status.Error??"";
-                TrainLog.ScrollToEnd();
+                trainingOutput.SetSnapshot(status.Log ?? status.Error ?? "");
                 RefreshCloud();
                 if(status.Epoch>plotted && status.State=="running")
                 {

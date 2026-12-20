@@ -66,7 +66,7 @@ public partial class MainWindow
             ProjectNotes.Text = string.IsNullOrWhiteSpace(run.Details?.Notes) ?
                 T("还没有备注。可以记录训练条件或测试表现。", "Add training conditions or test results here.") : run.Details.Notes;
         }
-        CompareModels.IsEnabled = !IsBusy && OrderedModels(selected).Length >= 2;
+        CompareModels.IsEnabled = !IsBusy && selected is not null && ProjectModels(selected).Skip(1).Any();
         MarkBest.IsEnabled = EditModel.IsEnabled = !IsBusy && run != null;
         ProjectAnnotateButton.IsEnabled = ProjectTrainButton.IsEnabled = DeleteManagedProjectButton.IsEnabled = hasProject && !IsBusy;
         ProjectFolderButton.IsEnabled = ProjectMetadataButton.IsEnabled = ProjectImagesButton.IsEnabled =
@@ -97,7 +97,7 @@ public partial class MainWindow
         if (backup) dialog.BackupTab.IsChecked = true;
         if (dialog.ShowDialog() != true || dialog.Restored is not { } restored) return;
         projects = projects.Append(restored).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        BindProjects(annotation.HasUnfinishedWork ? project : restored);
+        BindProjects(annotation.HasPendingProjectWork ? project : restored);
         ProjectManagerList.SelectedItem = restored;
         RefreshHistory();
         RefreshProjectModels();
@@ -111,6 +111,11 @@ public partial class MainWindow
         if (!CanStartPrediction || ProjectModelsList.SelectedItem is not TrainingRun run) return;
         if (!File.Exists(run.WeightPath))
         {
+            if (string.Equals(modelPath, run.WeightPath, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearModel(missing: true);
+                RefreshControls();
+            }
             ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
             return;
         }
@@ -133,7 +138,7 @@ public partial class MainWindow
         if (ProjectModelsList.SelectedItem is TrainingRun run) await DeleteTrainingRunAsync(run);
     }
 
-    private bool ConfirmProjectSwitch() => !annotation.HasUnfinishedWork ||
+    private bool ConfirmProjectSwitch() => !annotation.HasPendingProjectWork ||
         MessageDialog.Confirm(this, T("切换项目", "Switch project"),
             T("当前还有未完成的标注或未应用的候选。要放弃并切换项目吗？",
                 "The current project has unfinished annotations or unapplied suggestions. Discard them and switch projects?"),
@@ -169,13 +174,7 @@ public partial class MainWindow
         bool WasDeleted(string? path) => path is not null &&
             Path.GetFullPath(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
-        if (WasDeleted(modelPath))
-        {
-            modelPath = null;
-            lastLiveOptions = null;
-            ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
-            ModelPathHint.ToolTip = null;
-        }
+        if (WasDeleted(modelPath)) ClearModel();
 
         bool pictureDeleted = WasDeleted(picturePath);
         if (pictureDeleted) picturePath = null;

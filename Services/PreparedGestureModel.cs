@@ -24,6 +24,8 @@ internal sealed class PreparedGestureModel(EnvironmentStatus environment, string
 
 internal class PythonSession : IDisposable
 {
+    internal sealed class NativeCrashException(string message) : InvalidOperationException(message);
+
     private readonly Process worker;
     private string? lastError;
     private bool disposed;
@@ -65,7 +67,21 @@ internal class PythonSession : IDisposable
                     case "complete": return message.Clone();
                 }
             }
-            throw new InvalidOperationException(lastError ?? T("模型进程已退出，请重试。", "Model worker exited. Try again."));
+            // stdout may close before the final stderr event or exit code arrives.
+            // Bound the wait in case a child inherited one of the pipe handles.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            try { await worker.WaitForExitAsync(timeout.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+            if (worker.HasExited && worker.ExitCode == unchecked((int)0xC0000005))
+                throw new NativeCrashException(T(
+                    "模型进程异常退出（0xC0000005）。请在部署页重新检测环境，或更换 Python 环境。",
+                    "Model worker crashed (0xC0000005). Check the environment on the Setup page or choose another Python environment."));
+            if (lastError is not null) throw new InvalidOperationException(lastError);
+            if (worker.HasExited)
+                throw new InvalidOperationException(T($"模型进程已退出，错误代码 {worker.ExitCode}。请重新检测环境。",
+                    $"Model worker exited with code {worker.ExitCode}. Check the environment again."));
+            throw new InvalidOperationException(T("模型进程已断开，请重试。", "Model worker disconnected. Try again."));
         }
         finally { ct.ThrowIfCancellationRequested(); }
     }

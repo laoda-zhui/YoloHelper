@@ -36,7 +36,7 @@ public partial class MainWindow
         LiveCharts.Children.Clear();
         ShowCurves(false);
         TrainTime.Text = TrainDetails.Text = "";
-        TrainLog.Clear();
+        trainingOutput.Clear();
         TrainProgress.Value = 0;
     }
 

@@ -83,7 +83,7 @@ public partial class MainWindow
 
     private async void Media_Click(object sender, RoutedEventArgs e)
     {
-        if (!CanStartPrediction || environment == null || modelPath == null) return;
+        if (!CanStartPrediction || environment == null || modelPath == null || !CheckPredictionModel(modelPath)) return;
         bool video = sender == VideoButton;
         string source;
         if (video)
@@ -109,6 +109,7 @@ public partial class MainWindow
     private async Task RunMediaAsync(MediaPreview request, string? folder)
     {
         if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model) return;
+        if (!CheckPredictionModel(model)) return;
         var (source, video, drawing) = request;
         ReleaseImageSession();
         var device = PredictionDevice;

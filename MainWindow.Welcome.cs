@@ -120,7 +120,7 @@ public partial class MainWindow
                     break;
                 case Lesson.Finish:
                     SkipTour(sender, e);
-                    if (!TrainButton.IsEnabled) Navigate("deploy");
+                    if (environment is null) Navigate("deploy");
                     break;
             }
         }
@@ -130,7 +130,7 @@ public partial class MainWindow
     private void Teach(Lesson step)
     {
         lesson = step;
-        bool ready = TrainButton.IsEnabled;
+        bool ready = environment is not null;
         (FrameworkElement? target, string title, string hint, string? action) = step switch
         {
             Lesson.Intro => ((FrameworkElement?)null, T("一起试试目标检测", "Try object detection"),
@@ -151,8 +151,9 @@ public partial class MainWindow
                 T("训练完成的模型会出现在历史记录里。点击左侧识别图标，试试准备一张图片。", "Trained models appear in history. Click the prediction icon on the left to prepare an image."), null),
             Lesson.Image => (PictureButton, T("选择待识别的图片", "Choose a test image"),
                 T("点击「选择图片」打开本地图片，或直接使用刚才看过的示例图。", "Choose a local image or use the sample you just viewed."), T("使用示例图", "Use sample image")),
-            _ => (History, T("图片已就绪", "Image ready"),
-                ready ? T("这里可以选择训练好的模型，再点「开始识别」。练习项目已保留，你可以回训练页试跑。", "Choose a trained model here, then run prediction. Return to Train to try training your sample project.") :
+            _ => (null, T("图片已就绪", "Image ready"),
+                ready && !History.HasItems ? T("练习项目已保留。回训练页试跑一轮，或选择已有的本地模型，再点「开始识别」。", "Your project is saved. Train for one epoch or browse for a local model, then select Run prediction.") :
+                ready ? T("练习项目已保留。选择一个训练好的模型，再点「开始识别」。", "Your project is saved. Choose a trained model, then select Run prediction.") :
                 T("练习项目已保留。可检测或部署本机环境，也可在训练页使用云端训练。", "Your project is saved. Set up your local environment or select cloud training on the Train page."),
                 ready ? T("完成教程", "Finish") : T("完成并去部署", "Finish and open setup"))
         };

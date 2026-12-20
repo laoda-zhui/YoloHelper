@@ -28,6 +28,8 @@ internal sealed record TrainingRun(string Project, YoloTask Task, string Size, D
     [JsonIgnore] public string Title => string.IsNullOrWhiteSpace(Details?.Name) ? Architecture : Details.Name;
     [JsonIgnore] public string FavoriteAction => Details?.Favorite == true ? T("取消收藏", "Remove favorite") : T("收藏模型", "Add favorite");
     [JsonIgnore] public string Architecture => Size == "custom" ? T("导入权重", "Imported weights") : $"{Family}{Size}";
+    [JsonIgnore] public string ProjectInfo => ProjectDirectory is null
+        ? TaskName(Task) : $"{TaskName(Task)} · {Path.GetFileName(ProjectDirectory)}";
 
     [JsonIgnore]
     public string DisplayName => $"{Project} · {TaskName(Task)} · {ModelLabel} · {FinishedAt.LocalDateTime:MM-dd HH:mm:ss}";
@@ -64,9 +66,10 @@ internal static partial class YoloRunner
     private const string EventPrefix = "YOLO_STUDIO_EVENT ";
     private static readonly Regex TerminalCommands = new("\u001b\\[[0-?]*[ -/]*[@-~]", RegexOptions.CultureInvariant);
 
-    public static IReadOnlyList<TrainingRun> GetHistory(string root, IReadOnlyList<AnnotationProject>? projects = null)
+    public static IReadOnlyList<TrainingRun> GetHistory(string root, IReadOnlyList<AnnotationProject>? projects = null,
+        CancellationToken ct = default)
     {
-        projects ??= new ProjectStore(root).LoadProjects();
+        projects ??= new ProjectStore(root).LoadProjects(ct);
         var history = new List<TrainingRun>();
         var legacyDirectory = Path.Combine(root, "runs");
         ReadRuns(legacyDirectory, null);
@@ -76,9 +79,11 @@ internal static partial class YoloRunner
 
         void ReadRuns(string directory, AnnotationProject? owner)
         {
+            ct.ThrowIfCancellationRequested();
             if (!Directory.Exists(directory)) return;
             foreach (var entry in Directory.EnumerateDirectories(directory))
             {
+                ct.ThrowIfCancellationRequested();
                 if (Path.GetFileName(entry).StartsWith(".deleting-training-run-", StringComparison.OrdinalIgnoreCase)) continue;
                 var record = Path.Combine(entry, "history.json");
                 if (!File.Exists(record)) continue;
@@ -192,8 +197,7 @@ internal static partial class YoloRunner
         var yaml = Path.Combine(job, "dataset", "data.yaml");
         if (resumeJob is null)
         {
-            Directory.CreateDirectory(job);
-            var dataset = await Task.Run(() => DatasetExporter.Export(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
+            var dataset = await Task.Run(() => DatasetExporter.ExportForTraining(project, Path.Combine(job, "dataset"), ct), ct).ConfigureAwait(false);
             log(T(
                 $"训练集 {dataset.TrainCount} 张，验证集 {dataset.ValidationCount} 张，待标注 {dataset.PendingCount} 张。",
                 $"Training images: {dataset.TrainCount}, validation images: {dataset.ValidationCount}, pending labels: {dataset.PendingCount}."));
@@ -280,6 +284,7 @@ internal static partial class YoloRunner
         private readonly string model, device, job;
         private readonly DateTime modified;
         private readonly Task<PythonSession> ready;
+        private long requestNumber;
 
         internal ImageSession(EnvironmentStatus environment, string model, string device)
         {
@@ -317,14 +322,21 @@ internal static partial class YoloRunner
         internal async Task<Prediction> PredictAsync(string image, DrawingOptions drawing, CancellationToken ct)
         {
             var worker = await ready.WaitAsync(ct).ConfigureAwait(false);
-            var id = "predict-" + NewId();
-            var directory = Path.Combine(job, id);
-            var output = Path.Combine(directory, id + ".png");
+            // The session already has a unique folder. Repeating its long ID
+            // in child paths can exceed MAX_PATH in Python on Windows 10.
+            var directory = Path.Combine(job, Interlocked.Increment(ref requestNumber).ToString(CultureInfo.InvariantCulture));
+            var output = Path.Combine(directory, "preview.png");
             Directory.CreateDirectory(directory);
             try
             {
+                var source = image;
+                if (image.Length >= 260)
+                {
+                    source = Path.Combine(directory, "source" + Path.GetExtension(image));
+                    await CopyAsync(image, source, ct).ConfigureAwait(false);
+                }
                 var result = await worker.ExchangeAsync(["predict", "--model", model, "--device", device,
-                    "--image", image, "--output", output, "--report=" + Path.GetFileName(image),
+                    "--image", source, "--output", output, "--report=" + Path.GetFileName(image),
                     "--confidence", drawing.Confidence.ToString(CultureInfo.InvariantCulture), .. drawing.Arguments],
                     _ => { }, null, ct).ConfigureAwait(false);
                 var reports = new Dictionary<string, byte[]>();

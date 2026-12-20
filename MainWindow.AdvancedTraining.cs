@@ -9,6 +9,7 @@ namespace YoloStudio;
 public partial class MainWindow
 {
     private TrainingConfig config = new();
+    private TrainingConfig? savedConfig;
     private string? initialWeight;
     private int completionAction;
     private bool restoring;
@@ -18,7 +19,8 @@ public partial class MainWindow
     {
         CloseModelChoices();
         restoring = true;
-        config = project == null ? new() : TrainingConfig.Read(project.DirectoryPath) ?? new();
+        savedConfig = project == null ? null : TrainingConfig.Read(project.DirectoryPath);
+        config = savedConfig ?? new();
         initialWeight = null;
         completionAction = 0;
         ModelFamily.ItemsSource = project?.Task == YoloTask.Detect ? ModelWeights.Families : new[] { "YOLOv8" };
@@ -34,7 +36,7 @@ public partial class MainWindow
 
     private void SaveTraining(object? sender = null, RoutedEventArgs? e = null)
     {
-        if (restoring || project is null || !Directory.Exists(project.DirectoryPath)) return;
+        if (restoring || project is null) return;
         config = config with {
             Family = ModelFamily.SelectedItem as string ?? "YOLOv8",
             Size = ModelSize.SelectedItem as string ?? "n",
@@ -42,7 +44,14 @@ public partial class MainWindow
             ImageSize = int.TryParse(ImageSize.Text,out int s) && s>0 && s%32==0 ? s : config.ImageSize,
             Batch = int.TryParse(Batch.Text,out int b) && b>0 ? b : config.Batch
         };
-        try { TrainingConfig.Save(project.DirectoryPath, config); }
+        // Focus can move repeatedly between fields without any edit. Avoid
+        // blocking keyboard navigation on a file replacement for each move.
+        if (config == savedConfig || !Directory.Exists(project.DirectoryPath)) return;
+        try
+        {
+            TrainingConfig.Save(project.DirectoryPath, config);
+            savedConfig = config;
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { StatusLine.Text = T("无法保存项目训练参数。","Could not save project training settings."); }
     }

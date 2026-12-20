@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.13",
+    "notes": "改善 Windows 10 和 Windows 11 下的操作体验。修复项目列表闪到桌面左上角、长名称撑宽列表和靠近屏幕边缘时选项被遮挡的问题。减少标注页切换卡顿，切换项目时提醒保留未完成的标注，取消切换可继续编辑。改善工作区加载和日志滚动，修复部分长路径训练、字体下载失败和模型文件失效导致的问题。",
+    "notes_en": "Improved the Windows 10 and 11 experience. Project lists now open next to their controls, fit long names and stay within the visible work area. Reduced lag when leaving the annotation page. A prompt protects unfinished annotations when switching projects. Cancel to keep editing. Improved workspace loading and log scrolling, and fixed issues with long training paths, unavailable font downloads and missing model files."
+  },
+  {
     "version": "v1.36.12",
     "notes": "修复 Windows 10 上训练页「模型版本」和「模型大小」列表偶尔出现在桌面左上角的问题。两个列表现在直接在主窗口内展开，空间不足时向上展开。可单击切换列表，按 Enter 确认，按 Esc 取消并保留原配置。",
     "notes_en": "Fixed the Model family and Model size lists occasionally appearing in the top-left corner of the desktop on Windows 10. Both lists now open inside the training window and flip upward when space is limited. Click the other selector to switch lists, press Enter to confirm or Esc to keep the previous setting."

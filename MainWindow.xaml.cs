@@ -16,7 +16,7 @@ namespace YoloStudio;
 
 public partial class MainWindow : Window
 {
-    private enum Activity { None, Cloud, Weights, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
+    private enum Activity { None, LoadWorkspace, Cloud, Weights, Deploy, Verify, Export, Train, Predict, AutoAnnotation, ExportOnnx, LivePredict, CameraPredict, DeleteProject, DeleteTrainingRun, ImportDataset }
 
     private readonly StudioSettings settings = StudioSettings.Load();
     private readonly AnnotationView annotation = new();
@@ -55,6 +55,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        setupOutput = new(DeployLog);
+        trainingOutput = new(TrainLog);
         InitializeModelChoices();
         InitializePredictionOptions();
         ThemeChoice.SelectedIndex = Math.Clamp(settings.Theme, 0, 2);
@@ -80,7 +82,7 @@ public partial class MainWindow : Window
                 await StartCheckedTrainingAsync(true);
             }
         };
-        annotation.CurrentImageChanged += (_, _) => RefreshControls();
+        annotation.CurrentImageChanged += (_, _) => RefreshAutoAnnotationButton();
         annotation.AutoRegionSelected += (name, region) => _ = RunAutoAnnotationAsync(null, null, 0, new AutoAnnotationRegion(name, region));
         annotation.AutoStrokeSelected += (name, points) => _ = RunAutoAnnotationAsync(null, null, 0, stroke: new AutoAnnotationStroke(name, points));
         ModelSize.ItemsSource = new[] { "n", "s", "m", "l", "x" };
@@ -118,7 +120,9 @@ public partial class MainWindow : Window
         ready = true;
         RestoreCloud();
         if (!StudioSettings.TryPrepare(settings.Root, out _)) settings.Root = StudioSettings.DefaultRoot();
-        LoadRoot();
+        RootPath.Text = settings.Root;
+        if (!await LoadWorkspaceAsync(settings.Root)) return;
+        if (windowClosed || closeAfterOperation) return;
         var workspace = settings.Root;
         int days = settings.Days(workspace);
         if (days > 0 && workspace.Length > 0)
@@ -143,7 +147,38 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LoadRoot()
+    private async Task<bool> LoadWorkspaceAsync(string root, bool remember = false)
+    {
+        bool loaded = false;
+        await DoAsync(Activity.LoadWorkspace, async ct =>
+        {
+            var store = new ProjectStore(root);
+            // Only publish the snapshot after both scans complete. No WPF
+            // collections or live projects are touched by the reader.
+            var (items, runs) = await Task.Run(() =>
+            {
+                IReadOnlyList<AnnotationProject> items = root.Length == 0 ? [] : store.LoadProjects(ct);
+                IReadOnlyList<TrainingRun> runs = root.Length == 0 ? [] : YoloRunner.GetHistory(root, items, ct);
+                return (items, runs);
+            }, ct);
+            ct.ThrowIfCancellationRequested();
+            settings.Root = root;
+            if (remember) SaveSettings();
+            ApplyWorkspace(items, runs);
+            StatusLine.Text = "";
+            if (store.LoadErrors.Count > 0)
+            {
+                var warning = T($"有 {store.LoadErrors.Count} 个项目文件未能读取。\n{store.LoadErrors[0]}",
+                    $"Could not read {store.LoadErrors.Count} project file(s).\n{store.LoadErrors[0]}");
+                StatusLine.Text = warning;
+                LogDeploy(warning);
+            }
+            loaded = true;
+        });
+        return loaded;
+    }
+
+    private void ApplyWorkspace(IReadOnlyList<AnnotationProject> items, IReadOnlyList<TrainingRun> runs)
     {
         RootPath.Text = settings.Root;
         lastCheckUtc = null;
@@ -152,35 +187,35 @@ public partial class MainWindow : Window
         environment = null;
         ReleaseGesture();
         ResetPreview();
-        picturePath = modelPath = null;
-        lastLiveOptions = null;
+        picturePath = null;
+        ClearModel();
         PredictionImage.Source = null;
         NoPrediction.Visibility = Visibility.Visible;
-        ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
         PredictDetails.Text = "";
-        ResetDeployLog();
+        setupOutput.Clear();
         DeployProgressPanel.Visibility = Visibility.Collapsed;
-        TrainLog.Clear();
+        trainingOutput.Clear();
         TrainProgress.Value = 0;
         TrainDetails.Text = "";
-        trainingRuns = [];
-        SelectProject(null);
-        try
-        {
-            var store = new ProjectStore(settings.Root);
-            projects = settings.Root.Length == 0 ? [] : store.LoadProjects();
-            BindProjects(projects.FirstOrDefault());
-            RefreshHistory();
-            if (store.LoadErrors.Count != 0)
-                StatusLine.Text = T($"有 {store.LoadErrors.Count} 个项目文件未能读取。\n{store.LoadErrors[0]}",
-                    $"Could not read {store.LoadErrors.Count} project file(s).\n{store.LoadErrors[0]}");
-        }
-        catch (Exception error)
-        {
-            BindProjects(null);
-            StatusLine.Text = T($"读取目录失败。{error.Message}", $"Could not read the workspace. {error.Message}");
-        }
-        RefreshControls();
+        annotation.ClearImageRemovalHistory();
+        projects = items;
+        trainingRuns = runs;
+        BindProjects(items.FirstOrDefault());
+        BindHistory(null, true);
+    }
+
+    private void Navigation_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        NavLogo.Visibility = e.NewSize.Height < 490 ? Visibility.Collapsed : Visibility.Visible;
+
+    private void WorkspacePage_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Reserve a readable log or preview even at 1366×768 with 150% DPI.
+        // Only the configuration area scrolls. Its height never drives the page size.
+        if (!e.HeightChanged) return;
+        FrameworkElement settingsPanel = sender == DeployPage ? DeploySetupScroll :
+            sender == TrainPage ? TrainingCard : PredictionSetupScroll;
+        double reserve = sender == DeployPage ? 146 : sender == TrainPage ? 128 : 114;
+        settingsPanel.MaxHeight = Math.Max(100, e.NewSize.Height - reserve);
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -222,16 +257,24 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ChooseDirectory_Click(object sender, RoutedEventArgs e)
+    private async void ChooseDirectory_Click(object sender, RoutedEventArgs e)
     {
         var picker = new OpenFolderDialog { Title = T("选择可写的英文目录，例如 C:\\YoloHelper", "Choose a writable ASCII path, such as C:\\YoloHelper") };
         if (Directory.Exists(settings.Root)) picker.InitialDirectory = settings.Root;
         if (picker.ShowDialog(this) != true) return;
-        if (!StudioSettings.TryPrepare(picker.FolderName, out var error)) { ShowError(error); return; }
-        settings.Root = picker.FolderName;
-        SaveSettings();
-        LoadRoot();
-        _ = VerifyAsync();
+        if (await TryChangeWorkspaceAsync(picker.FolderName) && !windowClosed && !closeAfterOperation)
+            await VerifyAsync();
+    }
+
+    private async Task<bool> TryChangeWorkspaceAsync(string directory)
+    {
+        if (IsBusy || importing) return false;
+        if (annotation.HasPendingProjectWork && !MessageDialog.Confirm(this, T("更换工作目录", "Change workspace"),
+            T("还有未完成的标注或未审核的候选。要放弃并更换工作目录吗？",
+                "You have unfinished annotations or pending suggestions. Discard them and change workspace?"),
+            T("放弃并更换", "Discard and change"))) return false;
+        if (!StudioSettings.TryPrepare(directory, out var error)) { ShowError(error); return false; }
+        return await LoadWorkspaceAsync(directory, remember: true);
     }
 
     private void CpuCheck_Changed(object sender, RoutedEventArgs e)
@@ -359,7 +402,7 @@ public partial class MainWindow : Window
 
     private async Task InstallEnvironmentAsync(EnvironmentService service)
     {
-        ResetDeployLog();
+        setupOutput.Clear();
         await DoAsync(Activity.Deploy, async ct =>
         {
             ReleaseGesture();
@@ -411,11 +454,10 @@ public partial class MainWindow : Window
         TrainProjects.ItemsSource = projects;
         ProjectManagerList.ItemsSource = projects;
         synchronizing = false;
-        SelectProject(selected);
-        RefreshProjectModels();
+        SelectProject(selected, rebindModels: true);
     }
 
-    private void SelectProject(AnnotationProject? selected)
+    private void SelectProject(AnnotationProject? selected, bool rebindModels = false)
     {
         bool managerSelectionChanged = !ReferenceEquals(ProjectManagerList.SelectedItem, selected);
         synchronizing = true;
@@ -433,18 +475,24 @@ public partial class MainWindow : Window
         NoProject.Visibility = project is null ? Visibility.Visible : Visibility.Collapsed;
         AnnotationHost.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         HeaderProject.Text = project is null ? "" : $"{project.Name} · {TrainingRun.TaskName(project.Task)}";
-        if (managerSelectionChanged) RefreshProjectModels();
+        if (managerSelectionChanged || rebindModels) RefreshProjectModels();
         RefreshControls();
     }
 
-    private void LabelProjects_Changed(object sender, SelectionChangedEventArgs e)
+    private void ProjectChoice_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (ready && !synchronizing) SelectProject(LabelProjects.SelectedItem as AnnotationProject);
-    }
-
-    private void TrainProjects_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (ready && !synchronizing) SelectProject(TrainProjects.SelectedItem as AnnotationProject);
+        if (!ready || synchronizing || sender is not ComboBox box) return;
+        var next = box.SelectedItem as AnnotationProject;
+        if (ReferenceEquals(project, next)) return;
+        if (!ConfirmProjectSwitch())
+        {
+            // The selector has already changed, but the annotation view still owns the draft.
+            synchronizing = true;
+            try { box.SelectedItem = project; }
+            finally { synchronizing = false; }
+            return;
+        }
+        SelectProject(next);
     }
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
@@ -540,7 +588,7 @@ public partial class MainWindow : Window
             !ScreenshotHotkey.CanReceiveCapture((Window?)dialog ?? this)) return;
         if (dialog is not null && (!dialog.IsVisible || !LabelPage.IsVisible)) return;
         if (predictionActivity == Activity.LivePredict ||
-            activity is Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset)
+            activity is Activity.LoadWorkspace or Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.DeleteTrainingRun or Activity.ImportDataset)
         {
             dialog?.SetCaptureStatus(T("请等当前任务结束后再截图。", "Wait for the current task to finish before capturing."));
             return;
@@ -751,7 +799,7 @@ public partial class MainWindow : Window
         var augmentation = job.Augmentation;
         var action = completionAction;
         bool completed = false;
-        TrainLog.Clear();
+        trainingOutput.Clear();
         LogTrain(T($"数据增强 · {augmentation.Name}", $"Augmentation · {augmentation.Name}"));
         TrainProgress.Maximum = epochs;
         TrainProgress.Value = 0;
@@ -794,19 +842,56 @@ public partial class MainWindow : Window
     private void RefreshHistory(string? selectPath = null, bool selectNewestIfMissing = true)
     {
         trainingRuns = settings.Root.Length == 0 ? [] : YoloRunner.GetHistory(settings.Root, projects);
+        BindHistory(selectPath, selectNewestIfMissing);
+        RefreshProjectModels(preserveSelection: true);
+    }
+
+    private void BindHistory(string? selectPath, bool selectNewestIfMissing)
+    {
         synchronizing = true;
         History.ItemsSource = trainingRuns;
         History.SelectedItem = trainingRuns.FirstOrDefault(run => string.Equals(run.WeightPath, selectPath ?? modelPath, StringComparison.OrdinalIgnoreCase)) ??
             (modelPath is null && selectNewestIfMissing ? trainingRuns.FirstOrDefault() : null);
         synchronizing = false;
         if (History.SelectedItem is TrainingRun selected) SetModel(selected.WeightPath, selected.DisplayName);
-        RefreshProjectModels(preserveSelection: true);
+        else if (modelPath is { } path && !File.Exists(path))
+        {
+            // A missing history or local file must not leave prediction actions enabled.
+            // Keep any finished preview available for saving and let an active job finish.
+            ClearModel(missing: true);
+            RefreshControls();
+        }
+        else RefreshHistoryAvailability();
+    }
+
+    private void RefreshHistoryAvailability() => History.IsEnabled = CanStartPrediction && History.HasItems;
+
+    private void ClearModel(bool missing = false)
+    {
+        modelPath = null;
+        lastLiveOptions = null;
+        if (predictionOperation is null) ReleaseImageSession();
+        History.SelectedIndex = -1;
+        ModelPathHint.ToolTip = null;
+        ModelPathHint.Text = missing
+            ? T("模型文件已移动，请重新选择。", "The model file has moved. Select it again.")
+            : T("从训练历史选择模型，或选择本地 .pt 或 .onnx 文件。", "Choose a model from history or browse for a local .pt or .onnx file.");
+    }
+
+    private bool CheckPredictionModel(string path)
+    {
+        if (File.Exists(path)) return true;
+        ClearModel(missing: true);
+        RefreshControls();
+        ShowError(ModelPathHint.Text);
+        return false;
     }
 
     private void History_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!ready || synchronizing) return;
-        if (History.SelectedItem is TrainingRun run) SetModel(run.WeightPath, run.DisplayName, preload: true);
+        if (History.SelectedItem is TrainingRun run && CheckPredictionModel(run.WeightPath))
+            SetModel(run.WeightPath, run.DisplayName, preload: true);
         else RefreshTrainingReportButtons();
     }
 
@@ -949,7 +1034,14 @@ public partial class MainWindow : Window
     private async void Predict_Click(object sender, RoutedEventArgs e)
     {
         if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model || picturePath is not { } image) return;
-        if (!File.Exists(model) || !File.Exists(image)) { ShowError(T("模型或图片文件已移动，请重新选择。", "The model or image file has moved. Please select it again.")); return; }
+        if (!CheckPredictionModel(model)) return;
+        if (!File.Exists(image))
+        {
+            picturePath = null;
+            RefreshControls();
+            ShowError(T("图片文件已移动，请重新选择。", "The image file has moved. Choose another image."));
+            return;
+        }
         ResetPreview();
         var device = PredictionDevice;
         PredictDetails.Text = T($"正在使用 {DeviceName(device)} 识别。", $"Running prediction on {DeviceName(device)}.");
@@ -960,7 +1052,22 @@ public partial class MainWindow : Window
             if (!session.Loaded) PredictDetails.Text = T("正在加载模型，后续图片将复用此模型…", "Loading the model for this and subsequent images…");
             PredictionBusy.Visibility = Visibility.Visible;
             Prediction prediction;
-            try { prediction = await session.PredictAsync(image, Drawing(), ct); }
+            try
+            {
+                var drawing = Drawing();
+                try { prediction = await session.PredictAsync(image, drawing, ct); }
+                catch (PythonSession.NativeCrashException) when (!ct.IsCancellationRequested &&
+                    modelPath == model && picturePath == image && File.Exists(model) && File.Exists(image))
+                {
+                    // Only retry a read-only preview, once. Never repeat training,
+                    // file exports, user cancellations or ordinary input errors.
+                    ReleaseImageSession();
+                    PredictDetails.Text = T("模型进程异常退出，正在重新加载并重试一次…",
+                        "Model worker crashed. Reloading and retrying once…");
+                    ct.ThrowIfCancellationRequested();
+                    prediction = await PrepareImageSession(installed, model, device).PredictAsync(image, drawing, ct);
+                }
+            }
             catch { ReleaseImageSession(); throw; }
             finally { PredictionBusy.Visibility = Visibility.Collapsed; }
             using var input = new MemoryStream(prediction.Image);
@@ -1027,6 +1134,7 @@ public partial class MainWindow : Window
         if (!prediction || operation is null) StatusLine.Text = current switch
         {
             Activity.Deploy or Activity.Verify or Activity.LivePredict or Activity.CameraPredict => "",
+            Activity.LoadWorkspace => T("正在读取项目和训练记录…", "Loading projects and training history…"),
             Activity.Export => T("正在导出数据集。", "Exporting the dataset."),
             Activity.ImportDataset => T("正在导入数据集。", "Importing the dataset."),
             Activity.ExportOnnx => T("正在导出 ONNX。", "Exporting ONNX."),
@@ -1085,7 +1193,7 @@ public partial class MainWindow : Window
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     if (!closeAfterOperation && MessageDialog.Confirm(this, T("环境部署失败", "Environment setup failed"),
                         Explain(error.Message), T("反馈此问题", "Report this problem"), T("关闭", "Close")))
-                        new FeedbackDialog(LatestDeployLog) { Owner = this }.ShowDialog();
+                        new FeedbackDialog(setupOutput.Latest) { Owner = this }.ShowDialog();
                 }
                 else ShowError(Explain(error.Message), current == Activity.Verify ? T("环境检测", "Check environment") : "YoloHelper");
             }
@@ -1099,7 +1207,7 @@ public partial class MainWindow : Window
                 predictionActivity = Activity.None;
                 predictionOperation = null;
                 predictionUsesGpu = false;
-                if (!PredictPage.IsVisible) ReleaseImageSession();
+                if (!PredictPage.IsVisible || modelPath is null) ReleaseImageSession();
             }
             else
             {
@@ -1128,6 +1236,9 @@ public partial class MainWindow : Window
         DeployProgressPanel.Visibility = Visibility.Visible;
     }
 
+    private void RefreshAutoAnnotationButton() =>
+        AutoAnnotationButton.IsEnabled = !IsBusy && project is not null && annotation.CurrentImage is not null;
+
     private void RefreshControls()
     {
         if (!ready) return;
@@ -1155,7 +1266,7 @@ public partial class MainWindow : Window
         var preparingEnvironment = activity is Activity.Deploy or Activity.Verify;
         LastCheck.Text = preparingEnvironment ? "" : LastCheckText;
         RefreshModelChecks(preparingEnvironment);
-        CancelDeploy.Visibility = preparingEnvironment ? Visibility.Visible : Visibility.Collapsed;
+        CancelDeploy.Visibility = preparingEnvironment || activity == Activity.LoadWorkspace ? Visibility.Visible : Visibility.Collapsed;
         ProjectManagerList.IsEnabled = ProjectModelsList.IsEnabled = predictionReady;
         StopTrain.IsEnabled = activity is Activity.Train or Activity.ExportOnnx or Activity.Weights;
         RefreshWeightChoice();
@@ -1168,31 +1279,40 @@ public partial class MainWindow : Window
         CpuCheck.IsEnabled = idle;
         AugmentationName.Text = CurrentAugmentation.Name;
         annotation.Recheck.IsEnabled = QualityButton.IsEnabled = AugmentationButton.IsEnabled = idle && hasProject;
-        LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle;
+        LabelProjects.IsEnabled = TrainProjects.IsEnabled = idle && projects.Count > 0;
+        TrainingParameters.IsEnabled = activity != Activity.LoadWorkspace;
         NewProjectButton.IsEnabled = EmptyNewProjectButton.IsEnabled = idle && rooted;
         ExportButton.IsEnabled = ImportDatasetButton.IsEnabled = ScreenshotButton.IsEnabled = idle && hasProject;
         HotkeyButton.IsEnabled = predictionActivity != Activity.LivePredict;
-        AnnotationHost.IsEnabled = activity is not (Activity.Cloud or Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
+        AnnotationHost.IsEnabled = activity is not (Activity.LoadWorkspace or Activity.Cloud or Activity.Train or Activity.Export or Activity.AutoAnnotation or Activity.DeleteProject or Activity.ImportDataset);
         ImportDatasetProgressPanel.Visibility = activity == Activity.ImportDataset ? Visibility.Visible : Visibility.Collapsed;
         StopAutoAnnotation.Visibility = activity == Activity.AutoAnnotation ? Visibility.Visible : Visibility.Collapsed;
         LabelTools.IsEnabled = idle && hasProject;
-        AutoAnnotationButton.IsEnabled = idle && hasProject && annotation.CurrentImage is not null;
+        RefreshAutoAnnotationButton();
         AdvancedTrainingButton.IsEnabled = idle && hasProject;
         ResumeTrainingButton.IsEnabled = TrainButton.IsEnabled = CanStartTraining && installed && hasProject;
         TrainButton.ToolTip = GpuPredictionBlocksTraining
             ? T("请先停止正在使用显卡的识别，再开始训练。", "Stop GPU prediction before starting training.")
+            : !hasProject ? T("请先在项目页新建或选择项目。", "Create or select a project on the Projects page first.")
+            : !installed ? T("请先在部署页检测或安装本机环境。", "Check or install a local environment on the Setup page first.")
             : null;
         ExportOnnxButton.IsEnabled = idle && installed;
         RefreshCloud();
         OpenLastRun.IsEnabled = RecentRun(project) is not null;
         RefreshTrainingReportButtons();
-        History.IsEnabled = ModelFileButton.IsEnabled = PictureButton.IsEnabled = predictionReady;
+        RefreshHistoryAvailability();
+        ModelFileButton.IsEnabled = PictureButton.IsEnabled = predictionReady;
         PredictButton.IsEnabled = predictionReady && installed && modelPath is not null && picturePath is not null;
+        PredictButton.ToolTip = !predictionReady ? null
+            : !installed ? T("请先在部署页检测或安装本机环境。", "Check or install a local environment on the Setup page first.")
+            : modelPath is null ? T("请先选择历史模型或本地模型。", "Choose a model from history or browse for a local model.")
+            : picturePath is null ? T("请先选择要识别的图片。", "Choose an image to run prediction.")
+            : null;
         LivePredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         PredictionOptions.IsEnabled = predictionReady;
         SaveMedia.IsEnabled = predictionReady;
         ResultsButton.IsEnabled = predictionReady && resultPath != null;
-        ExportResults.IsEnabled = predictionReady && currentResult != null;
+        ExportResults.IsEnabled = predictionReady && currentResult != null && (mediaPreview is null || modelPath != null);
         ResultActions.IsEnabled = predictionReady && currentResult != null;
         MediaActions.IsEnabled = VideoButton.IsEnabled = FolderButton.IsEnabled = CameraPredictButton.IsEnabled = predictionReady && installed && modelPath is not null;
         SavePrediction.IsEnabled = predictionReady && currentResult is not null;
@@ -1200,6 +1320,7 @@ public partial class MainWindow : Window
 
         var (title, detail) = activity switch
         {
+            Activity.LoadWorkspace => (T("正在读取工作目录", "Loading workspace"), T("正在读取项目和训练记录。", "Reading projects and training history.")),
             Activity.Deploy => (T("正在部署环境", "Installing environment"), T("详细信息见下方日志。", "See the log below for details.")),
             Activity.Verify => (T("正在检测环境", "Checking environment"), T("正在离线验证 Python、计算设备和三代检测模型。", "Checking Python, devices and three detection model families offline.")),
             _ when environmentIssue is { } issue => (issue.Title, issue.Details),
@@ -1251,10 +1372,26 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        // The update dialog already asks about unfinished annotations before installing.
+        if (!closeAfterOperation && !updateDialogOpen && annotation.HasPendingProjectWork &&
+            !MessageDialog.Confirm(this, T("退出 YoloHelper", "Exit YoloHelper"),
+                T("还有未完成的标注或未应用的候选。要放弃并退出吗？",
+                    "You have unfinished annotations or unapplied suggestions. Discard them and exit?"),
+                T("放弃并退出", "Discard and exit")))
+        {
+            e.Cancel = true;
+            return;
+        }
         if (!closeAfterOperation && !ConfirmCloudExit()) { e.Cancel=true; return; }
         if (IsBusy)
         {
             e.Cancel = true;
+            if (activity == Activity.LoadWorkspace)
+            {
+                closeAfterOperation = true;
+                operation?.Cancel();
+                return;
+            }
             if (activity is Activity.DeleteProject or Activity.DeleteTrainingRun)
             {
                 closeAfterOperation = true;
@@ -1277,52 +1414,10 @@ public partial class MainWindow : Window
         hotkey?.Dispose();
     }
 
-    // Keep the visible snapshot intact if trimming would remove the lines being read.
-    private string? pendingDeployLog;
-    private string LatestDeployLog => pendingDeployLog ?? DeployLog.Text;
-
-    private void ResetDeployLog()
-    {
-        pendingDeployLog = null;
-        DeployLog.Clear();
-    }
-
-    private void DeployLog_ScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        if (pendingDeployLog is not { } latest || e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 1)
-            return;
-        pendingDeployLog = null;
-        DeployLog.Text = latest;
-        DeployLog.ScrollToEnd();
-    }
-
-    private void LogDeploy(string message) => AppendLog(DeployLog, message);
-    private void LogTrain(string message) => AppendLog(TrainLog, message);
-
-    private void AppendLog(TextBox control, string message)
-    {
-        _ = Dispatcher.InvokeAsync(() =>
-        {
-            bool setup = control == DeployLog;
-            bool follow = !setup || control.Text.Length == 0 ||
-                control.VerticalOffset + control.ViewportHeight >= control.ExtentHeight - 1;
-            string line = message + System.Environment.NewLine;
-            if (setup && !follow && (pendingDeployLog != null || control.Text.Length > 60_000))
-            {
-                var latest = LatestDeployLog;
-                pendingDeployLog = (latest.Length > 60_000 ? latest[^40_000..] : latest) + line;
-                return;
-            }
-            if (setup && pendingDeployLog != null)
-            {
-                control.Text = pendingDeployLog;
-                pendingDeployLog = null;
-            }
-            if (control.Text.Length > 60_000) control.Text = control.Text[^40_000..];
-            control.AppendText(line);
-            if (follow) control.ScrollToEnd();
-        });
-    }
+    private readonly LogBuffer setupOutput;
+    private readonly LogBuffer trainingOutput;
+    private void LogDeploy(string message) => setupOutput.WriteLine(message);
+    private void LogTrain(string message) => trainingOutput.WriteLine(message);
 
     private void SaveSettings()
     {

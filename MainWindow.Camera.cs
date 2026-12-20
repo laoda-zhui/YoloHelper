@@ -15,7 +15,7 @@ public partial class MainWindow
 
     private async void CameraPredict_Click(object sender, RoutedEventArgs e)
     {
-        if (!CanStartPrediction || modelPath is null || environment is null) return;
+        if (!CanStartPrediction || modelPath is null || environment is null || !CheckPredictionModel(modelPath)) return;
         ReleaseImageSession();
         CameraPanel.Visibility = CameraPreview.Visibility = Visibility.Visible;
         SaveMedia.Visibility = ImagePredictionActions.Visibility = ImagePredictionPreview.Visibility = PredictDetails.Visibility = Visibility.Collapsed;
@@ -146,11 +146,7 @@ public partial class MainWindow
         }
         if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model ||
             CameraDevices.SelectedItem is not CameraDevice camera) return;
-        if (!File.Exists(model))
-        {
-            ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
-            return;
-        }
+        if (!CheckPredictionModel(model)) return;
         if ((!double.TryParse(CameraConfidence.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var confidence) &&
              !double.TryParse(CameraConfidence.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out confidence)) ||
             !double.IsFinite(confidence) || confidence is < 0 or > 1)

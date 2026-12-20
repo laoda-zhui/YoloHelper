@@ -15,7 +15,7 @@ public sealed class ProjectStore(string root)
 
     public IReadOnlyList<string> LoadErrors { get; private set; } = [];
 
-    public IReadOnlyList<AnnotationProject> LoadProjects()
+    public IReadOnlyList<AnnotationProject> LoadProjects(CancellationToken ct = default)
     {
         var projects = new List<AnnotationProject>();
         var errors = new List<string>();
@@ -25,6 +25,7 @@ public sealed class ProjectStore(string root)
 
         foreach (string directory in Directory.EnumerateDirectories(_directory))
         {
+            ct.ThrowIfCancellationRequested();
             string file = Path.Combine(directory, AnnotationProject.MetadataFile);
             if (!File.Exists(file))
                 continue;
@@ -35,12 +36,17 @@ public sealed class ProjectStore(string root)
                 AnnotationProject? project = JsonSerializer.Deserialize<AnnotationProject>(stream, AnnotationProject.JsonOptions);
                 if (project is null || string.IsNullOrWhiteSpace(project.Name) || !Enum.IsDefined(project.Task))
                     throw new InvalidDataException(T("项目文件中的名称或任务无效。", "The project file contains an invalid name or task."));
-                if (project.Images.Any(image => image is null) || project.Categories.Any(category => category is null) ||
+                // RespectNullableAnnotations does not validate collection elements.
+                if (project.Images.Any(image => image is null || image.Annotations.Any(item => item is null)) ||
+                    project.Categories.Any(category => category is null) || project.KeypointNames.Any(name => name is null) ||
                     project.Images.Select(image => image.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != project.Images.Count)
                 {
                     throw new InvalidDataException(T("项目文件中的图片或类别列表无效。", "The project file contains an invalid list of images or classes."));
                 }
 
+                // Optional display order may contain null entries in an older or edited file.
+                // Never pass them to the ranking dictionary or discard the project's labels.
+                project.ModelOrder.RemoveAll(string.IsNullOrWhiteSpace);
                 project.DirectoryPath = directory;
                 foreach (ProjectImage image in project.Images)
                     project.GetImagePath(image);

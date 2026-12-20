@@ -9,8 +9,8 @@ using System.Windows.Media;
 
 namespace YoloStudio;
 
-// These two string selectors use the original ComboBox selection model, but
-// their list is a sibling of the training page, outside its scroll viewer.
+// Keep project and model selection in ComboBox. The shared list lives in
+// the main window, outside the page scroll viewers, without a popup HWND.
 internal sealed class ModelChoiceBox : ComboBox
 {
     private static readonly DependencyPropertyKey ExpandedKey = DependencyProperty.RegisterReadOnly(
@@ -49,11 +49,12 @@ internal sealed class ModelChoiceBox : ComboBox
 public partial class MainWindow
 {
     private ModelChoiceBox? choiceOwner;
-    private (Rect Anchor, Size Area)? choiceLayout;
+    private bool compactChoices;
+    private (Rect Anchor, Rect Area)? choiceLayout;
 
     private void InitializeModelChoices()
     {
-        foreach (var box in new[] { ModelFamily, ModelSize })
+        foreach (var box in new[] { TrainProjects, LabelProjects, ModelFamily, ModelSize })
         {
             box.PreviewMouseLeftButtonDown += (_, e) =>
             {
@@ -115,6 +116,7 @@ public partial class MainWindow
         };
         Deactivated += (_, _) => CloseModelChoices();
         StateChanged += (_, _) => CloseModelChoices();
+        LocationChanged += (_, _) => PositionModelChoices();
     }
 
     private static bool ChoiceToggle(KeyEventArgs e) => e.Key is Key.F4 or Key.Space ||
@@ -125,8 +127,9 @@ public partial class MainWindow
         if (box.IsExpanded || !box.IsEnabled || !box.IsVisible || box.Items.Count == 0) return;
         CloseModelChoices();
         box.Focus();
-        if (!box.IsVisible || !box.IsEnabled) return;
+        if (!box.IsVisible || !box.IsEnabled || !box.HasItems) return;
         choiceOwner = box;
+        TextSearch.SetTextPath(ChoiceList, TextSearch.GetTextPath(box));
         ChoiceList.ItemsSource = box.Items;
         ChoiceList.SelectedIndex = box.SelectedIndex;
         AutomationProperties.SetName(ChoiceList, AutomationProperties.GetName(box));
@@ -148,10 +151,30 @@ public partial class MainWindow
     private void PositionModelChoices()
     {
         if (choiceOwner is not { } box) return;
-        if (!box.IsVisible || !box.IsLoaded) { CloseModelChoices(); return; }
+        if (!box.IsVisible || !box.IsLoaded || PresentationSource.FromVisual(box) is null)
+        {
+            CloseModelChoices();
+            return;
+        }
+        const double gap = 3, minimumHeight = 40;
         var anchor = box.TransformToVisual(ModelOverlay).TransformBounds(new Rect(box.RenderSize));
-        var size = ModelOverlay.RenderSize;
-        if (anchor.Width <= 0 || !anchor.IntersectsWith(new Rect(size))) { CloseModelChoices(); return; }
+        // Canvas coordinates are DIPs. Constrain the first layout to the portion of
+        // the window on the anchor's monitor, including negative desktop origins.
+        var topLeft = box.PointToScreen(new Point());
+        var bottomRight = box.PointToScreen(new Point(box.ActualWidth, box.ActualHeight));
+        var screen = System.Windows.Forms.Screen.FromRectangle(System.Drawing.Rectangle.FromLTRB(
+            (int)Math.Round(topLeft.X), (int)Math.Round(topLeft.Y),
+            (int)Math.Round(bottomRight.X), (int)Math.Round(bottomRight.Y)));
+        var work = screen.WorkingArea;
+        var availableArea = Rect.Intersect(new Rect(ModelOverlay.RenderSize), new Rect(
+            ModelOverlay.PointFromScreen(new Point(work.Left, work.Top)),
+            ModelOverlay.PointFromScreen(new Point(work.Right, work.Bottom))));
+        if (availableArea.Height < minimumHeight || availableArea.Width < 1 ||
+            !anchor.IntersectsWith(availableArea) || anchor.Width <= 0 || anchor.Height <= 0)
+        {
+            CloseModelChoices();
+            return;
+        }
         for (DependencyObject? parent = box; parent != null; parent = VisualTreeHelper.GetParent(parent))
         {
             if (parent is not ScrollContentPresenter viewport) continue;
@@ -163,18 +186,47 @@ public partial class MainWindow
             }
             break;
         }
-        if (choiceLayout == (anchor, size)) return;
-        choiceLayout = (anchor, size);
-        double width = Math.Min(anchor.Width, size.Width);
-        double above = anchor.Top - 3, below = size.Height - anchor.Bottom - 3;
-        double available = Math.Max(above, below);
-        if (available < 40) { CloseModelChoices(); return; }
+        if (choiceLayout == (anchor, availableArea)) return;
+        choiceLayout = (anchor, availableArea);
+        double width = Math.Min(anchor.Width, availableArea.Width);
+        double above = anchor.Top - availableArea.Top - gap, below = availableArea.Bottom - anchor.Bottom - gap;
+        // Project rows include the directory. At the bottom of the desktop the
+        // annotation toolbar can be the only visible part of the window.
+        double rowHeight = box == TrainProjects || box == LabelProjects ? 56 : minimumHeight;
+        // Keep both text lines readable when less than one padded project row fits.
+        bool compact = rowHeight > minimumHeight && availableArea.Height < rowHeight;
+        if (compact != compactChoices)
+        {
+            compactChoices = compact;
+            ChoiceFrame.Padding = compact ? new Thickness(4, 0, 4, 0) : new Thickness(4);
+            ChoiceList.Resources["ChoiceItemPadding"] = new Thickness(8, compact ? 0 : 5, 8, compact ? 0 : 5);
+        }
+        if (Math.Max(above, below) < rowHeight)
+        {
+            double left = anchor.Left - availableArea.Left - gap, right = availableArea.Right - anchor.Right - gap;
+            double sideWidth = Math.Min(width, Math.Max(left, right));
+            if (sideWidth >= Math.Min(width, 100))
+            {
+                ChoiceFrame.Width = sideWidth;
+                ChoiceFrame.MaxHeight = Math.Min(availableArea.Height, box.MaxDropDownHeight);
+                Canvas.SetLeft(ChoiceFrame, right >= left ? anchor.Right + gap : anchor.Left - gap - sideWidth);
+                Canvas.SetTop(ChoiceFrame, availableArea.Top);
+                Canvas.SetBottom(ChoiceFrame, double.NaN);
+                return;
+            }
+            if (Math.Max(above, below) < minimumHeight) { CloseModelChoices(); return; }
+        }
         ChoiceFrame.Width = width;
-        ChoiceFrame.MaxHeight = available;
+        ChoiceFrame.MaxHeight = Math.Min(Math.Max(above, below), box.MaxDropDownHeight);
         ChoiceFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double height = ChoiceFrame.DesiredSize.Height;
-        Canvas.SetLeft(ChoiceFrame, Math.Clamp(anchor.Left, 0, size.Width - width));
-        Canvas.SetTop(ChoiceFrame, height > below && above > below ? above - height : anchor.Bottom + 3);
+        // Virtualized items can acquire their final height after the initial
+        // measure. Never give the list more space than its chosen side.
+        bool openAbove = above > below && (below < rowHeight || ChoiceFrame.DesiredSize.Height > below);
+        ChoiceFrame.MaxHeight = Math.Min(openAbove ? above : below, box.MaxDropDownHeight);
+        Canvas.SetLeft(ChoiceFrame, Math.Clamp(anchor.Left, availableArea.Left,
+            availableArea.Left + (availableArea.Width - width)));
+        Canvas.SetTop(ChoiceFrame, openAbove ? double.NaN : anchor.Bottom + gap);
+        Canvas.SetBottom(ChoiceFrame, openAbove ? ModelOverlay.ActualHeight - anchor.Top + gap : double.NaN);
     }
 
     private void CommitModelChoice(int index)

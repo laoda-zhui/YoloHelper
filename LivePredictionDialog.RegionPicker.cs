@@ -290,17 +290,6 @@ internal sealed partial class LivePredictionDialog
             direct.Click += (_, _) => CapturePreview(true);
             apply.Click += (_, _) => { Region = draft; DialogResult = true; };
             retry.Click += async (_, _) => await BeginPreviewAsync();
-            // SizeToContent expands downwards after capture. Keep the action row on this monitor.
-            SizeChanged += (_, e) =>
-            {
-                if (!IsLoaded || !e.HeightChanged) return;
-                var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-                var work = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
-                var dpi = VisualTreeHelper.GetDpi(this);
-                MaxHeight = work.Height / dpi.DpiScaleY;
-                Top = Math.Clamp(Top, work.Top / dpi.DpiScaleY,
-                    Math.Max(work.Top / dpi.DpiScaleY, work.Bottom / dpi.DpiScaleY - e.NewSize.Height));
-            };
             Loaded += async (_, _) => await BeginPreviewAsync();
             Closed += (_, _) =>
             {

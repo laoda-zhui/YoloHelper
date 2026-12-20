@@ -186,7 +186,7 @@ public partial class MainWindow
         updateDialogOpen = true;
         try
         {
-            var dialog = new UpdateDialog(release, () => annotation.HasUnfinishedWork) { Owner = this };
+            var dialog = new UpdateDialog(release, () => annotation.HasPendingProjectWork) { Owner = this };
             if (dialog.ShowDialog() == true) Close();
         }
         finally { updateDialogOpen = false; }

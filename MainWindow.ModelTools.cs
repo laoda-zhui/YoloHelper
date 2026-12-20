@@ -47,11 +47,7 @@ public partial class MainWindow
     private async void LivePredict_Click(object sender, RoutedEventArgs e)
     {
         if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model) return;
-        if (!File.Exists(model))
-        {
-            ShowError(T("模型文件已移动，请重新选择。", "The model file has moved. Select it again."));
-            return;
-        }
+        if (!CheckPredictionModel(model)) return;
         var dialog = new LivePredictionDialog(model, ct => YoloRunner.ReadModelClassesAsync(installed, model, ct),
             settings.Screenshot, settings.FullScreenScreenshot) { Owner = this };
         capturing = true;
@@ -80,7 +76,8 @@ public partial class MainWindow
     {
         if (!CanStartPrediction || environment is not { } installed || modelPath is not { } model ||
             lastLiveOptions is not { } options) return;
-        if (!options.Window.IsAvailable || !File.Exists(model))
+        if (!CheckPredictionModel(model)) return;
+        if (!options.Window.IsAvailable)
         {
             lastLiveOptions = null;
             RefreshControls();
@@ -118,11 +115,8 @@ public partial class MainWindow
             string? cleanupWarning = await Task.Run(() => YoloRunner.DeleteTrainingRun(settings.Root, projects, run));
             if (deletingSelectedModel)
             {
-                modelPath = null;
-                lastLiveOptions = null;
+                ClearModel();
                 ResetPreview();
-                ModelPathHint.Text = T("从训练历史选择一个模型，或指定本地 .pt 文件。", "Choose a model from training history or browse for a local .pt file.");
-                ModelPathHint.ToolTip = null;
                 if (picturePath is { } image)
                 {
                     try { PreviewPicture(image); }

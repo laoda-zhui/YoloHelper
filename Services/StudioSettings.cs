@@ -78,13 +78,14 @@ internal sealed class StudioSettings
                 "Choose a writable folder on a local drive with an ASCII path and no special characters.");
             return false;
         }
-        if (string.Equals(Path.TrimEndingDirectorySeparator(path), Path.GetPathRoot(path), StringComparison.OrdinalIgnoreCase) || path.Length <= 3)
-        {
-            error = T("请选择磁盘下的一个目录，例如 C:\\YoloHelper。", "Choose a folder on the drive, such as C:\\YoloHelper.");
-            return false;
-        }
         try
         {
+            path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            if (string.Equals(path, Path.GetPathRoot(path), StringComparison.OrdinalIgnoreCase))
+            {
+                error = T("请选择磁盘下的一个目录，例如 C:\\YoloHelper。", "Choose a folder on the drive, such as C:\\YoloHelper.");
+                return false;
+            }
             Directory.CreateDirectory(path);
             using var check = new FileStream(Path.Combine(path, ".yolo-write-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew,
                 FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
