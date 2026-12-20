@@ -1,6 +1,6 @@
 # YoloHelper 交接 · Windows 10 和 Windows 11 兼容性与使用体验
 
-**2026-12-20　当前正式版 v1.36.12，下一补丁暂定 v1.36.13，尚未发布。**
+**2026-12-20　[v1.36.13 已正式发布](PLAN-1.36.13.md)，发布提交为 `e15268a`。**
 
 **后续 Win10 实测已完成一轮。** 先看[最新结果及批次区别](QA-1.36.13.md#第三轮-win10-实测)。仓库同级目录 `YoloHelper-Win10-13613/` 中的 `YoloHelper-Windows-QA-1.36.13-win10.zip` 对应最新源码，完整补丁以 `1A34E7F0` 开头。保留旧包供修复前后对照。还原或准备提交时，除了 C# 和 XAML 也要带上 `Worker/runner.py`。不要把归档中的补丁重复应用到当前工作树。
 
@@ -9,7 +9,7 @@
 ## 接手先做这三件事
 
 1. 打开工作区里的 `YOLOStudio` 源码目录，阅读 [AGENTS.md](../../AGENTS.md)、[当前补丁计划](PLAN-1.36.13.md) 和 [路线图](../../ROADMAP.md)。按需查 [用户指南](../../USER_GUIDE.md) 和 [版本计划索引](README.md)。旧的 `HANDOFF-1.36.0.md` 记录的是早期 SSH 规划。
-2. 执行下列只读检查。交接时 [GitHub 仓库](https://github.com/laoda-zhui/YoloHelper) 的本地主分支为 `main`，HEAD 为 `bfcd9b7732c0c66041a8885313f026b8b299fa77`。**修复在当前工作区，尚未提交**，只拉取 GitHub、检出标签或打开旁边的旧 ZIP 都可能漏掉改动。保留所有本地修改和未跟踪文件，不要重复应用补丁。
+2. 执行下列只读检查。开发期测试包使用的基线是 `bfcd9b7732c0c66041a8885313f026b8b299fa77`。修复已合入 [GitHub 仓库](https://github.com/laoda-zhui/YoloHelper) 的 `main` 分支和 v1.36.13 标签。保留后续本地修改，不要重复应用补丁。
 3. 第二轮 Win10 材料已收到并核过摘要。只在原本地工作树上应用过一次 `after-retest.patch`，又有后续修改。下一次看[当前测试记录](QA-1.36.13.md)，按补丁摘要区分测试批次。**新文件 `LogBuffer.cs` 是正式源码，复制工作树或准备提交时要带上。**
 
 ```powershell
