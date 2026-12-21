@@ -1,14 +1,12 @@
 # YoloHelper 开发路线图
 
-当前已发布 **[v1.36.14](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.14)**。[下载中心](https://update.huchengrui.me/) 提供 Windows x64 安装包和便携版。[v1.37.0 远程任务恢复与增量传输](docs/plans/PLAN-1.37.0.md)暂缓。
+当前已发布 **[v1.36.15](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.15)**。[下载中心](https://update.huchengrui.me/) 提供 Windows x64 安装包和便携版。[v1.37.0 远程任务恢复与增量传输](docs/plans/PLAN-1.37.0.md)暂缓。
 
 [兼容性与体验优化交接](docs/plans/HANDOFF-1.36.13.md) · [总目标与全部计划](docs/plans/README.md) · [已发布版本](#已发布版本) · [每版验收](#每版验收)
 
 ✅ 已完成发布 · 🟨 等待测试 · 🟦 正在开发 · ⬜ 尚未开发 · ⏸️ 暂缓。各版本未验证的场景单独列出。紧急修复优先。
 
 ## 后续计划
-
-🟨 [v1.36.15 下载中心入口与发布自动化](docs/plans/PLAN-1.36.15.md) · 正在验证软件内独立入口、网址复制和重复发布时的恢复流程。
 
 | 版本与计划 | 主题 | 交付目标 |
 | --- | --- | --- |
@@ -308,6 +306,10 @@ Windows 11 已验证多次独立启动、100 次缓存读取、过期和损坏�
 ### ✅ v1.36.14 双线路更新
 
 - [方案与验证](docs/plans/PLAN-1.36.14.md)。优先使用更新站，保留 GitHub 备用，校验发布签名并支持分块重试和网页下载。
+
+### ✅ v1.36.15 下载中心入口与发布自动化
+
+- [发布流程与验证记录](docs/plans/PLAN-1.36.15.md)。在「环境部署」和齿轮菜单直接访问下载中心，在「设置 → 更新」复制网址。发布脚本补传缺失附件，同步并校验网站文件。
 
 ## 每版验收
 
