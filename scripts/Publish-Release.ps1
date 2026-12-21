@@ -6,8 +6,10 @@ param(
     [string]$EnglishReleaseNotesPath,
     [string]$Dotnet,
     [string]$GitHubCli,
+    [string]$EdgeOneCli,
     [string]$InnoSetupCompiler,
     [switch]$FullOnly,
+    [switch]$SignFeed,
     [switch]$BuildOnly
 )
 
@@ -18,6 +20,7 @@ $github = 'laoda-zhui/YoloHelper'
 $base = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'YoloHelperRelease'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 . (Join-Path $PSScriptRoot 'UpdateDeltas.ps1')
+. (Join-Path $PSScriptRoot 'UpdateMirror.ps1')
 
 function Invoke-Git([Parameter(ValueFromRemainingArguments)][string[]]$Arguments) {
     $output = & git -C $repo @Arguments
@@ -344,6 +347,11 @@ if (Test-Path -LiteralPath $directory) {
 }
 
 Write-Host "Release files: $directory"
+if ($BuildOnly -and !$SignFeed) { return }
+
+# Keep the original JSON for existing clients. New clients require the signed feed on both channels.
+$assets[$feedName] = New-SignedUpdateFeed $directory $version $assets
+$assetNames += $feedName
 if ($BuildOnly) { return }
 
 $push = @()
@@ -405,3 +413,4 @@ if (!$publishedRefs[$tag] -or ($publishedRefs["$tag^{}"] ?? $publishedRefs[$tag]
     throw "GitHub tag $version does not point to the verified release commit."
 }
 Write-Host "GitHub published and verified: https://github.com/$github/releases/tag/$version"
+& (Join-Path $PSScriptRoot 'Publish-UpdateSite.ps1') -ReleaseDirectory $directory -GitHubCli $gh -EdgeOneCli $EdgeOneCli

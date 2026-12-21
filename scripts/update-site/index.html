@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YoloHelper · 下载中心 / Downloads</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7fb;--panel:white;--ink:#202536;--hint:#585f75;--line:#dde1eb;--accent:#334fd2;--tint:#e6ecff;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1e1e2e;--panel:#262738;--ink:#cdd6f4;--hint:#a6adc8;--line:#414459;--accent:#b4befe;--tint:#393c55;--on:#1e1e2e}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;margin:0}
+main{max-width:800px;margin:auto;padding:28px 24px}
+header,footer,.actions,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header{margin-bottom:52px}header strong{margin-right:auto;font-size:19px;letter-spacing:-.5px}
+svg{width:34px;height:34px;color:var(--accent)}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.2;letter-spacing:-.03em;margin:12px 0}
+p{color:var(--hint);margin:8px 0}
+#version{font-size:14px;font-weight:600;color:var(--accent);background:var(--tint);padding:5px 10px;border-radius:8px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;margin:24px 0 18px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 18px;cursor:pointer;font:inherit;font-weight:600;color:var(--ink)}
+button:enabled:hover{border-color:var(--accent);filter:brightness(.95)}
+button:disabled{opacity:.6;cursor:default}
+#setup{background:var(--accent);color:var(--on);border-color:var(--accent)}
+#language,#cancel{font-size:14px;padding:5px 11px}
+#notes{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px;margin:0}
+#status{flex:1;min-width:170px;font-size:14px}
+.row{margin-top:12px}
+progress{width:100%;accent-color:var(--accent);height:10px}
+code{display:block;overflow-wrap:anywhere;margin:8px 0}
+footer,details{color:var(--hint);font-size:14px}
+details{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+summary{cursor:pointer}
+a{color:var(--accent);text-underline-offset:3px}
+@media(max-width:520px){.actions button{width:100%}section{padding:18px}main{padding:18px}header{margin-bottom:32px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m12 0h6v6M4 22v6h6m12 0h6v-6M11 11l5 6 5-6m-5 6v6"/></svg>
+<strong>YoloHelper</strong>
+<button id="language" type="button">English</button>
+</header>
+<span id="version">Windows x64</span>
+<h1 data-en="Download YoloHelper">下载 YoloHelper</h1>
+<p data-en="For Windows 10 and 11. If an older version cannot reach GitHub, run the installer once to upgrade. Your workspace is preserved.">适用于 Windows 10 和 11。旧版连不上 GitHub 时，下载安装包升级一次即可继续使用原工作目录。</p>
+<section>
+<div class="actions">
+<button id="setup" disabled data-en="Installer">下载安装包</button>
+<button id="zip" disabled data-en="Portable ZIP">下载便携版</button>
+</div>
+<div class="row"><p role="status" id="status">正在核对版本…</p><button id="cancel" hidden data-en="Cancel">取消</button></div>
+<progress hidden id="progress" max="100" value="0" aria-label="Download"></progress>
+<details id="checks" hidden><summary data-en="SHA-256 checksums">查看 SHA-256 校验值</summary><code id="hashes"></code></details>
+</section>
+<div id="changes" hidden><h2 data-en="What’s new">本次更新</h2><p id="notes"></p></div>
+<footer>
+<a href="https://github.com/laoda-zhui/YoloHelper/releases/latest" data-en="Download on GitHub">GitHub 备用下载</a>
+<a id="source" href="https://github.com/laoda-zhui/YoloHelper" data-en="Corresponding source">对应源码</a>
+<a href="https://github.com/laoda-zhui/YoloHelper/blob/main/LICENSE">AGPL-3.0</a>
+</footer>
+<noscript>请启用 JavaScript 或使用 GitHub 备用下载。 Enable JavaScript or download from GitHub.</noscript>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const partBytes = 8 * 1024 * 1024;
+let english = !navigator.language.toLowerCase().startsWith('zh');
+const t = (zh, en) => english ? en : zh;
+const labels = Array.from(document.querySelectorAll('[data-en]'), e => [e, e.textContent]);
+let feed, controller, statusText = ['正在验证版本信息…','Verifying the release…'];
+function display(zh, en) {
+  statusText = [zh, en];
+  $('status').textContent = t(zh, en);
+}
+function render() {
+  document.documentElement.lang = t('zh-CN','en');
+  $('language').textContent = t('English','简体中文');
+  for (const [e, zh] of labels) e.textContent = t(zh,e.dataset.en);
+  display(...statusText);
+  if (!feed) return;
+  $('version').textContent = feed.version + '  ·  Windows x64';
+  $('notes').textContent = t(feed.notes,feed.notes_en);
+  $('changes').hidden = $('checks').hidden = false;
+  $('source').href = 'https://github.com/laoda-zhui/YoloHelper/tree/' + feed.version;
+  $('hashes').textContent = 'EXE  ' + feed.setup.sha256 + '  ·  ZIP  ' + feed.sha256;
+  for (const id of ['setup','zip']) {
+    const file = id === 'setup' ? feed.setup : feed;
+    $(id).textContent += ' · ' + (file.size / 1048576).toFixed(1) + ' MiB';
+    $(id).disabled = !!controller;
+  }
+}
+async function sha(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2,'0')).join('');
+}
+async function get(path, limit, signal, seconds) {
+  const local = new AbortController();
+  const abort = () => local.abort();
+  if (signal?.aborted) throw Error('canceled');
+  signal?.addEventListener('abort', abort);
+  const timer = setTimeout(abort, seconds * 1000);
+  try {
+    const r = await fetch(path, {signal:local.signal,cache:'no-store',credentials:'omit',redirect:'error'});
+    if (r.status !== 200 || Number(r.headers.get('Content-Length')) > limit) throw Error('response');
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > limit) throw Error('size');
+    return bytes;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+async function init() {
+  render();
+  if (location.protocol !== 'https:') return;
+  try {
+    const decode = data => JSON.parse(new TextDecoder().decode(data));
+    const env = decode(await get('/YoloHelper-stable.json',524288,null,12));
+    const payload = from64(env.payload);
+    const key = await crypto.subtle.importKey('spki',from64('__PUBLIC_KEY__'),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    if (!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,from64(env.signature),payload)) throw Error('signature');
+    const release = decode(payload);
+    if (release.schema !== 1 || release.product !== 'YoloHelper-win-x64' || !/^v\d+\.\d+\.\d+$/.test(release.version)) throw Error('version');
+    for (const item of [release,release.setup]) {
+      if (!Number.isSafeInteger(item.size) || item.size < 1 || item.size > 268435456 ||
+          item.parts.length !== Math.ceil(item.size/partBytes)) throw Error('metadata');
+    }
+    feed = release;
+    display('发布签名已验证。下载完成后将自动校验文件。','Release signature verified. Downloads are checked before saving.');
+    render();
+  } catch {
+    display('未能验证版本。请刷新重试或使用 GitHub 备用下载。','Unable to verify the release. Reload or use GitHub.');
+  }
+}
+async function download(setup) {
+  if (!feed || controller) return;
+  controller = new AbortController();
+  const signal = controller.signal;
+  const file = setup ? feed.setup : feed;
+  const name = 'YoloHelper-' + feed.version.slice(1) + '-win-x64' + (setup ? '-setup.exe' : '.zip');
+  const data = new Uint8Array(file.size);
+  const progress = $('progress');
+  $('cancel').hidden = progress.hidden = false;
+  progress.value = 0;
+  render();
+  display('正在准备下载…','Starting download…');
+  let next = 0, finished = 0;
+  async function worker() {
+    while (next < file.parts.length && !signal.aborted) {
+      const i = next++;
+      const suffix = file.parts.length > 1 ? '.part' + String(i).padStart(3,'0') : '';
+      const limit = Math.min(partBytes,file.size - i*partBytes);
+      for (let attempt=0; ; attempt++) {
+        try {
+          const bytes = await get('/releases/'+feed.version+'/'+name+suffix,limit,signal,90);
+          if (bytes.length !== limit || await sha(bytes) !== file.parts[i]) throw Error('part');
+          if (signal.aborted) return;
+          data.set(bytes, i*partBytes);
+          finished += bytes.length;
+          progress.value = Math.floor(100*finished/file.size);
+          display('正在下载并校验 · '+progress.value+'%','Downloading and verifying · '+progress.value+'%');
+          break;
+        } catch (error) {
+          if (signal.aborted || attempt > 0) throw error;
+          display('正在重试未完成的分块…','Retrying a part…');
+        }
+      }
+    }
+  }
+  try {
+    await Promise.all([worker(),worker(),worker()]);
+    if (signal.aborted || await sha(data) !== file.sha256 || signal.aborted) throw Error('incomplete');
+    const url = URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url),60000);
+    display('校验通过，请在浏览器下载列表中查看文件。','Verified. Check your browser’s Downloads list.');
+  } catch {
+    if (signal.aborted) display('下载已取消。','Download canceled.');
+    else display('下载或校验失败，文件未保存。请重试或使用 GitHub。','Download or verification failed. Retry or use GitHub.');
+  } finally {
+    controller.abort();
+    controller = null;
+    $('cancel').hidden = progress.hidden = true;
+    render();
+  }
+}
+$('language').onclick = () => {english = !english;render()};
+$('setup').onclick = () => download(true);
+$('zip').onclick = () => download(false);
+$('cancel').onclick = () => controller?.abort();
+init();
+</script>
+</body>
+</html>

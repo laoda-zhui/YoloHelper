@@ -1,0 +1,400 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using YoloStudio;
+using YoloStudio.Services;
+using static System.Net.HttpStatusCode;
+
+static class Tests
+{
+    static string site = "", release = "", bases = "", root = "", tag = "", images = "";
+    static Version target = null!, current = null!;
+    static byte[] feed = [];
+    static string[] baseTags = [];
+    static readonly CancellationToken None = CancellationToken.None;
+    static int passes;
+    const string Mirror = "update.huchengrui.me";
+    const string Manifest = "YoloHelper-stable.json";
+    static string FullName => $"YoloHelper-{target}-win-x64.zip";
+    static string FullPath => Path.Combine(release, FullName);
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        site = args[0]; release = args[1]; bases = args[2]; tag = args[3]; images = args[4];
+        target = Version.Parse(tag[1..]);
+        root = Path.GetDirectoryName(site)!;
+        feed = File.ReadAllBytes(Path.Combine(release, Manifest));
+        using var envelope = JsonDocument.Parse(feed);
+        using var json = JsonDocument.Parse(envelope.RootElement.GetProperty("payload").GetBytesFromBase64());
+        baseTags = json.RootElement.GetProperty("delta").EnumerateObject().Select(x => x.Name)
+            .OrderByDescending(x => Version.Parse(x[1..])).ToArray();
+        current = baseTags.Length > 0 ? Version.Parse(baseTags[0][1..]) : new Version(1,0,0);
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        Task.Run(CheckFeed).GetAwaiter().GetResult();
+        Dialogs(app);
+        Task.Run(async () =>
+        {
+            await FeedFailures();
+            await StageTests();
+            await Rollback();
+            if (bool.Parse(args[5])) await NetworkTests(bool.Parse(args[6]));
+        }).GetAwaiter().GetResult();
+        Assert(!Directory.EnumerateDirectories(root, "YoloHelper-update-*").Any(), "staging cleanup");
+        Console.WriteLine($"PASS {passes} assertions, {baseTags.Length} deltas, {tag}");
+        app.Shutdown();
+    }
+
+    static void Assert(bool condition, string name)
+    {
+        if (!condition) throw new InvalidOperationException(name);
+        Interlocked.Increment(ref passes);
+    }
+    static async Task Reject<T>(Func<Task> task, string name) where T : Exception
+    {
+        try { await task(); }
+        catch (T) { Assert(true, name); return; }
+        throw new Exception("Expected rejection: " + name);
+    }
+    static HttpResponseMessage Bytes(byte[] data) => new(OK){ Content = new ByteArrayContent(data) };
+    static HttpResponseMessage Text(string value) => Bytes(Encoding.UTF8.GetBytes(value));
+    static HttpResponseMessage Redirect(string location) => new(Found) { Headers = { Location = new Uri(location) } };
+    sealed class Route(Func<Uri,HttpResponseMessage> send) : HttpMessageHandler
+    {
+        public readonly ConcurrentQueue<Uri> Urls = new();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            Assert(uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo == "", "HTTPS request");
+            Assert(uri.Host is Mirror or "github.com" or "api.github.com" or "release-assets.githubusercontent.com",
+                "allowlisted origin");
+            ct.ThrowIfCancellationRequested();
+            Urls.Enqueue(uri);
+            return Task.FromResult(send(uri));
+        }
+    }
+    sealed class Stall : HttpMessageHandler
+    {
+        public int Calls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Calls);
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new Exception();
+        }
+    }
+    sealed class ProgressLog : IProgress<UpdateDownloadProgress>
+    {
+        public readonly ConcurrentQueue<UpdateDownloadProgress> Values = new();
+        public void Report(UpdateDownloadProgress value) => Values.Enqueue(value);
+    }
+    static HttpResponseMessage Disk(Uri uri)
+    {
+        var name = Path.GetFileName(uri.AbsolutePath);
+        string path = uri.Host == Mirror ? Path.Combine(site, uri.AbsolutePath.TrimStart('/')) : Path.Combine(release,name);
+        if (!File.Exists(path)) throw new FileNotFoundException(path);
+        return new(OK) { Content = new StreamContent(File.OpenRead(path)) };
+    }
+    static async Task<UpdateRelease> CheckFeed()
+    {
+        var route = new Route(Disk);
+        using var http = new HttpClient(route);
+        var found = await UpdateService.CheckAsync(http, current, None);
+        Assert(found?.Version == target && found.Source == UpdateSource.EdgeOne, "mirror preferred");
+        Assert(route.Urls.Count == 1 && route.Urls.Single().Host == Mirror, "one request when healthy");
+        Assert(await UpdateService.CheckAsync(http, target, None) == null && route.Urls.Count == 2, "already latest");
+        Assert(await UpdateService.CheckAsync(http, new Version(999,0,0), None) == null, "no downgrade");
+        var pre = route.Urls.Count;
+        Assert(await UpdateService.CheckAsync(http, target, None, true) == null && route.Urls.Count == pre+2, "manual check");
+        return found!;
+    }
+
+    static void Dialogs(App app)
+    {
+        foreach (var lang in new[]{ UiLanguage.Chinese, UiLanguage.English })
+        foreach (int theme in new[]{0,1})
+        {
+            L10n.Initialize(lang);
+            app.ApplyTheme(theme);
+            var sample = Task.Run(CheckFeed).GetAwaiter().GetResult();
+            var dialog = new UpdateDialog(sample, () => false) { ShowActivated = false, Left = -3000, Top = 0,
+                WindowStartupLocation = WindowStartupLocation.Manual };
+            dialog.Show();
+            dialog.UpdateLayout();
+            var buttons = ((DockPanel)dialog.Content).Children.OfType<StackPanel>().Last().Children.OfType<DockPanel>().Single();
+            foreach (double width in new[]{630d, 510d})
+            {
+                dialog.Width = width;
+                dialog.UpdateLayout();
+                var choices = buttons.Children.OfType<StackPanel>().Single();
+                Assert(choices.TranslatePoint(new Point(choices.ActualWidth,0), buttons).X <= buttons.ActualWidth+1,
+                    $"button overflow {lang} {width}");
+                Assert(choices.TranslatePoint(new Point(0,0),buttons).X >= buttons.Children.OfType<Button>().Single().ActualWidth-1,
+                    $"button overlap {lang} {width}");
+                Assert(buttons.TranslatePoint(new Point(0,buttons.ActualHeight), dialog).Y <= dialog.ActualHeight+1, "vertical fit");
+                if (images != "" && width == 630)
+                {
+                    var bitmap = new RenderTargetBitmap((int)dialog.ActualWidth,(int)dialog.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    bitmap.Render(dialog);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var stream = File.Create(Path.Combine(images, $"update-{lang}-{theme}.png"));
+                    encoder.Save(stream);
+                }
+            }
+            foreach (var kind in Enum.GetValues<UpdateDownloadKind>())
+            foreach (var source in Enum.GetValues<UpdateSource>())
+            {
+                var text = UpdateDialog.DescribeProgress(new(kind,42,source), sample.DownloadSize);
+                Assert(text.Contains("42%") && text.Contains(source == UpdateSource.GitHub ? "GitHub" :
+                    lang == UiLanguage.English ? "Update site" : "更新站"), "progress language");
+            }
+            dialog.Close();
+        }
+        Console.WriteLine("WPF dialogs: both languages, both themes, 510 / 630 DIP.");
+    }
+
+    static async Task FeedFailures()
+    {
+        using var env = JsonDocument.Parse(feed);
+        string raw = env.RootElement.GetProperty("payload").GetString()!;
+        string sig = env.RootElement.GetProperty("signature").GetString()!;
+        string flipped = (sig[0] == 'A' ? "B" : "A") + sig[1..];
+        Func<HttpResponseMessage>[] bad = [
+            () => new(Forbidden), () => new(NotFound), () => new(TooManyRequests), () => new(ServiceUnavailable),
+            () => Text("<html>blocked</html>"), () => Text("{"), () => Text("[]"),
+            () => Text(JsonSerializer.Serialize(new {payload = raw, signature = flipped})),
+            () => Text(JsonSerializer.Serialize(new {payload = raw + "AAAA", signature = sig})),
+            () => Text("{\"payload\":null," + Encoding.UTF8.GetString(feed)[1..]),
+            () => Text(JsonSerializer.Serialize(new {payload = "!", signature = sig})),
+            () => Text("{\"payload\":\"\\uD800\",\"signature\":\"" + sig + "\"}"),
+            () => Bytes(new byte[512*1024+1]), () => Text(File.ReadAllText(Path.Combine(release, "YoloHelper-update.json"))),
+            () => Redirect("https://example.org/wrong"), () => Redirect("http://update.huchengrui.me/"),
+            () => throw new HttpRequestException("offline"), () => throw new TaskCanceledException(),
+            () => throw new TimeoutException()
+        ];
+        for (int round=0; round < 3; round++)
+        foreach (var failure in bad)
+        {
+            var handler = new Route(uri => uri.Host == Mirror ? failure() : Bytes(feed));
+            using var http = new HttpClient(handler);
+            var update = await UpdateService.CheckAsync(http,current,None);
+            Assert(update?.Source == UpdateSource.GitHub && handler.Urls.Count == 2, "safe feed failover");
+        }
+        foreach (var location in new[]{"http://github.com/a","https://github.com.evil.example/a",
+                     "https://someone@github.com/a","https://github.com:777/a","https://update.huchengrui.me/wrong"})
+        {
+            using var http = new HttpClient(new Route(uri => uri.Host == Mirror ? new(NotFound) : Redirect(location)));
+            await Reject<InvalidDataException>(() => UpdateService.CheckAsync(http,current,None), "redirect refused");
+        }
+        using (var http = new HttpClient(new Route(uri => uri.Host switch {
+            Mirror => new(Forbidden), "github.com" when uri.AbsolutePath.Contains("/latest/") => new(NotFound),
+            "api.github.com" => Text(JsonSerializer.Serialize(new {tag_name=tag, draft=false, prerelease=false})),
+            "github.com" => Redirect("https://release-assets.githubusercontent.com/content"),
+            _ => Bytes(feed) })))
+        {
+            Assert((await UpdateService.CheckAsync(http,current,None))?.Version == target, "API resolves signed feed");
+        }
+        using (var http = new HttpClient(new Route(uri => uri.Host == "api.github.com" ?
+            Text(JsonSerializer.Serialize(new {tag_name=tag, draft=false, prerelease=false})) : Text("{}"))))
+            await Reject<InvalidDataException>(()=>UpdateService.CheckAsync(http,current,None),"unsigned rejected on all routes");
+        using (var http = new HttpClient(new Route(uri => new(ServiceUnavailable))))
+            await Reject<HttpRequestException>(()=>UpdateService.CheckAsync(http,current,None),"offline");
+        var blocked = new Stall();
+        using (var http = new HttpClient(blocked))
+        using (var cancel = new CancellationTokenSource(100))
+            await Reject<OperationCanceledException>(()=>UpdateService.CheckAsync(http,current,cancel.Token),"cancel check");
+        Assert(blocked.Calls==1,"no failover on cancellation");
+        using (var http = new HttpClient(new Route(Disk)))
+        {
+            foreach (var lang in new[]{UiLanguage.Chinese,UiLanguage.English})
+            {
+                L10n.Initialize(lang);
+                var oldest = baseTags.Length > 0 ? Version.Parse(baseTags.Last()[1..]) : current;
+                var result = (await UpdateService.CheckAsync(http,oldest,None))!;
+                Assert(result.Notes.Contains(tag) && !result.Notes.Contains("v"+oldest+"\n"),"cumulative notes");
+                Assert(result.Notes.Any(c=>c>=0x4e00 && c<=0x9fff)==(lang==UiLanguage.Chinese),"notes language");
+            }
+            await Parallel.ForEachAsync(Enumerable.Range(0,96),new ParallelOptions{MaxDegreeOfParallelism=8},
+                async (i,ct)=>Assert((await UpdateService.CheckAsync(http,current,ct))?.Version == target,"concurrent checks"));
+        }
+        Console.WriteLine($"Feed: 3 rounds of {bad.Length} failure modes, redirects, API, cancellation, both languages and 96 concurrent checks.");
+    }
+
+    static void Compare(string folder)
+    {
+        using var zip = ZipFile.OpenRead(FullPath);
+        int count = 0;
+        foreach (var entry in zip.Entries)
+        {
+            if (!entry.FullName.StartsWith("YoloHelper/")) continue;
+            var relative = entry.FullName["YoloHelper/".Length..];
+            using var expected = entry.Open();
+            using var actual = File.OpenRead(Path.Combine(folder,relative));
+            Assert(entry.Length == actual.Length && SHA256.HashData(expected).SequenceEqual(SHA256.HashData(actual)), relative);
+            count++;
+        }
+        Assert(count == Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Length,"staged set");
+    }
+
+    static async Task VerifyStage(HttpClient client, UpdateRelease update, string install, Version from, UpdateDownloadKind kind,
+        UpdateSource via, bool retry=false)
+    {
+        var watch = Stopwatch.StartNew();
+        var log = new ProgressLog();
+        var staged = await UpdateService.DownloadAndStageAsync(client,update,log,None,install,from);
+        try
+        {
+            var last = log.Values.Last();
+            Assert(last.Percent==100 && last.Kind==kind && last.Source==via, $"expected {via} {kind}, got {last}");
+            Assert(last.TotalFiles==staged.Files.Count && last.VerifiedFiles==last.TotalFiles, "file progress");
+            Assert(!retry || log.Values.Any(v => v.Retrying), "part retry");
+            foreach (var p in log.Values) Assert(p.Percent is >=0 and <=100, "percent range");
+            Compare(staged.Directory);
+            Console.WriteLine($"Staged {via} {kind} from {from}: {staged.Files.Count} verified files in {watch.ElapsedMilliseconds} ms");
+        }
+        finally { UpdateService.DeleteStage(staged.Directory); }
+    }
+
+    static string Install(Version from)
+    {
+        var dest = Path.Combine(root,"旧版本 目录 "+from);
+        if (!Directory.Exists(dest))
+            ZipFile.ExtractToDirectory(Path.Combine(bases,"v"+from,$"YoloHelper-{from}-win-x64.zip"),dest);
+        return Path.Combine(dest,"YoloHelper");
+    }
+    static async Task StageTests()
+    {
+        using var http = new HttpClient(new Route(Disk));
+        var update = (await UpdateService.CheckAsync(http,current,None))!;
+        foreach (var id in baseTags)
+        {
+            var v = Version.Parse(id[1..]);
+            var patch = (await UpdateService.CheckAsync(http,v,None))!;
+            Assert(patch.Delta?.BaseVersion == v,"patch selection");
+            await VerifyStage(http,patch,Install(v),v,UpdateDownloadKind.Incremental,UpdateSource.EdgeOne);
+        }
+        if (update.Delta != null)
+        {
+            using var fallback = new HttpClient(new Route(uri=>uri.Host == Mirror ? new(NotFound) : Disk(uri)));
+            await VerifyStage(fallback, update,Install(current),current,UpdateDownloadKind.Incremental,UpdateSource.GitHub);
+            using var missing = new HttpClient(new Route(uri=>uri.AbsolutePath.Contains("-update.zip") ? new(NotFound) : Disk(uri)));
+            await VerifyStage(missing,update,Install(current),current,UpdateDownloadKind.FullFallback,UpdateSource.EdgeOne);
+            await VerifyStage(http,update,root,current,UpdateDownloadKind.FullFallback,UpdateSource.EdgeOne);
+        }
+        var full = update with { Delta = null };
+        await Reject<InvalidDataException>(()=>UpdateService.DownloadAndStageAsync(http,full,null,None,root,target),"no reinstall");
+        await Reject<InvalidDataException>(()=>UpdateService.DownloadAndStageAsync(http,full,null,None,root,new Version(999,0,0)),"no downgrade");
+        int corruptions=0;
+        var part = new Route(uri=>{
+            if (uri.AbsolutePath.EndsWith(".part001") && Interlocked.Increment(ref corruptions)==1)
+            {
+                var data = File.ReadAllBytes(Path.Combine(site, uri.AbsolutePath.TrimStart('/')));
+                data[0]^=1;
+                return Bytes(data);
+            }
+            return Disk(uri);
+        });
+        using(var retry = new HttpClient(part))
+        {
+            await VerifyStage(retry,full,root,current,UpdateDownloadKind.Full,UpdateSource.EdgeOne,true);
+            Assert(corruptions == 2 && part.Urls.Count == full.Parts.Count+1, "only one part retried");
+        }
+        using (var github = new HttpClient(new Route(uri=>uri.Host == Mirror ? Text("truncated") : Disk(uri))))
+            await VerifyStage(github,full,root,current,UpdateDownloadKind.Full,UpdateSource.GitHub);
+        using (var both = new HttpClient(new Route(uri=>Text("error page"))))
+            await Reject<InvalidDataException>(()=>UpdateService.DownloadAndStageAsync(both,full,null,None,root,current),"both truncated");
+        var wrong = full with { Sha256 = new string('0',64) };
+        await Reject<InvalidDataException>(()=>UpdateService.DownloadAndStageAsync(http,wrong,null,None,root,current),"merged hash");
+        for (int i=0; i<12; i++)
+        {
+            var stall = new Stall();
+            using var down = new HttpClient(stall);
+            using var cancel = new CancellationTokenSource(45);
+            await Reject<OperationCanceledException>(()=>UpdateService.DownloadAndStageAsync(down,full,null,cancel.Token,root,current),"stop");
+            Assert(stall.Calls is >0 and <=3,"cancellation does not start another transport");
+        }
+        foreach (var name in new[]{"../outside.dll", "YoloHelper/../escape.dll", "YoloHelper/CON.exe", "YoloHelper/app.dll:stream"})
+        {
+            var zip = Path.Combine(root,Guid.NewGuid()+".zip");
+            using (var a = ZipFile.Open(zip,ZipArchiveMode.Create)) a.CreateEntry(name);
+            await Reject<InvalidDataException>(()=>UpdateService.StageArchiveAsync(zip,root,target,None),"unsafe entry");
+        }
+        Console.WriteLine("Staging: full hash, retries, 12 cancellation races, invalid paths.");
+    }
+
+    static async Task Rollback()
+    {
+        // Exercise the production replacement/rollback code only inside the scratch directory.
+        var install = Directory.CreateDirectory(Path.Combine(root,"rollback")).FullName;
+        var job = Directory.CreateDirectory(Path.Combine(root,"job")).FullName;
+        var incoming = Directory.CreateDirectory(Path.Combine(job,"incoming")).FullName;
+        string[] files = ["YoloHelper.exe","YoloHelper.dll","YoloHelper.deps.json","coreclr.dll"];
+        var digest = Convert.ToHexString(SHA256.HashData("new"u8));
+        foreach(var file in files)
+        {
+            File.WriteAllText(Path.Combine(incoming,file),"new");
+            if (file!="YoloHelper.dll") File.WriteAllText(Path.Combine(install,file),"old");
+        }
+        var plan = new {InstallDirectory=install, ProcessId=Environment.ProcessId, ProcessStartUtc=0L, CurrentVersion="1.0.0.0",
+            Files=files.Select(f=>new{Name=f,Sha256=digest}).ToArray()};
+        File.WriteAllText(Path.Combine(job,"plan.json"),JsonSerializer.Serialize(plan));
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var inst = typeof(UpdateInstaller);
+        var parsed = inst.GetMethod("ReadPlan",flags)!.Invoke(null,[job]);
+        var apply = inst.GetMethod("ApplyFiles",flags)!;
+        using (var locked = File.Open(Path.Combine(install,"coreclr.dll"), FileMode.Open,FileAccess.Read,FileShare.None))
+            Assert(apply.Invoke(null,[job,parsed]) is string,"lock detected");
+        Assert(!File.Exists(Path.Combine(install,"YoloHelper.dll")),"new file removed on rollback");
+        Assert(Directory.GetFiles(install).All(p=>File.ReadAllText(p)=="old"),"restored originals");
+        var fresh = Directory.CreateDirectory(Path.Combine(root,"fresh")).FullName;
+        Directory.Move(incoming,Path.Combine(fresh,"incoming"));
+        Assert(apply.Invoke(null,[fresh,parsed]) is null,"apply succeeded");
+        Assert(files.All(file=>File.ReadAllText(Path.Combine(install,file))=="new"),"all files replaced");
+        await Task.CompletedTask;
+        Console.WriteLine("Install: locked file rollback and fresh apply verified.");
+    }
+
+    static async Task NetworkTests(bool testGitHub)
+    {
+        using var http = new HttpClient(new HttpClientHandler{UseCookies=false,UseProxy=false,AllowAutoRedirect=false});
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("YoloHelper/"+target);
+        var result = (await UpdateService.CheckAsync(http,current,None))!;
+        Assert(result.Version==target && result.Source==UpdateSource.EdgeOne,"live mirror selected");
+        Assert(await UpdateService.CheckAsync(http,target,None) is null,"current on public mirror");
+        foreach (var id in baseTags)
+        {
+            var from = Version.Parse(id[1..]);
+            var update = (await UpdateService.CheckAsync(http,from,None))!;
+            await VerifyStage(http,update,Install(from),from,UpdateDownloadKind.Incremental,UpdateSource.EdgeOne);
+        }
+        await VerifyStage(http,result with {Delta=null},root,current,UpdateDownloadKind.Full,UpdateSource.EdgeOne);
+        if (testGitHub)
+        {
+            using var fallback = new HttpClient(new OfflineMirror());
+            fallback.DefaultRequestHeaders.UserAgent.ParseAdd("YoloHelper/"+target);
+            var github = (await UpdateService.CheckAsync(fallback,current,None))!;
+            Assert(github.Source == UpdateSource.GitHub && github.Version==target,"live GitHub selected");
+            if(github.Delta != null)
+                await VerifyStage(fallback,github,Install(current),current,UpdateDownloadKind.Incremental,UpdateSource.GitHub);
+            await VerifyStage(fallback,github with {Delta=null},root,current,UpdateDownloadKind.Full,UpdateSource.GitHub);
+        }
+    }
+    sealed class OfflineMirror() : DelegatingHandler(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false})
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) =>
+            request.RequestUri!.Host==Mirror ? throw new HttpRequestException("offline") : base.SendAsync(request,ct);
+    }
+}

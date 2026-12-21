@@ -13,8 +13,8 @@ internal sealed class UpdateDialog : DialogWindow
     internal const string AcceleratorDownloadUrl = "https://steampp.net/download";
     internal static string AcceleratorLinkText => T("下载 Watt Toolkit", "Download Watt Toolkit");
     internal static string GitHubHelp => T(
-        "无法从 GitHub 获取更新。可用 Watt Toolkit（Steam++）开启 GitHub 加速后重试。",
-        "Could not get the update from GitHub. Enable GitHub acceleration in Watt Toolkit (Steam++) and try again.");
+        "更新站和 GitHub 均未能提供更新。请检查网络，或使用 Watt Toolkit（Steam++）开启 GitHub 加速后重试。",
+        "The update site and GitHub were unavailable. Check your connection or enable GitHub acceleration in Watt Toolkit (Steam++) and retry.");
 
     private readonly UpdateRelease release;
     private readonly Func<bool> hasUnfinishedAnnotation;
@@ -30,9 +30,9 @@ internal sealed class UpdateDialog : DialogWindow
         this.release = release;
         this.hasUnfinishedAnnotation = hasUnfinishedAnnotation;
         Title = T("YoloHelper 更新", "YoloHelper update");
-        Width = 600;
+        Width = 630;
         Height = 525;
-        MinWidth = 460;
+        MinWidth = 510;
         MinHeight = 390;
         ResizeMode = ResizeMode.CanResize;
 
@@ -47,7 +47,7 @@ internal sealed class UpdateDialog : DialogWindow
         var details = new TextBlock
         {
             Text = T($"当前 v{UpdateService.CurrentVersion} · {sizes}", $"Installed v{UpdateService.CurrentVersion} · {sizes}"),
-            Margin = new Thickness(0, 5, 0, 0)
+            Margin = new Thickness(0, 5, 0, 0), TextWrapping = TextWrapping.Wrap
         };
         details.SetResourceReference(StyleProperty, "Hint");
         heading.Children.Add(details);
@@ -60,13 +60,18 @@ internal sealed class UpdateDialog : DialogWindow
         status.SetResourceReference(StyleProperty, "Hint");
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         status.Margin = new Thickness(0, 5, 0, 8);
-        status.Text = T("更新完成后会自动重启。项目和部署环境会保留。", "YoloHelper will restart after the update. Projects and installed environments are kept.");
+        status.Text = T($"已验证发布签名 · {SourceName(release.Source)}\n更新后自动重启，保留项目和部署环境。",
+            $"Release signature verified · {SourceName(release.Source)}\nYoloHelper will restart. Projects and environments are kept.");
         footer.Children.Add(status);
         var buttons = new DockPanel { LastChildFill = false };
-        var open = new Button { Content = T("查看发布页", "View release") };
+        var open = new Button { Content = T("下载中心", "Downloads") };
         open.Click += (_, _) =>
         {
-            try { using var browser = Process.Start(new ProcessStartInfo(release.ReleasePage.AbsoluteUri) { UseShellExecute = true }); }
+            try
+            {
+                var url = release.Source == UpdateSource.EdgeOne ? UpdateService.UpdateWebsite : release.ReleasePage.AbsoluteUri;
+                using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
             catch (Exception error) { status.Text = error.Message; }
         };
         buttons.Children.Add(open);
@@ -102,6 +107,28 @@ internal sealed class UpdateDialog : DialogWindow
         Closing += CancelOnClose;
     }
 
+    private static string SourceName(UpdateSource source) => source == UpdateSource.EdgeOne
+        ? T("更新站", "Update site") : "GitHub";
+
+    internal static string DescribeProgress(UpdateDownloadProgress value, long fullSize)
+    {
+        var via = SourceName(value.Source);
+        if (value.TotalFiles > 0)
+            return T($"正在准备并校验文件… {value.VerifiedFiles} / {value.TotalFiles}",
+                $"Preparing and verifying files… {value.VerifiedFiles} / {value.TotalFiles}");
+        if (value.Percent == 100) return T("正在校验文件并准备更新…", "Verifying files and preparing the update…");
+        if (value.Retrying) return T($"{via} · 正在重试未完成的下载… {value.Percent}%",
+            $"{via} · Retrying an incomplete download… {value.Percent}%");
+        var action = value.Kind switch
+        {
+            UpdateDownloadKind.Incremental => T("增量更新", "Incremental update"),
+            UpdateDownloadKind.FullFallback => T($"增量不可用，改用完整包（{fullSize / 1048576d:0.0} MB）",
+                $"Using the full package ({fullSize / 1048576d:0.0} MB) after a failed patch"),
+            _ => T("完整更新", "Full update")
+        };
+        return $"{via} · {action}   {value.Percent}%";
+    }
+
     private async void Install_Click(object sender, RoutedEventArgs e)
     {
         if (download is not null) return;
@@ -120,9 +147,10 @@ internal sealed class UpdateDialog : DialogWindow
         using var cancellation = new CancellationTokenSource();
         download = cancellation;
         install.IsEnabled = false;
-        cancel.Content = T("取消下载", "Cancel download");
+        cancel.Content = T("取消更新", "Cancel update");
         cancel.IsCancel = false;
         progressBar.Value = 0;
+        progressBar.IsIndeterminate = false;
         progressBar.Visibility = Visibility.Visible;
         status.Text = T("正在下载新版…", "Downloading the update…");
         StagedUpdate? staged = null;
@@ -134,22 +162,14 @@ internal sealed class UpdateDialog : DialogWindow
             var progress = new Progress<UpdateDownloadProgress>(value =>
             {
                 if (!downloadingPackage || !ReferenceEquals(download, cancellation)) return;
-                progressBar.Value = value.Percent;
-                status.Text = value.Percent == 100
-                    ? T("正在校验文件并准备更新…", "Verifying files and preparing the update…")
-                    : value.Kind switch
-                    {
-                        UpdateDownloadKind.Incremental => T($"正在下载增量更新… {value.Percent}%", $"Downloading the incremental update… {value.Percent}%"),
-                        UpdateDownloadKind.FullFallback => T(
-                            $"增量更新不可用，正在下载完整包（{release.DownloadSize / 1048576d:0.0} MB）… {value.Percent}%",
-                            $"Incremental update unavailable. Downloading the full package ({release.DownloadSize / 1048576d:0.0} MB)… {value.Percent}%"),
-                        _ => T($"正在下载完整更新… {value.Percent}%", $"Downloading the full update… {value.Percent}%")
-                    };
+                progressBar.Value = value.TotalFiles > 0 ? 100d * value.VerifiedFiles / value.TotalFiles : value.Percent;
+                status.Text = DescribeProgress(value, release.DownloadSize);
             });
             staged = await UpdateService.DownloadAndStageAsync(release, progress, cancellation.Token);
             downloadingPackage = false;
             cancellation.Token.ThrowIfCancellationRequested();
             status.Text = T("校验完成。正在准备重启…", "Verification complete. Preparing to restart…");
+            progressBar.IsIndeterminate = true;
             await UpdateInstaller.StartAsync(staged.Directory, cancellation.Token);
             handoffComplete = true;
         }
@@ -180,7 +200,7 @@ internal sealed class UpdateDialog : DialogWindow
 
     private void ShowInstallFailure(Exception error, bool downloadingPackage)
     {
-        if (downloadingPackage && UpdateService.IsGitHubUnavailable(error))
+        if (downloadingPackage && UpdateService.IsUpdateNetworkFailure(error))
         {
             status.Text = GitHubHelp + " ";
             var link = new Hyperlink(new Run(AcceleratorLinkText)) { NavigateUri = new Uri(AcceleratorDownloadUrl) };

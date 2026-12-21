@@ -16,11 +16,11 @@ internal static partial class UpdateService
         if (!manifest.TryGetProperty("delta", out var deltas) || deltas.ValueKind != JsonValueKind.Object ||
             !deltas.TryGetProperty($"v{current}", out var delta) ||
             !TryReadAssetIdentity(delta, "sha256", out long size, out var hash) || size >= fullSize) return null;
-        return new UpdateDelta(current, size, hash);
+        return new UpdateDelta(current, size, hash, ReadParts(delta, size));
     }
 
     internal static async Task<IReadOnlyList<string>> StageDeltaArchiveAsync(string bundle, string directory,
-        string installDirectory, Version version, CancellationToken ct)
+        string installDirectory, Version version, CancellationToken ct, Action<int, int>? report = null)
     {
         ct.ThrowIfCancellationRequested();
         await using var package = File.OpenRead(bundle);
@@ -60,6 +60,7 @@ internal static partial class UpdateService
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         var buffer = new byte[128 * 1024];
+        int verified = 0;
         foreach (var (relative, target) in targets)
         {
             ct.ThrowIfCancellationRequested();
@@ -67,6 +68,7 @@ internal static partial class UpdateService
                 ? entry.Open()
                 : OpenInstalledFile(installDirectory, relative, target.Size);
             await StageFileAsync(source, root, relative, target.Size, target.Hash, buffer, ct).ConfigureAwait(false);
+            report?.Invoke(++verified, targets.Count);
         }
 
         return ValidateStagedFiles(root, targets.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), version);
@@ -83,8 +85,15 @@ internal static partial class UpdateService
     {
         string path = Path.Combine(installDirectory, relative);
         UpdateInstaller.EnsurePlainPath(path);
-        if (new FileInfo(path).Length != size) throw InvalidDelta();
-        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
+        try
+        {
+            if (new FileInfo(path).Length != size) throw InvalidDelta();
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw InvalidDelta();
+        }
     }
 
     private static InvalidDataException InvalidDelta() => new(T(

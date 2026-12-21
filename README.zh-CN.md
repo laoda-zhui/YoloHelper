@@ -4,7 +4,7 @@
 
 YoloHelper 是一个 Windows 图形化工具，支持部署 YOLO 环境、标注图片、导出数据集、训练模型、导出 ONNX，以及运行图片、窗口和摄像头识别。项目、截图、训练结果和权重缓存在应用内选择的工作目录下。支持 Windows 10 22H2 / LTSC 2021 x64 和 Windows 11 x64。
 
-Windows x64 安装包和便携版均可从发布页下载。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
+[下载 Windows x64 安装包和便携版](https://update.huchengrui.me/) · [GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
 
 ## 快速开始
 
@@ -96,7 +96,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 ![设置页，左侧有常规、更新与关于，右侧显示应用语言选项](docs/images/settings-zh.png)
 
 - 点左下角齿轮，再点菜单里的「设置」。在「常规」中选「跟随 Windows」「简体中文」或「English」。选择后自动保存，下次启动生效。
-- YoloHelper 启动时从 GitHub 检查最新版本。更新弹窗按版本顺序显示本机尚未安装的各版日志。下载后会校验文件大小和 SHA-256。也可在齿轮菜单或设置页点「检查更新」。安装需要对程序文件夹有写入权限。
+- v1.36.14 起优先通过 [更新站](https://update.huchengrui.me/) 检查并下载，连接或校验失败时尝试 GitHub。启动时自动检查，也可在齿轮菜单或设置页点「检查更新」。弹窗列出本机尚未安装的各版日志，显示来源和进度。安装前验证更新清单签名、文件大小和 SHA-256。程序目录需要可写。
 - 从 v1.20.0 起，有适配当前版本的增量包时，应用内更新只下载变化的程序文件。增量包不可用或校验失败时，会自动改用完整 ZIP。
 - 「关于」显示当前版本并提供 GitHub 项目链接。
 - 运行时可在 Windows 任务栏通知区域找到 YoloHelper 图标，也可以点上箭头查看隐藏图标。左键恢复窗口，右键可打开或退出。再次运行程序会切回已打开的窗口。
@@ -104,7 +104,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 
 如果更新提示有其他窗口正在运行，请先关闭多开的旧版窗口，再重试。
 
-应用内更新连不上时，可在能访问 GitHub 的电脑下载安装包或便携 ZIP，复制到目标电脑手动升级。启动新版后继续使用原来的工作目录。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
+v1.36.13 及更早版本无法连接 GitHub 时，请在 [下载中心](https://update.huchengrui.me/) 下载安装包升级一次。使用便携版时，把完整 ZIP 解压到新目录。继续选择原工作目录即可使用已有项目。[手动更新步骤](USER_GUIDE.md#应用内更新连不上)
 
 ## 应用内操作说明
 
@@ -137,6 +137,6 @@ YoloHelper 自有源码采用 **GNU Affero General Public License v3.0（AGPL-3.
 .\scripts\Publish-Release.ps1
 ```
 
-更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。脚本生成安装包、便携 ZIP 和累计更新清单，发布到 GitHub 后校验公开下载。文件保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时重跑同一命令即可复用构建结果并续传。
+更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。正式发布还需 Windows 用户的发布签名密钥，以及已登录对应免费工作区的 EdgeOne CLI。脚本先发布和校验 GitHub，再同步更新站并回读文件。产物保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时在同一提交重跑即可复用产物。[签名、测试与恢复](docs/plans/PLAN-1.36.14.md)
 
 加 `-BuildOnly` 可仅生成本地发布文件。工具不在 PATH 时可用 `-Dotnet`、`-GitHubCli` 或 `-InnoSetupCompiler` 指定路径。

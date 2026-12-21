@@ -4,7 +4,7 @@
 
 YoloHelper is a Windows desktop app for setting up YOLO, annotating images, exporting datasets, training models, exporting ONNX, and running predictions on images, live windows, and cameras. The workspace you select in the app stores your projects, screenshots, training outputs, and cached weights. YoloHelper supports Windows 10 22H2 / LTSC 2021 x64 and Windows 11 x64.
 
-Download the Windows x64 installer or portable ZIP. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Chinese user guide](USER_GUIDE.md)
+[Download the Windows x64 installer or portable ZIP](https://update.huchengrui.me/) · [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Chinese user guide](USER_GUIDE.md)
 
 ## Getting started
 
@@ -96,7 +96,7 @@ For detection projects, choose **Cloud training** and **Connect to server**. Ver
 ![Settings with General, Updates, and About on the left and the app language control on the right](docs/images/settings-en.png)
 
 - Select the gear at the lower left, then choose **Settings**. Under **General**, choose **Follow Windows**, **简体中文**, or **English**. Your choice saves immediately and takes effect on the next launch.
-- YoloHelper checks GitHub at startup for the latest release. The update dialog lists the release notes for each version since the installed one. Downloads are checked against the manifest's SHA-256 and file size. To check manually, choose **Check for updates** from the gear menu or the settings page. Installing an update requires write access to the application folder.
+- Starting with v1.36.14, YoloHelper checks the [update site](https://update.huchengrui.me/) on startup and uses GitHub as a fallback. Choose **Check for updates** from the gear menu or Settings for a manual check. The dialog shows release notes since your installed version, source and progress. The updater verifies the release signature, download size and SHA-256. Installing requires write access to the app folder.
 - Since v1.20.0, in-app updates download only changed application files when a patch is available for the installed version. If the patch is unavailable or fails verification, the updater downloads the full ZIP.
 - **About** shows the installed version and GitHub project link.
 - While YoloHelper is running, look for its icon in the Windows notification area or under the arrow for hidden icons. Left-click to restore the window, or right-click to open or exit YoloHelper. Launching the app again brings the existing window forward.
@@ -106,7 +106,7 @@ If an update reports that another YoloHelper window is running, close the extra 
 
 ### Updating when the app cannot connect
 
-On a computer that can reach GitHub, download the Windows x64 installer or the complete portable ZIP. Transfer it to the target computer and close the old app. Run the installer, or extract the portable ZIP into a new folder and open `YoloHelper.exe` from there. Keep using your existing workspace. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest)
+If v1.36.13 or earlier cannot reach GitHub, use the [download site](https://update.huchengrui.me/) to upgrade once. Close the old app. Run the installer, or extract the portable ZIP into a new folder and open `YoloHelper.exe` from there. Keep using your existing workspace. [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest)
 
 ## In-app user guide
 
@@ -139,6 +139,6 @@ Use PowerShell 7.4 or later, the .NET 10 SDK, GitHub CLI, and Inno Setup 6.7.4. 
 .\scripts\Publish-Release.ps1
 ```
 
-Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. The script builds the installer and portable ZIP, generates the cumulative update manifest, publishes to GitHub, and verifies the public downloads. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Run the same command again to reuse the build and resume an interrupted release.
+Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. Official publication also needs the Windows user's release signing key and an EdgeOne CLI login to the project's free workspace. The script signs the release, publishes and verifies GitHub assets, then deploys and verifies the update site. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Rerun from the same commit to resume. [Signing, testing and recovery](docs/plans/PLAN-1.36.14.md)
 
 Add `-BuildOnly` to prepare local release files. Use `-Dotnet`, `-GitHubCli`, or `-InnoSetupCompiler` to pass executable paths if needed.

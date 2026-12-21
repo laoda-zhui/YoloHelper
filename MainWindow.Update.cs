@@ -132,7 +132,7 @@ public partial class MainWindow
 
         try
         {
-            var release = await UpdateService.CheckAsync(cancellation.Token);
+            var release = await UpdateService.CheckAsync(cancellation.Token, manual);
             if (cancellation.IsCancellationRequested) return;
             pendingUpdate = release;
             if (release is null && manualUpdateRequested)
@@ -149,7 +149,7 @@ public partial class MainWindow
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (manualUpdateRequested && !windowClosed && UpdateService.IsGitHubUnavailable(error))
+            if (manualUpdateRequested && !windowClosed && UpdateService.IsUpdateNetworkFailure(error))
             {
                 if (MessageDialog.Confirm(this, title, $"{UpdateDialog.GitHubHelp}\n\n{error.Message}",
                     UpdateDialog.AcceleratorLinkText, T("关闭", "Close"))) UpdateDialog.OpenAcceleratorPage(this);

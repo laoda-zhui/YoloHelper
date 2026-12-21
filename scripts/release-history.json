@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.14",
+    "notes": "新版本优先通过 update.huchengrui.me 检查并下载更新，连接失败时自动切换到 GitHub。优先下载增量包，完整包按块下载并支持分块重试。安装前验证发布签名、文件大小和 SHA-256。更新窗口显示下载来源、进度和切换状态。旧版连接不上 GitHub 时，可先在更新网站下载安装包升级一次。",
+    "notes_en": "Updates now use update.huchengrui.me first and switch to GitHub if needed. The updater prefers smaller patches, retries individual parts of full downloads, and verifies the release signature, size and SHA-256 before installing. The dialog shows the source, progress and fallback status. Older versions without GitHub access can use the installer from the update website once."
+  },
+  {
     "version": "v1.36.13",
     "notes": "改善 Windows 10 和 Windows 11 下的操作体验。修复项目列表闪到桌面左上角、长名称撑宽列表和靠近屏幕边缘时选项被遮挡的问题。减少标注页切换卡顿，切换项目时提醒保留未完成的标注，取消切换可继续编辑。改善工作区加载和日志滚动，修复部分长路径训练、字体下载失败和模型文件失效导致的问题。",
     "notes_en": "Improved the Windows 10 and 11 experience. Project lists now open next to their controls, fit long names and stay within the visible work area. Reduced lag when leaving the annotation page. A prompt protects unfinished annotations when switching projects. Cancel to keep editing. Improved workspace loading and log scrolling, and fixed issues with long training paths, unavailable font downloads and missing model files."

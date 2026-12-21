@@ -12,21 +12,24 @@ namespace YoloStudio.Services;
 internal sealed record UpdateRelease(Version Version, string Notes, Uri ReleasePage, long DownloadSize, string Sha256)
 {
     public UpdateDelta? Delta { get; init; }
+    public required IReadOnlyList<string> Parts { get; init; }
+    public required UpdateSource Source { get; init; }
 }
-internal sealed record UpdateDelta(Version BaseVersion, long DownloadSize, string Sha256);
+internal sealed record UpdateDelta(Version BaseVersion, long DownloadSize, string Sha256, IReadOnlyList<string> Parts);
 internal sealed record StagedUpdate(string Directory, IReadOnlyList<string> Files);
 internal enum UpdateDownloadKind { Full, Incremental, FullFallback }
-internal readonly record struct UpdateDownloadProgress(UpdateDownloadKind Kind, int Percent);
+internal enum UpdateSource { EdgeOne, GitHub }
+internal readonly record struct UpdateDownloadProgress(UpdateDownloadKind Kind, int Percent, UpdateSource Source,
+    bool Retrying = false, int VerifiedFiles = 0, int TotalFiles = 0);
 
 internal static partial class UpdateService
 {
     private const string Repository = "https://github.com/laoda-zhui/YoloHelper/releases";
-    private const string MetadataFile = "YoloHelper-update.json";
+    private const string MetadataFile = "YoloHelper-stable.json";
     private const string ApplicationFolder = "YoloHelper/";
     private const long MaxDownload = 256 * 1024 * 1024;
     private const long MaxExpanded = 512 * 1024 * 1024;
     private const int MaxMetadata = 512 * 1024;
-    private const int MaxNotes = 64 * 1024;
     private static readonly Uri ManifestUrl = new($"{Repository}/latest/download/{MetadataFile}");
     private static readonly Uri ReleaseApi = new("https://api.github.com/repos/laoda-zhui/YoloHelper/releases/latest");
     public static Version CurrentVersion { get; } = ReleaseVersion(typeof(UpdateService).Assembly.GetName().Version!);
@@ -45,98 +48,17 @@ internal static partial class UpdateService
         "hostfxr.dll", "hostpolicy.dll", "Worker/runner.py", "Worker/auto_annotation.py"
     ];
 
-    public static Task<UpdateRelease?> CheckAsync(CancellationToken ct) => CheckAsync(Http, CurrentVersion, ct);
-
-    internal static async Task<UpdateRelease?> CheckAsync(HttpClient http, Version currentVersion, CancellationToken ct)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(28));
-        try
-        {
-            var current = ReleaseVersion(currentVersion);
-            var github = await TryReadManifestAsync(http, current, timeout.Token).ConfigureAwait(false);
-            github ??= await CheckGitHubApiAsync(http, current, timeout.Token).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            return github?.Version > current ? github : null;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new TimeoutException(T("检查更新超时。", "Checking for updates timed out."));
-        }
-    }
-
-    private static async Task<UpdateRelease?> TryReadManifestAsync(HttpClient http, Version currentVersion,
-        CancellationToken ct)
-    {
-        using var manifestTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        manifestTimeout.CancelAfter(TimeSpan.FromSeconds(8));
-        try
-        {
-            using var response = await GetAsync(http, ManifestUrl, manifestTimeout.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return null;
-            using var manifest = await ReadMetadataAsync(response.Content, manifestTimeout.Token).ConfigureAwait(false);
-            var root = manifest.RootElement;
-            var version = ReadVersion(root, "version");
-            var release = ReadRelease(root, version, "notes", "sha256", ReadLocalizedNotes(root, "notes", "notes_en"));
-            if (version > currentVersion && ReadDelta(root, currentVersion, release.DownloadSize) is { } delta)
-                release = release with { Delta = delta };
-            return version > currentVersion && ReadNotesHistory(root, currentVersion, release) is { } history
-                ? release with { Notes = history }
-                : release;
-        }
-        catch (Exception error) when (!ct.IsCancellationRequested && IsEndpointFailure(error))
-        {
-            return null;
-        }
-    }
-
     private static bool IsEndpointFailure(Exception error) =>
         error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException or TimeoutException;
 
-    internal static bool IsGitHubUnavailable(Exception error) => error switch
+    internal static bool IsUpdateNetworkFailure(Exception error) => error switch
     {
         HttpRequestException { StatusCode: null } => true,
         HttpRequestException { StatusCode: HttpStatusCode code } => (int)code is 403 or 404 or 407 or 408 or 429 or >= 500 and < 600,
         HttpIOException or SocketException or TimeoutException => true,
-        IOException { InnerException: { } cause } => IsGitHubUnavailable(cause),
+        IOException { InnerException: { } cause } => IsUpdateNetworkFailure(cause),
         _ => false,
     };
-
-    private static async Task<UpdateRelease?> CheckGitHubApiAsync(HttpClient http, Version currentVersion, CancellationToken ct)
-    {
-        using var apiResponse = await GetAsync(http, ReleaseApi, ct).ConfigureAwait(false);
-        if (!apiResponse.IsSuccessStatusCode)
-            throw new HttpRequestException(T(
-                $"无法读取 GitHub 发布信息（HTTP {(int)apiResponse.StatusCode}）。",
-                $"Could not read the GitHub release (HTTP {(int)apiResponse.StatusCode})."), null, apiResponse.StatusCode);
-
-        using var api = await ReadMetadataAsync(apiResponse.Content, ct).ConfigureAwait(false);
-        var release = api.RootElement;
-        if (release.ValueKind != JsonValueKind.Object ||
-            !release.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.False ||
-            !release.TryGetProperty("prerelease", out var prerelease) || prerelease.ValueKind != JsonValueKind.False)
-            throw new InvalidDataException(T("GitHub 没有提供可安装的正式发布版本。", "GitHub did not provide an installable stable release."));
-
-        var latest = ReadVersion(release, "tag_name");
-        if (latest <= currentVersion) return null;
-        if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException(T("正式发布中找不到 Windows x64 更新包。", "The stable release is missing a Windows x64 update package."));
-
-        var asset = assets.EnumerateArray().FirstOrDefault(item => ReadString(item, "name") == AssetName(latest));
-        if (ReadString(asset, "browser_download_url") != AssetUrl(latest).AbsoluteUri || ReadString(asset, "state") != "uploaded")
-            throw new InvalidDataException(T(
-                "正式发布中找不到已上传的 Windows x64 更新包。",
-                "The Windows x64 update package could not be found in the stable release assets."));
-
-        var update = ReadRelease(asset, latest, "body", "digest", ReadString(release, "body"));
-        string deltaName = DeltaAssetName(latest, currentVersion);
-        var deltaAsset = assets.EnumerateArray().FirstOrDefault(item => ReadString(item, "name") == deltaName);
-        if (ReadString(deltaAsset, "browser_download_url") == AssetUrl(latest, deltaName).AbsoluteUri &&
-            ReadString(deltaAsset, "state") == "uploaded" &&
-            TryReadAssetIdentity(deltaAsset, "digest", out long size, out var hash) && size < update.DownloadSize)
-            return update with { Delta = new(currentVersion, size, hash) };
-        return update;
-    }
 
     private static string? ReadNotesHistory(JsonElement root, Version currentVersion, UpdateRelease release)
     {
@@ -169,16 +91,18 @@ internal static partial class UpdateService
         IProgress<UpdateDownloadProgress>? progress, CancellationToken ct, string? installDirectory = null, Version? currentVersion = null)
     {
         ct.ThrowIfCancellationRequested();
-        var installedVersion = currentVersion ?? CurrentVersion;
+        var installedVersion = ReleaseVersion(currentVersion ?? CurrentVersion);
+        if (update.Version <= installedVersion) throw InvalidFeed();
         if (update.Delta is { } delta && delta.BaseVersion == installedVersion &&
-            delta.DownloadSize > 0 && delta.DownloadSize < update.DownloadSize && update.Version > installedVersion)
+            delta.DownloadSize > 0 && delta.DownloadSize < update.DownloadSize)
         {
             try
             {
                 return await DownloadPackageAsync(http, update, delta, UpdateDownloadKind.Incremental, progress, ct,
                     installDirectory ?? AppContext.BaseDirectory).ConfigureAwait(false);
             }
-            catch (Exception error) when (!ct.IsCancellationRequested && (IsEndpointFailure(error) || error is UnauthorizedAccessException))
+            catch (Exception error) when (!ct.IsCancellationRequested && error is HttpRequestException
+                or TimeoutException or InvalidDataException or FileNotFoundException or DirectoryNotFoundException)
             {
                 return await DownloadPackageAsync(http, update, null, UpdateDownloadKind.FullFallback, progress, ct).ConfigureAwait(false);
             }
@@ -197,10 +121,19 @@ internal static partial class UpdateService
             string name = delta is null ? AssetName(update.Version) : DeltaAssetName(update.Version, delta.BaseVersion);
             long size = delta?.DownloadSize ?? update.DownloadSize;
             string hash = delta?.Sha256 ?? update.Sha256;
-            await DownloadAsync(http, size, hash, AssetUrl(update.Version, name), bundle, kind, progress, ct).ConfigureAwait(false);
+            var source = await DownloadAsync(http, update, name, size, hash, delta?.Parts ?? update.Parts, bundle, kind, progress, ct)
+                .ConfigureAwait(false);
+            int last = -1;
+            void Verification(int done, int count)
+            {
+                int percent = done * 100 / count;
+                if (percent == last) return;
+                last = percent;
+                progress?.Report(new(kind, 100, source, VerifiedFiles: done, TotalFiles: count));
+            }
             var files = delta is null
-                ? await StageArchiveAsync(bundle, directory, update.Version, ct).ConfigureAwait(false)
-                : await StageDeltaArchiveAsync(bundle, directory, installDirectory!, update.Version, ct).ConfigureAwait(false);
+                ? await StageArchiveAsync(bundle, directory, update.Version, ct, Verification).ConfigureAwait(false)
+                : await StageDeltaArchiveAsync(bundle, directory, installDirectory!, update.Version, ct, Verification).ConfigureAwait(false);
             File.Delete(bundle);
             return new StagedUpdate(directory, files);
         }
@@ -217,53 +150,8 @@ internal static partial class UpdateService
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    private static async Task DownloadAsync(HttpClient http, long size, string sha256, Uri address, string bundle,
-        UpdateDownloadKind kind, IProgress<UpdateDownloadProgress>? progress, CancellationToken ct)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(15));
-        try
-        {
-            progress?.Report(new(kind, 0));
-            using var headersTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
-            headersTimeout.CancelAfter(TimeSpan.FromSeconds(20));
-            using var response = await GetAsync(http, address, headersTimeout.Token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            if (size is <= 0 or > MaxDownload || response.Content.Headers.ContentLength is { } declared && declared != size)
-                throw new InvalidDataException(T("下载内容的大小与发布信息不一致。", "The download size does not match the release metadata."));
-
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            await using var source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-            await using var file = new FileStream(bundle, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
-            var buffer = new byte[128 * 1024];
-            long total = 0;
-            int previousPercent = 0;
-            for (int count; (count = await source.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0;)
-            {
-                total += count;
-                if (total > size) throw new InvalidDataException(T(
-                    "下载内容超过发布信息中的大小。",
-                    "The download exceeds the size listed in the release metadata."));
-                hash.AppendData(buffer, 0, count);
-                await file.WriteAsync(buffer.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
-                int percent = (int)(total * 100 / size);
-                if (percent <= previousPercent) continue;
-                progress?.Report(new(kind, percent));
-                previousPercent = percent;
-            }
-
-            if (total != size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException(T(
-                    "更新包的 SHA-256 或大小校验失败。请重新下载。",
-                    "The update package failed the SHA-256 or size check. Download it again."));
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new TimeoutException(T($"下载更新包超时（{address.Host}）。", $"Downloading the update from {address.Host} timed out."));
-        }
-    }
-
-    internal static async Task<IReadOnlyList<string>> StageArchiveAsync(string bundle, string directory, Version version, CancellationToken ct)
+    internal static async Task<IReadOnlyList<string>> StageArchiveAsync(string bundle, string directory, Version version,
+        CancellationToken ct, Action<int, int>? report = null)
     {
         await using var package = File.OpenRead(bundle);
         using var archive = new ZipArchive(package, ZipArchiveMode.Read);
@@ -293,6 +181,7 @@ internal static partial class UpdateService
             await using var input = entry.Open();
             await StageFileAsync(input, root, relative, entry.Length, null, buffer, ct).ConfigureAwait(false);
             expanded += entry.Length;
+            report?.Invoke(staged.Count, archive.Entries.Count);
         }
 
         return ValidateStagedFiles(root, staged, version);
@@ -368,20 +257,6 @@ internal static partial class UpdateService
             ParseVersion(name[prefix.Length..^4]) is not null;
     }
 
-    private static UpdateRelease ReadRelease(JsonElement asset, Version version, string notesKey, string digestKey,
-        string? notes)
-    {
-        if (!TryReadAssetIdentity(asset, digestKey, out long length, out var hash))
-            throw new InvalidDataException(T(
-                "发布信息缺少有效的更新包大小或 SHA-256 校验值。",
-                "The release is missing a valid package size or SHA-256 checksum."));
-
-        if (string.IsNullOrWhiteSpace(notes)) notes = ReadString(asset, notesKey);
-        if (string.IsNullOrWhiteSpace(notes)) notes = T("此版本没有附带更新日志。", "This version has no release notes.");
-        if (notes.Length > MaxNotes) notes = notes[..MaxNotes];
-        return new UpdateRelease(version, notes, new Uri($"{Repository}/tag/v{version}"), length, hash);
-    }
-
     private static bool TryReadAssetIdentity(JsonElement asset, string digestKey, out long length, [NotNullWhen(true)] out string? hash)
     {
         length = 0;
@@ -394,8 +269,16 @@ internal static partial class UpdateService
     private static bool IsSha256([NotNullWhen(true)] string? hash) =>
         hash is { Length: 64 } && hash.All(char.IsAsciiHexDigit);
 
-    private static string? ReadString(JsonElement element, string key) => element.ValueKind == JsonValueKind.Object &&
-        element.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
+    private static string? ReadString(JsonElement element, string key)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(key, out var property) ||
+            property.ValueKind != JsonValueKind.String) return null;
+        try { return property.GetString(); }
+        catch (InvalidOperationException error)
+        {
+            throw new InvalidDataException(T("更新信息中的文本无效。", "Invalid text in the update metadata."), error);
+        }
+    }
 
     private static Version ReadVersion(JsonElement element, string key) => ParseVersion(ReadString(element, key))
         ?? throw new InvalidDataException(T("发布信息中的版本号格式无效。", "The release version is invalid."));
@@ -414,13 +297,24 @@ internal static partial class UpdateService
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        var client = new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        }) { Timeout = Timeout.InfiniteTimeSpan };
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"YoloHelper/{CurrentVersion}");
         return client;
     }
 
     private static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri address, CancellationToken ct)
     {
+        if (address.Scheme == Uri.UriSchemeHttps && address.IsDefaultPort && address.UserInfo.Length == 0 && address.Host == MirrorHost)
+        {
+            // A mirror must serve bytes directly. Only GitHub release downloads need redirects.
+            using var request = new HttpRequestMessage(HttpMethod.Get, address);
+            if (address.AbsolutePath.EndsWith(".json", StringComparison.Ordinal))
+                request.Headers.CacheControl = new() { NoCache = true };
+            return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        }
         for (int redirects = 0; redirects < 6; redirects++)
         {
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || address.UserInfo.Length != 0 ||
@@ -434,7 +328,8 @@ internal static partial class UpdateService
             var next = response.Headers.Location;
             response.Dispose();
             if (next is null) break;
-            address = new Uri(address, next);
+            if (!Uri.TryCreate(address, next, out var target)) break;
+            address = target;
         }
         throw new InvalidDataException(T("更新地址重定向失败。", "The update URL could not be redirected."));
     }
@@ -457,7 +352,7 @@ internal static partial class UpdateService
             data.Write(buffer, 0, count);
         }
         data.Position = 0;
-        try { return await JsonDocument.ParseAsync(data, cancellationToken: ct).ConfigureAwait(false); }
+        try { return await JsonDocument.ParseAsync(data, new JsonDocumentOptions { AllowDuplicateProperties = false }, ct).ConfigureAwait(false); }
         catch (JsonException error) { throw new InvalidDataException(T("发布信息格式不正确。", "The release metadata is malformed."), error); }
     }
 }

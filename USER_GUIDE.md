@@ -1,4 +1,4 @@
-# YoloHelper v1.36.13 使用说明
+# YoloHelper v1.36.14 使用说明
 
 [简体中文项目介绍](README.zh-CN.md) · [English overview](README.en.md)
 
@@ -16,7 +16,7 @@ YoloHelper 是一个 Windows 图形化工具，可完成 YOLO 环境部署、图
 
 ## 下载安装
 
-1. 下载并运行 `YoloHelper-1.36.13-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.36.13-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.13)
+1. 在[下载中心](https://update.huchengrui.me/)下载并运行 `YoloHelper-1.36.14-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也可从开始菜单打开。便携版可选 `YoloHelper-1.36.14-win-x64.zip`，完整解压后运行 `YoloHelper\YoloHelper.exe`。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.14)
 2. 打开「环境部署」，确认工作目录。工作目录独立存放项目、模型和自动部署的 Python 环境，新用户优先使用 `C:\YoloHelper`。请选用有写入权限的英文目录。升级和默认卸载会保留已有工作目录和设置。
 3. 已装过 YOLO 环境时，先点「环境检测」。点「查找已有环境」可以从 Conda 清单里选环境。没出现在清单里的环境可手动指定 `python.exe`。检测过程无需联网，通过后即可用于训练和识别。
 4. 需要新建环境时，点击「一键部署环境」。在部署日志中可查看安装和环境检查过程。查看较早记录时，日志会保留当前位置；滚到末尾后恢复实时跟随。
@@ -69,7 +69,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序会
 
 安装版可以从软件目录双击 `Uninstall YoloHelper`，也可以从 Windows 的已安装应用列表卸载。默认只卸载程序，所有清理项均不勾选。可以分别勾选内置 Python 环境、自动下载缓存和未完成的下载、软件设置、当前工作目录内的项目和旧版训练记录。显示的额外释放空间为文件大小估算，不含程序。额外清理需要再次确认，删除前请备份图片、标注、模型和报告。
 
-只清理能确认归属的环境和缓存。外部 Python、手动放入的安装包、未标记的旧缓存、其他工作目录和云端数据会保留。卸载不会终止云端任务或计费。静默卸载不清理数据。上次运行的安装包早于 v1.36.4 时，请退出程序，运行 [完整安装包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.36.13/YoloHelper-1.36.13-win-x64-setup.exe) 并选择「升级」或「修复」。应用内完整 ZIP 更新不会更换 Windows 卸载器。
+只清理能确认归属的环境和缓存。外部 Python、手动放入的安装包、未标记的旧缓存、其他工作目录和云端数据会保留。卸载不会终止云端任务或计费。静默卸载不清理数据。上次运行的安装包早于 v1.36.4 时，请退出程序，运行 [完整安装包](https://github.com/laoda-zhui/YoloHelper/releases/download/v1.36.14/YoloHelper-1.36.14-win-x64-setup.exe) 并选择「升级」或「修复」。应用内完整 ZIP 更新不会更换 Windows 卸载器。
 
 用安装包升级或修复后，原安装目录会重新创建卸载入口。便携版可关闭程序后手动移除程序文件。
 
@@ -92,7 +92,7 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 ### 软件更新
 
-启动时从 GitHub 检查最新版本。也可在齿轮菜单或设置页点「检查更新」。发现新版时，弹窗按版本顺序列出从本机版本起尚未安装的更新日志，点击「下载并重启更新」直接安装最新版本。下载后会校验大小和 SHA-256。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
+从 v1.36.14 起，启动时会优先访问 [YoloHelper 更新站](https://update.huchengrui.me/)，无法连接或清单无效时切换到 GitHub。两个来源的发布清单均须通过软件内置公钥的签名验证。也可在齿轮菜单或设置页点「检查更新」。发现新版时，弹窗按版本顺序列出从本机版本起尚未安装的更新日志，点击「下载并重启更新」直接安装最新版本。下载后会校验大小和 SHA-256。安装需要对程序文件夹有写入权限。v1.5.5 及更早版本请先手动下载新版。
 
 在「设置 → 关于」可以查看当前版本、打开 GitHub 项目主页和查看许可文件。许可文件位于软件目录的 `licenses`。
 
@@ -104,7 +104,11 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 #### 应用内更新连不上
 
-如果软件无法从 GitHub 检查或下载更新，可以点击错误提示中的「下载 Watt Toolkit」，安装后开启 GitHub 加速，再回到 YoloHelper 重试。也可以按下面的步骤手动升级。[Watt Toolkit（Steam++）下载](https://steampp.net/download)
+v1.36.13 及更早版本只会从 GitHub 检查更新。若无法连接，请访问[下载中心](https://update.huchengrui.me/)，在浏览器中选择安装包或便携版，等校验通过后保存文件，手动升级一次即可。之后可以直接在软件中更新。
+
+更新站按最多 8 MiB 一块传输大文件。客户端最多并行下载三块，遇到临时错误会重试失败的分块。切换到 GitHub 时会重新下载该包。进度条先显示下载百分比，再显示已准备的文件数。点击「取消更新」即可停止本次下载或准备。重新开始会再次下载。完成文件替换后软件会自动重启。
+
+如果两条线路都无法下载，可以点击错误提示中的「下载 Watt Toolkit」，安装后开启 GitHub 加速，再回到 YoloHelper 重试。也可以按下面的步骤手动升级。[Watt Toolkit（Steam++）下载](https://steampp.net/download)
 
 1. 在能访问 GitHub 的电脑下载新版的 `YoloHelper-…-win-x64-setup.exe` 或便携 ZIP，再通过 U 盘或局域网传到目标电脑。[GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest)
 2. 关闭 YoloHelper 后运行安装包。如果当前 Windows 账户已有安装，向导会直接打开确认页，显示原目录、实际程序版本和安装包版本。安装包较新时点「升级」，同版可点「修复」以重建卸载入口和快捷方式，较旧时会阻止降级。如使用便携 ZIP，完整解压到一个新目录，再运行其中的 `YoloHelper\YoloHelper.exe`。本机部署使用内置的 Ultralytics 源码包，已部署的兼容环境可继续使用。
@@ -310,4 +314,4 @@ YoloHelper 运行时，图标会出现在 Windows 任务栏右侧的通知区域
 
 点击左下角的齿轮，在菜单中打开「设置」，再选择「赞助与支持」。可用手机微信扫描页面中的收款码，自愿赞助 YoloHelper。
 
-点击左下角的「说明」可打开应用内操作指南。[查看 v1.36.13 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.13)
+点击左下角的「说明」可打开应用内操作指南。[查看 v1.36.14 发布页](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.14)
