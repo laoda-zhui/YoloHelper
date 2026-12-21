@@ -6,6 +6,8 @@ YoloHelper 是一个 Windows 图形化工具，支持部署 YOLO 环境、标注
 
 [下载 Windows x64 安装包和便携版](https://update.huchengrui.me/) · [GitHub 正式版](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [查看使用说明](USER_GUIDE.md)
 
+在「环境部署」右上角或左下角齿轮菜单中点「下载中心」即可访问 [update.huchengrui.me](https://update.huchengrui.me/)。要分享给其他人，可到「设置 → 更新」点「复制网址」。
+
 ## 快速开始
 
 - **安装版**。运行 `YoloHelper-…-win-x64-setup.exe`。默认安装到 `%LOCALAPPDATA%\Programs\YoloHelper`，无需管理员权限。安装时默认创建桌面快捷方式，也会在开始菜单添加入口。软件目录中的 `Uninstall YoloHelper` 默认保留项目，也可选择同时删除项目、数据集和训练模型。[卸载说明](USER_GUIDE.md#卸载)
@@ -91,7 +93,7 @@ Miniconda、conda-forge 和普通 pip 依赖优先使用清华镜像。程序按
 
 ## 设置
 
-![左下角齿轮展开设置、检查更新和 GitHub 项目主页，并显示当前版本](docs/images/settings-flyout-zh.png)
+![设置中的更新页，显示下载中心完整网址和复制网址按钮](docs/images/download-center-zh.png)
 
 ![设置页，左侧有常规、更新与关于，右侧显示应用语言选项](docs/images/settings-zh.png)
 
@@ -137,6 +139,6 @@ YoloHelper 自有源码采用 **GNU Affero General Public License v3.0（AGPL-3.
 .\scripts\Publish-Release.ps1
 ```
 
-更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。正式发布还需 Windows 用户的发布签名密钥，以及已登录对应免费工作区的 EdgeOne CLI。脚本先发布和校验 GitHub，再同步更新站并回读文件。产物保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时在同一提交重跑即可复用产物。[签名、测试与恢复](docs/plans/PLAN-1.36.14.md)
+更新 `YOLOStudio.csproj` 的版本，并在 `scripts/release-history.json` 为该版本新增 `version`、`notes` 和 `notes_en`，提交后从 `main` 运行。正式发布还需 Windows 用户的发布签名密钥，以及已登录对应免费工作区的 EdgeOne CLI。脚本先发布和校验 GitHub，再同步更新站并回读文件。产物保存在 `%LOCALAPPDATA%\YoloHelperRelease\<版本>`。发布中断时在同一提交重跑即可复用产物、补传缺失附件并核验网站。[签名](docs/plans/PLAN-1.36.14.md) · [发布、测试与恢复](docs/plans/PLAN-1.36.15.md)
 
 加 `-BuildOnly` 可仅生成本地发布文件。工具不在 PATH 时可用 `-Dotnet`、`-GitHubCli` 或 `-InnoSetupCompiler` 指定路径。

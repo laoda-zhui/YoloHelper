@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -49,6 +50,7 @@ static class Tests
         {
             await FeedFailures();
             await StageTests();
+            if (bool.Parse(args[7])) await PreviousClients(bool.Parse(args[5]),bool.Parse(args[6]));
             await Rollback();
             if (bool.Parse(args[5])) await NetworkTests(bool.Parse(args[6]));
         }).GetAwaiter().GetResult();
@@ -128,6 +130,7 @@ static class Tests
         {
             L10n.Initialize(lang);
             app.ApplyTheme(theme);
+            DownloadSettings(lang,theme);
             var sample = Task.Run(CheckFeed).GetAwaiter().GetResult();
             var dialog = new UpdateDialog(sample, () => false) { ShowActivated = false, Left = -3000, Top = 0,
                 WindowStartupLocation = WindowStartupLocation.Manual };
@@ -163,7 +166,67 @@ static class Tests
             }
             dialog.Close();
         }
-        Console.WriteLine("WPF dialogs: both languages, both themes, 510 / 630 DIP.");
+        Console.WriteLine("WPF: dialog and settings, both languages and themes, compact and regular layouts.");
+    }
+
+    static void DownloadSettings(UiLanguage lang, int theme)
+    {
+        // Lay out without showing MainWindow. Avoid activation, global hotkeys, workspace initialization and network requests.
+        var window = new MainWindow();
+        var navigate = typeof(MainWindow).GetMethod("Navigate",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        navigate.Invoke(window, ["deploy"]);
+        var heading = window.PageHeading;
+        heading.Background = window.Background;
+        heading.Measure(new Size(660,60));
+        heading.Arrange(new Rect(0,0,660,heading.DesiredSize.Height));
+        heading.UpdateLayout();
+        var link = window.DeployDownloads;
+        Assert(link.Visibility == Visibility.Visible && window.DeployDownloadTitle.Text.EndsWith(Mirror), "start page address");
+        Assert(link.ActualWidth > 150 && link.TranslatePoint(new Point(),heading).X > window.PageTitle.ActualWidth,
+            "start page download link fits");
+        SaveImage(heading, $"download-start-{lang}-{theme}");
+        var menu = window.SettingsMenu;
+        menu.Measure(new Size(400,460));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+        Assert(window.DownloadMenuHost.ActualWidth > 100 && window.DownloadsMenuItem.ActualHeight > 38, "two-line gear shortcut");
+        SaveImage(menu, $"download-menu-{lang}-{theme}");
+        navigate.Invoke(window, ["settings"]);
+        Assert(link.Visibility == Visibility.Collapsed,"start page shortcut stays on the start page");
+        window.SettingsSections.SelectedIndex = 1;
+        Assert(window.DownloadCenterUrl.Text == UpdateService.UpdateWebsite, "website address");
+        Assert(window.DownloadMenuHost.Text == Mirror && window.DownloadsMenuItem.ToolTip?.ToString() == UpdateService.UpdateWebsite,
+            "visible website in gear menu");
+        Assert(window.SettingsMenu.Items.Contains(window.DownloadsMenuItem), "permanent download shortcut");
+        Assert(window.CopyDownloadLink.Content.ToString() == (lang == UiLanguage.Chinese ? "复制网址" : "Copy link"),"localized copy action");
+        var page = window.SettingsPage;
+        page.Background = window.Background;
+        foreach (var size in new[]{ new Size(660,325),new Size(1050,525) })
+        {
+            page.Measure(size);
+            page.Arrange(new Rect(size));
+            page.UpdateLayout();
+            var button = window.CopyDownloadLink;
+            var url = (TextBlock)window.DownloadCenterLink.Parent;
+            var pos = button.TranslatePoint(new Point(),page);
+            var end = url.TranslatePoint(new Point(url.ActualWidth,0),page);
+            Assert(url.ActualWidth > 150 && button.ActualWidth > 50 && pos.X+button.ActualWidth <= size.Width &&
+                pos.X >= end.X && pos.Y+button.ActualHeight <= size.Height - 23, "download address and button fit");
+            SaveImage(page, $"download-settings-{lang}-{theme}-{size.Width}");
+        }
+        window.Close();
+    }
+
+    static void SaveImage(FrameworkElement element, string name)
+    {
+        if (images == "") return;
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth),
+            (int)Math.Ceiling(element.ActualHeight),96,96,PixelFormats.Pbgra32);
+        bitmap.Render(element);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(Path.Combine(images, name + ".png"));
+        encoder.Save(stream);
     }
 
     static async Task FeedFailures()
@@ -365,6 +428,64 @@ static class Tests
         Assert(files.All(file=>File.ReadAllText(Path.Combine(install,file))=="new"),"all files replaced");
         await Task.CompletedTask;
         Console.WriteLine("Install: locked file rollback and fresh apply verified.");
+    }
+
+    // Exercise the actual updater shipped in each delta base, without launching the old application.
+    static async Task PreviousClients(bool online, bool includeGitHub)
+    {
+        foreach (var tag in baseTags)
+        {
+            var from = Version.Parse(tag[1..]);
+            var install = Install(from);
+            var context = new AssemblyLoadContext(tag, isCollectible:true);
+            try
+            {
+                var assembly = context.LoadFromAssemblyPath(Path.Combine(install,"YoloHelper.dll"));
+                Assert(assembly.GetName().Version!.ToString(3) == from.ToString(),"archived app version");
+                var service = assembly.GetType("YoloStudio.Services.UpdateService",true)!;
+                const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+                var check = service.GetMethod("CheckAsync",flags)!;
+                var download = service.GetMethod("DownloadAndStageAsync",flags)!;
+                bool signed = from >= new Version(1,36,14);
+                bool live = online && (signed || includeGitHub);
+                var trace = new ArchiveRequests(live ? new HttpClientHandler
+                    { UseCookies=false, UseProxy=!signed, AllowAutoRedirect=false } : new Route(Disk));
+                using var http = new HttpClient(trace);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("YoloHelper/"+from);
+                var query = (Task)check.Invoke(null,signed ? [http,from,None,false] : [http,from,None])!;
+                await query;
+                var result = query.GetType().GetProperty("Result")!.GetValue(query)!;
+                var type = result.GetType();
+                Assert((Version)type.GetProperty("Version")!.GetValue(result)! == target, "archived latest version");
+                Assert(type.GetProperty("Delta")!.GetValue(result) is not null,"archived delta selected");
+                if (signed) Assert(type.GetProperty("Source")!.GetValue(result)!.ToString()=="EdgeOne","archived source");
+                var stage = (Task)download.Invoke(null,[http,result,null,None,install,from])!;
+                await stage;
+                var update = stage.GetType().GetProperty("Result")!.GetValue(stage)!;
+                var folder = (string)update.GetType().GetProperty("Directory")!.GetValue(update)!;
+                try
+                {
+                    var patch = $"YoloHelper-{target}-from-{from}-win-x64-update.zip";
+                    Assert(trace.Requests.Any(u=>u.AbsolutePath.Contains(patch)), "archived patch downloaded");
+                    Assert(!trace.Requests.Any(u=>u.AbsolutePath.Contains(FullName)), "no hidden full fallback");
+                    Assert(!signed || trace.Requests.All(u=>u.Host==Mirror),"no GitHub on healthy mirror");
+                    Compare(folder);
+                    Console.WriteLine($"Archived v{from} → v{target}, {trace.Requests.First().Host}, online={live}, all files matched.");
+                }
+                finally { UpdateService.DeleteStage(folder); }
+            }
+            finally { context.Unload(); }
+        }
+    }
+
+    sealed class ArchiveRequests(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        public readonly ConcurrentQueue<Uri> Requests = new();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+        {
+            Requests.Enqueue(request.RequestUri!);
+            return base.SendAsync(request,ct);
+        }
     }
 
     static async Task NetworkTests(bool testGitHub)

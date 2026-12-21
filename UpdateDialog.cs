@@ -64,12 +64,16 @@ internal sealed class UpdateDialog : DialogWindow
             $"Release signature verified · {SourceName(release.Source)}\nYoloHelper will restart. Projects and environments are kept.");
         footer.Children.Add(status);
         var buttons = new DockPanel { LastChildFill = false };
-        var open = new Button { Content = T("下载中心", "Downloads") };
+        var url = release.Source == UpdateSource.EdgeOne ? UpdateService.UpdateWebsite : release.ReleasePage.AbsoluteUri;
+        var open = new Button
+        {
+            Content = release.Source == UpdateSource.EdgeOne ? T("下载中心", "Downloads") : "GitHub",
+            ToolTip = url
+        };
         open.Click += (_, _) =>
         {
             try
             {
-                var url = release.Source == UpdateSource.EdgeOne ? UpdateService.UpdateWebsite : release.ReleasePage.AbsoluteUri;
                 using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             }
             catch (Exception error) { status.Text = error.Message; }

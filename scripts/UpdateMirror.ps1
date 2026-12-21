@@ -6,6 +6,28 @@ $partSize = 8MB
 $signingKeyName = 'YoloHelper.Release.v1'
 $publicKeyText = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../Assets/UpdateSigningKey.txt') -Raw).Trim()
 
+function Resolve-UpdateSiteCli([string]$Path) {
+    if (!$Path) {
+        $tool = 'E:\YoloStudioDev\tools\edgeone-cli\node_modules\.bin\edgeone.cmd'
+        $Path = if ([IO.File]::Exists($tool)) { $tool } else { 'edgeone.cmd' }
+    }
+    $cli = (Get-Command $Path -CommandType Application).Source
+    $workspace = (& $cli whoami 2>&1) -join [Environment]::NewLine
+    if ($LASTEXITCODE -ne 0 -or $workspace -notmatch 'Workspace Name:\s+makers-workspace\s' -or
+        $workspace -notmatch 'Plan:\s+Free\s' -or $workspace -notmatch 'Status:\s+Active\b') {
+        throw 'Select the active free makers-workspace with edgeone login --site china before publishing.'
+    }
+    return $cli
+}
+
+function Write-UpdateReceipt([string]$Path, $Value) {
+    $temporary = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [IO.File]::WriteAllText($temporary, ($Value | ConvertTo-Json -Depth 8))
+        [IO.File]::Move($temporary, $Path, $true)
+    } finally { [IO.File]::Delete($temporary) }
+}
+
 function Get-UpdatePartName([string]$Name, [int]$Count, [int]$Index) {
     if ($Count -eq 1) { return $Name }
     return "$Name.part$($Index.ToString('D3', [cultureinfo]::InvariantCulture))"

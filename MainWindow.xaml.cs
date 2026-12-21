@@ -70,6 +70,10 @@ public partial class MainWindow : Window
         successToastTimer.Tick += (_, _) => HideSuccess();
         SettingsMenu.Tag = T($"当前版本 v{UpdateService.CurrentVersion}", $"Installed version v{UpdateService.CurrentVersion}");
         SettingsVersion.Text = $"v{UpdateService.CurrentVersion}";
+        DownloadMenuHost.Text = new Uri(UpdateService.UpdateWebsite).Host;
+        DeployDownloadTitle.Text = T($"下载中心 · {DownloadMenuHost.Text}", $"Download center · {DownloadMenuHost.Text}");
+        DownloadsMenuItem.ToolTip = UpdateService.UpdateWebsite;
+        DownloadCenterUrl.Text = UpdateService.UpdateWebsite;
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         AnnotationHost.Content = annotation;
@@ -241,7 +245,7 @@ public partial class MainWindow : Window
             StatusLine.Text = "";
         PageHeading.Visibility = workbench || page == "settings" ? Visibility.Collapsed : Visibility.Visible;
         HeaderProject.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;
-        DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
+        DeployDownloads.Visibility = DeployPage.Visibility = page == "deploy" ? Visibility.Visible : Visibility.Collapsed;
         ProjectsPage.Visibility = page == "projects" ? Visibility.Visible : Visibility.Collapsed;
         LabelPage.Visibility = workbench ? Visibility.Visible : Visibility.Collapsed;
         TrainPage.Visibility = page == "train" ? Visibility.Visible : Visibility.Collapsed;

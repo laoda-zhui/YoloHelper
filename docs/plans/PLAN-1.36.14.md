@@ -1,4 +1,4 @@
-# 🟨 v1.36.14 双线路更新
+# ✅ v1.36.14 双线路更新
 
 [路线图](../../ROADMAP.md) · [下载中心](https://update.huchengrui.me/) · [发布脚本](../../scripts/Publish-Release.ps1)
 
@@ -36,4 +36,8 @@ $directory = Join-Path $env:LOCALAPPDATA 'YoloHelperRelease/v1.36.14'
 ./scripts/Test-Updates.ps1 -ReleaseDirectory $directory -Web -Online -IncludeGitHub
 ```
 
-首轮使用 v1.36.13 完整包及三份真实增量包。在 Windows 11 x64 上模拟签名损坏、错误重定向、HTTP 错误、网络中断、损坏或缺失的分块、主动取消和本地旧文件缺失。隔离重启测试运行实际安装逻辑，使用两份测试程序入口，核对进程更替、版本、无关文件保留和临时任务清理。具体发布结果在完成线上复核后补记。
+## 发布结果
+
+[GitHub v1.36.14](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.14) 的 8 个附件和更新站的 25 个文件均已下载核验。Windows 11 x64 本地回归通过 6,004 项断言，含公网测试的回归通过 10,239 项断言。测试覆盖签名损坏、错误重定向、网络中断、坏块重试、取消、本地文件缺失和安装回滚。Edge 从更新站下载的安装包和便携 ZIP 与构建摘要相符。阻断更新站时，经 GitHub 下载的增量包和完整包均可用。
+
+使用 v1.36.11 至 v1.36.13 原版程序库读取模拟 GitHub 响应并应用真实增量包，v1.36.10 使用完整包，四组各核对 500 个文件。隔离重启测试核对进程更替、版本、无关文件保留和临时任务清理。未覆盖 Windows 10 真机、校园网和用户实际安装目录。

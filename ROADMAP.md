@@ -1,6 +1,6 @@
 # YoloHelper 开发路线图
 
-当前已发布 **[v1.36.13](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.13)**。继续优化 Windows 10 和 Windows 11 的兼容性与使用体验，见[测试记录](docs/plans/QA-1.36.13.md)。[v1.37.0 远程任务恢复与增量传输](docs/plans/PLAN-1.37.0.md)暂缓。
+当前已发布 **[v1.36.14](https://github.com/laoda-zhui/YoloHelper/releases/tag/v1.36.14)**。[下载中心](https://update.huchengrui.me/) 提供 Windows x64 安装包和便携版。[v1.37.0 远程任务恢复与增量传输](docs/plans/PLAN-1.37.0.md)暂缓。
 
 [兼容性与体验优化交接](docs/plans/HANDOFF-1.36.13.md) · [总目标与全部计划](docs/plans/README.md) · [已发布版本](#已发布版本) · [每版验收](#每版验收)
 
@@ -8,7 +8,7 @@
 
 ## 后续计划
 
-🟨 [v1.36.14 双线路更新](docs/plans/PLAN-1.36.14.md) · 正在验证更新站与 GitHub 的签名清单、分块传输与升级回退。
+🟨 [v1.36.15 下载中心入口与发布自动化](docs/plans/PLAN-1.36.15.md) · 正在验证软件内独立入口、网址复制和重复发布时的恢复流程。
 
 | 版本与计划 | 主题 | 交付目标 |
 | --- | --- | --- |
@@ -304,6 +304,10 @@ Windows 11 已验证多次独立启动、100 次缓存读取、过期和损坏�
 ### ✅ v1.36.13 Windows 10 / 11 兼容性与体验
 
 - [版本记录](docs/plans/PLAN-1.36.13.md) · [回归测试](docs/plans/QA-1.36.13.md)。改善项目列表定位、小窗口和日志响应，保护未完成的标注，修复部分长路径训练及模型失效问题。
+
+### ✅ v1.36.14 双线路更新
+
+- [方案与验证](docs/plans/PLAN-1.36.14.md)。优先使用更新站，保留 GitHub 备用，校验发布签名并支持分块重试和网页下载。
 
 ## 每版验收
 

@@ -7,6 +7,7 @@ param(
     [string]$Screenshots,
     [switch]$Online,
     [switch]$Web,
+    [switch]$PreviousClients,
     [switch]$IncludeGitHub
 )
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,22 @@ if ($Screenshots) { $Screenshots = [IO.Directory]::CreateDirectory($Screenshots)
     param($scratch)
     $site = Join-Path $scratch 'site'
     New-SignedUpdateFeed $directory $receipt.version $receipt.assets $site | Out-Null
+    if ($PreviousClients) {
+        # These assemblies execute in the test process. Use only the exact archives recorded at build time.
+        if (!$receipt.deltaBases) { throw 'No previous client recorded for this build.' }
+        $legacy = Get-Content -LiteralPath (Join-Path $directory 'YoloHelper-update.json') -Raw | ConvertFrom-Json -AsHashtable
+        $patches = @(Get-UpdateDeltaAssets $legacy $receipt.version)
+        if ($patches.Count -ne $receipt.deltaBases.Count) { throw 'The update bases differ from the receipt.' }
+        foreach ($patch in $patches) {
+            $tag = $patch.BaseVersion
+            $zip = Join-Path $BaseDirectory "$tag/YoloHelper-$($tag.Substring(1))-win-x64.zip"
+            $record = $receipt.deltaBases[$tag]
+            if ((Get-Item -LiteralPath $zip).Length -ne $record.size -or
+                (Get-FileHash -LiteralPath $zip).Hash -ine $record.sha256) {
+                throw "Archived client does not match release receipt: $tag."
+            }
+        }
+    }
     $app = [Security.SecurityElement]::Escape((Join-Path $root 'YOLOStudio.csproj'))
     $testProject = Join-Path $scratch 'TestUpdates.csproj'
     $targets = Join-Path $scratch 'QA.targets'
@@ -55,7 +72,7 @@ if ($Screenshots) { $Screenshots = [IO.Directory]::CreateDirectory($Screenshots)
     } else { '1.0.0' }
     & $Dotnet build $testProject -c Release --disable-build-servers "-p:Version=$from" "-p:DirectoryBuildTargetsPath=$targets" -o (Join-Path $scratch 'bin')
     if ($LASTEXITCODE) { throw 'Updater test build failed.' }
-    $arguments = @($site, $directory, $BaseDirectory, $receipt.version, "$Screenshots", "$Online", "$IncludeGitHub")
+    $arguments = @($site, $directory, $BaseDirectory, $receipt.version, "$Screenshots", "$Online", "$IncludeGitHub", "$PreviousClients")
     & $Dotnet (Join-Path $scratch 'bin/TestUpdates.dll') @arguments
     if ($LASTEXITCODE) { throw 'Updater regression failed.' }
     if ($Web) {

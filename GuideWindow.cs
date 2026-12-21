@@ -53,8 +53,10 @@ internal sealed class GuideWindow : DialogWindow
         AddSection(sections, T("语言和更新", "Language and updates"),
             T("点击左下角齿轮，再点菜单里的「设置」。在「常规」中选择应用语言，选择后自动保存，重启生效。在「关于」可以查看版本并打开 GitHub 项目主页。",
                 "Select the gear at the lower left, then Settings. Choose the app language under General. It is saved immediately and applied on restart. Open About to see the version and visit the GitHub project page."),
-            T("启动时优先从 update.huchengrui.me 检查更新，失败时自动切换到 GitHub。也可点齿轮菜单或设置页中的「检查更新」。查看各版日志后点「下载并重启更新」。优先下载增量包，校验签名和文件后安装。安装需要对程序文件夹有写入权限。",
-                "YoloHelper checks update.huchengrui.me on startup and falls back to GitHub. To check manually, use the gear menu or Settings. Review the release notes and choose Download and restart. The updater prefers patches, verifies the signature and files, and requires write access to the application folder."),
+            T("在「环境部署」右上角或齿轮菜单中点击「下载中心」，可获取最新版安装包和便携版。想把网址发给别人，可在「设置 → 更新」点击「复制网址」。",
+                "Open Download center at the top right of Environment setup or in the gear menu for the latest installer and portable ZIP. To share the address, go to Settings → Updates and choose Copy link."),
+            T("启动时优先从 update.huchengrui.me 检查更新，失败时自动切换到 GitHub。手动更新时点击「检查更新」，查看日志后点「下载并重启更新」。安装需要对程序目录有写入权限。",
+                "YoloHelper checks update.huchengrui.me on startup and falls back to GitHub. Choose Check for updates to review release notes, then Download and restart. The app folder must be writable."),
             T("如果更新提示其他 YoloHelper 窗口正在运行，请关闭多开的旧版窗口后重试。",
                 "If an update reports that another YoloHelper window is running, close the extra windows from older versions and retry."));
 

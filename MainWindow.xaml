@@ -302,6 +302,16 @@
                                 <MenuItem Header="{l:Text Zh='检查更新', En='Check for updates'}" Style="{StaticResource SettingsMenuItem}" Click="CheckUpdates_Click">
                                     <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE895;" /></MenuItem.Icon>
                                 </MenuItem>
+                                <MenuItem x:Name="DownloadsMenuItem" Style="{StaticResource SettingsMenuItem}" Click="DownloadCenter_Click"
+                                          AutomationProperties.Name="{l:Text Zh='下载中心', En='Download center'}">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE774;" /></MenuItem.Icon>
+                                    <MenuItem.Header>
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Text Zh='下载中心', En='Download center'}" />
+                                            <TextBlock x:Name="DownloadMenuHost" FontSize="12" Foreground="{DynamicResource Muted}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Header="{l:Text Zh='反馈与建议', En='Feedback &amp; suggestions'}" Style="{StaticResource SettingsMenuItem}" Click="Feedback_Click">
                                     <MenuItem.Icon><TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE939;" /></MenuItem.Icon>
                                 </MenuItem>
@@ -323,6 +333,15 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <DockPanel x:Name="PageHeading" LastChildFill="False" Margin="0,0,0,14">
                 <TextBlock x:Name="PageTitle" Text="{l:Text Zh='环境部署', En='Environment setup'}" DockPanel.Dock="Left" FontSize="22" FontWeight="{DynamicResource HeadingWeight}" LineHeight="{DynamicResource HeadingLine}" />
+                <StackPanel x:Name="DeployDownloads" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource SettingsIcon}" Foreground="{DynamicResource Muted}" Text="&#xE774;" Margin="0,0,6,0" />
+                    <TextBlock VerticalAlignment="Center" FontSize="13">
+                        <Hyperlink x:Name="DeployDownloadLink" Click="DownloadCenter_Click" Foreground="{DynamicResource Accent}"
+                                   ToolTip="{l:Text Zh='在浏览器中打开下载中心', En='Open the download center in your browser'}">
+                            <Run x:Name="DeployDownloadTitle" />
+                        </Hyperlink>
+                    </TextBlock>
+                </StackPanel>
                 <TextBlock x:Name="HeaderProject" DockPanel.Dock="Right" Margin="16,0,0,0" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Visibility="Collapsed" />
             </DockPanel>
@@ -1366,9 +1385,31 @@
                                         <StackPanel>
                                             <TextBlock Text="{l:Text Zh='软件更新', En='Software updates'}" FontWeight="SemiBold" />
                                             <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                       Text="{l:Text Zh='启动时自动检查。优先使用更新站，连接失败时切换到 GitHub。', En='Checks on startup. Uses the update site first, with GitHub as a fallback.'}" />
+                                                       Text="{l:Text Zh='启动时自动检查。优先使用更新站，连接失败时切换到 GitHub。', En='Checks on startup. Uses the update site first, then GitHub if needed.'}" />
                                         </StackPanel>
                                     </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsRow}" Padding="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{l:Text Zh='下载中心', En='Download center'}" FontWeight="SemiBold" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,9"
+                                                   Text="{l:Text Zh='点击网址获取最新版安装包或便携版。', En='Open the link for the latest installer or portable ZIP.'}" />
+                                        <Border Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
+                                                CornerRadius="9" Padding="12,8">
+                                            <DockPanel>
+                                                <Button x:Name="CopyDownloadLink" DockPanel.Dock="Right" Margin="12,0,0,0" Click="CopyDownloadLink_Click"
+                                                        Content="{l:Text Zh='复制网址', En='Copy link'}" />
+                                                <TextBlock Style="{StaticResource SettingsIcon}" Text="&#xE774;" Foreground="{DynamicResource Accent}"
+                                                           DockPanel.Dock="Left" />
+                                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                                                    <Hyperlink x:Name="DownloadCenterLink" Foreground="{DynamicResource Accent}" Click="DownloadCenter_Click"
+                                                               ToolTip="{l:Text Zh='在浏览器中打开下载中心', En='Open the download center in your browser'}">
+                                                        <Run x:Name="DownloadCenterUrl" />
+                                                    </Hyperlink>
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </Border>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                             <StackPanel x:Name="AboutSettings" Visibility="Collapsed">

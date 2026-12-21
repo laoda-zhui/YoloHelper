@@ -100,6 +100,23 @@ public partial class MainWindow
     private void OpenLicenses_Click(object sender, RoutedEventArgs e) =>
         OpenInWindows(Path.Combine(AppContext.BaseDirectory, "licenses"));
 
+    private void DownloadCenter_Click(object sender, RoutedEventArgs e) =>
+        OpenInWindows(UpdateService.UpdateWebsite);
+
+    private void CopyDownloadLink_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(UpdateService.UpdateWebsite);
+            ShowSuccess(T("下载中心网址已复制", "Download link copied"));
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ShowError(T($"剪贴板暂时不可用。请稍后再试。\n{UpdateService.UpdateWebsite}",
+                $"The clipboard is temporarily unavailable. Try again later.\n{UpdateService.UpdateWebsite}"));
+        }
+    }
+
     private void ProjectPage_Click(object sender, RoutedEventArgs e)
     {
         try

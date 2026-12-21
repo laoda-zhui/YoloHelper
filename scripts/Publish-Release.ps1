@@ -216,6 +216,7 @@ if (!$BuildOnly) {
     }
     $gh = (Get-Command -Name $GitHubCli -CommandType Application).Source
     Invoke-Gh @('auth', 'status', '--active', '--hostname', 'github.com') | Out-Null
+    $EdgeOneCli = Resolve-UpdateSiteCli $EdgeOneCli
     $latest = Get-LatestTag
     if ($latest) {
         if ($latest -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Unexpected GitHub Latest tag: $latest." }
@@ -246,6 +247,7 @@ if (Test-Path -LiteralPath $directory) {
     if ($FullOnly -and $deltaAssets.Count) { throw 'Existing receipt contains incremental packages.' }
     $assetNames += $deltaAssets | ForEach-Object Name
     $receiptNames = $assetNames + 'release-notes.md'
+    if ($receipt.assets.Contains($feedName)) { $receiptNames += $feedName }
     if ($receipt.assets.Count -ne $receiptNames.Count) { throw 'The receipt does not list the expected release files.' }
     $assets = Get-AssetMetadata $directory
     foreach ($name in $receiptNames) {
@@ -321,7 +323,7 @@ if (Test-Path -LiteralPath $directory) {
         $source = "https://github.com/$github/tree/$version"
         $sourceZip = "https://github.com/$github/archive/refs/tags/$version.zip"
         [IO.File]::WriteAllText((Join-Path $stage 'release-notes.md'),
-            "[下载完整安装包 / Download installer](https://github.com/$github/releases/download/$version/$setupName)`n`n## 简体中文`n`n$zh`n`n## English`n`n$en`n`n[对应源码 / Corresponding source]($source) · [Source ZIP]($sourceZip) · [AGPL-3.0-only]($source/LICENSE)`n", $utf8)
+            "[下载中心 / Download center]($mirrorRoot/) · [GitHub 安装包 / GitHub installer](https://github.com/$github/releases/download/$version/$setupName)`n`n## 简体中文`n`n$zh`n`n## English`n`n$en`n`n[对应源码 / Corresponding source]($source) · [Source ZIP]($sourceZip) · [AGPL-3.0-only]($source/LICENSE)`n", $utf8)
         Copy-Item -LiteralPath (Join-Path $repo 'USER_GUIDE.md') -Destination $stage
         $baseReceipts = [ordered]@{}
         $manifest = @{
@@ -352,6 +354,10 @@ if ($BuildOnly -and !$SignFeed) { return }
 # Keep the original JSON for existing clients. New clients require the signed feed on both channels.
 $assets[$feedName] = New-SignedUpdateFeed $directory $version $assets
 $assetNames += $feedName
+if (!$receipt.assets.Contains($feedName)) {
+    $receipt.assets[$feedName] = $assets[$feedName]
+}
+Write-UpdateReceipt $receiptPath $receipt
 if ($BuildOnly) { return }
 
 $push = @()
@@ -376,13 +382,19 @@ if (!$githubRelease) {
     $githubRelease = Get-GitHubRelease
 }
 $missing = @(Find-MissingGitHubAssets $githubRelease)
-if ($missing.Count) {
+for ($uploadAttempt = 1; $missing.Count; $uploadAttempt++) {
     if (!$githubRelease.isDraft) { throw "GitHub $version is public and missing release files." }
+    if ($uploadAttempt -gt 3) { throw 'GitHub draft is missing verified attachments after three upload attempts.' }
     Write-Host "Uploading GitHub: $($missing -join ', ')"
     $paths = @($missing | ForEach-Object { Join-Path $directory $_ })
-    Invoke-Gh (@('release', 'upload', $version, '--repo', $github) + $paths) | Out-Host
+    try { Invoke-Gh (@('release', 'upload', $version, '--repo', $github) + $paths) | Out-Host }
+    catch {
+        if ($uploadAttempt -ge 3) { throw }
+        Write-Warning 'GitHub upload interrupted. Checking which assets are still missing.'
+        Start-Sleep -Seconds (2 * $uploadAttempt)
+    }
     $githubRelease = Get-GitHubRelease
-    if (@(Find-MissingGitHubAssets $githubRelease).Count) { throw 'GitHub draft is missing verified attachments.' }
+    $missing = @(Find-MissingGitHubAssets $githubRelease)
 }
 if ($githubRelease.isDraft -or $latest -cne $version) {
     $currentLatest = Get-LatestTag
@@ -399,7 +411,14 @@ $http.Timeout = [Threading.Timeout]::InfiniteTimeSpan
 $http.DefaultRequestHeaders.UserAgent.ParseAdd('YoloHelper-Release/1.0')
 try {
     foreach ($name in $assetNames) {
-        Assert-PublicGitHubAsset $http $name $assets[$name]
+        for ($attempt = 1; ; $attempt++) {
+            try { Assert-PublicGitHubAsset $http $name $assets[$name]; break }
+            catch {
+                if ($attempt -ge 3) { throw }
+                Write-Warning "Retrying public GitHub verification for $name."
+                Start-Sleep -Seconds (2 * $attempt)
+            }
+        }
         Write-Host "Verified GitHub $name · $($assets[$name].sha256)"
     }
 } finally { $http.Dispose() }

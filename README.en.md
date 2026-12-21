@@ -6,6 +6,8 @@ YoloHelper is a Windows desktop app for setting up YOLO, annotating images, expo
 
 [Download the Windows x64 installer or portable ZIP](https://update.huchengrui.me/) · [GitHub Releases](https://github.com/laoda-zhui/YoloHelper/releases/latest) · [Chinese user guide](USER_GUIDE.md)
 
+Open [update.huchengrui.me](https://update.huchengrui.me/) from **Download center** at the top right of Environment setup or in the gear menu. To share the address, choose **Settings → Updates → Copy link**.
+
 ## Getting started
 
 - **Installer**. Run `YoloHelper-…-win-x64-setup.exe`. It installs for the current user under `%LOCALAPPDATA%\Programs\YoloHelper` by default. Administrator rights are unnecessary. Setup adds a Start menu entry and creates a desktop shortcut by default. Open `Uninstall YoloHelper` in the app folder to uninstall. Projects are kept by default. You can opt in to permanently deleting projects, datasets, and trained models in the current workspace. Run the new installer in the existing installation folder to refresh an older uninstaller.
@@ -91,7 +93,7 @@ For detection projects, choose **Cloud training** and **Connect to server**. Ver
 
 ## Settings
 
-![Gear menu with Settings, Check for updates, GitHub project page, and the installed version](docs/images/settings-flyout-en.png)
+![Settings and Updates showing the download center address and Copy link button](docs/images/download-center-en.png)
 
 ![Settings with General, Updates, and About on the left and the app language control on the right](docs/images/settings-en.png)
 
@@ -139,6 +141,6 @@ Use PowerShell 7.4 or later, the .NET 10 SDK, GitHub CLI, and Inno Setup 6.7.4. 
 .\scripts\Publish-Release.ps1
 ```
 
-Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. Official publication also needs the Windows user's release signing key and an EdgeOne CLI login to the project's free workspace. The script signs the release, publishes and verifies GitHub assets, then deploys and verifies the update site. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Rerun from the same commit to resume. [Signing, testing and recovery](docs/plans/PLAN-1.36.14.md)
+Update the version in `YOLOStudio.csproj` and add its `version`, `notes`, and `notes_en` entry to `scripts/release-history.json`. Commit the changes and publish from `main`. Official publication also needs the Windows user's release signing key and an EdgeOne CLI login to the project's free workspace. The script signs the release, publishes and verifies GitHub assets, then deploys and verifies the update site. Files are saved under `%LOCALAPPDATA%\YoloHelperRelease\<version>`. Rerun from the same commit to retry missing uploads and verify the site. [Signing](docs/plans/PLAN-1.36.14.md) · [Publishing, testing and recovery](docs/plans/PLAN-1.36.15.md)
 
 Add `-BuildOnly` to prepare local release files. Use `-Dotnet`, `-GitHubCli`, or `-InnoSetupCompiler` to pass executable paths if needed.

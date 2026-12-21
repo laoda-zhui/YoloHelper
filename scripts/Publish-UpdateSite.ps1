@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$ReleaseDirectory,
     [string]$EdgeOneCli,
     [string]$GitHubCli,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,
+    [switch]$Redeploy
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -22,13 +23,7 @@ if (!$GitHubCli) {
     $tool = Join-Path $env:LOCALAPPDATA 'YoloHelperRelease/tools/gh/gh.exe'
     $GitHubCli = if ([IO.File]::Exists($tool)) { $tool } else { 'gh' }
 }
-if (!$VerifyOnly) {
-    if (!$EdgeOneCli) {
-        $tool = 'E:\YoloStudioDev\tools\edgeone-cli\node_modules\.bin\edgeone.cmd'
-        $EdgeOneCli = if ([IO.File]::Exists($tool)) { $tool } else { 'edgeone.cmd' }
-    }
-    $EdgeOneCli = (Get-Command $EdgeOneCli -CommandType Application).Source
-}
+if ($VerifyOnly -and $Redeploy) { throw 'Choose verification or redeployment, not both.' }
 
 function Assert-GitHubLatest($Feed) {
     $json = & $GitHubCli release view --repo laoda-zhui/YoloHelper --json tagName,isDraft,isPrerelease,assets
@@ -50,7 +45,28 @@ function Assert-GitHubLatest($Feed) {
     }
 }
 
+function Test-CurrentUpdateSite([string]$Site) {
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect = $false
+    $handler.UseCookies = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [timespan]::FromSeconds(10)
+    $client.MaxResponseContentBufferSize = 512KB
+    $client.DefaultRequestHeaders.CacheControl = [Net.Http.Headers.CacheControlHeaderValue]::Parse('no-cache')
+    try {
+        foreach ($item in @($feedName, 'index.html', 'YoloHelper-update.json')) {
+            $rel = if ($item -eq 'index.html') { '' } else { $item }
+            $data = $client.GetByteArrayAsync("$mirrorRoot/$rel").GetAwaiter().GetResult()
+            if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)) -cne
+                (Get-FileHash -LiteralPath (Join-Path $Site $item)).Hash) { return $false }
+        }
+        return $true
+    } catch { return $false }
+    finally { $client.Dispose() }
+}
+
 function Assert-UpdateSite([string]$Site) {
+    $verified = [ordered]@{}
     $handler = [Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $false
     $handler.UseCookies = $false
@@ -72,6 +88,7 @@ function Assert-UpdateSite([string]$Site) {
                         throw "Unexpected content for $rel."
                     }
                     Write-Host "Verified update site $($f.Name) · $($f.Length) bytes · $hash"
+                    $verified[$f.Name] = [ordered]@{ path = "/$rel"; size = $f.Length; sha256 = $hash.ToLowerInvariant() }
                     break
                 } catch {
                     if ($try -ge 4) { throw }
@@ -80,6 +97,7 @@ function Assert-UpdateSite([string]$Site) {
             }
         }
     } finally { $client.Dispose() }
+    $verified
 }
 
 & (Join-Path $PSScriptRoot 'Invoke-DevTask.ps1') -Kind Build -Task {
@@ -90,20 +108,26 @@ function Assert-UpdateSite([string]$Site) {
     if (!$VerifyOnly) {
         Push-Location -LiteralPath $scratch
         try {
-            $workspace = (& $EdgeOneCli whoami 2>&1) -join [Environment]::NewLine
-            if ($LASTEXITCODE -ne 0 -or $workspace -notmatch 'Workspace Name:\s+makers-workspace\s' -or
-                $workspace -notmatch 'Plan:\s+Free\s' -or $workspace -notmatch 'Status:\s+Active\b') {
-                throw 'Select the active free makers-workspace with edgeone login --site china before publishing.'
-            }
+            $EdgeOneCli = Resolve-UpdateSiteCli $EdgeOneCli
             Assert-GitHubLatest $feed
-            Write-Host "Deploying verified $tagName to $projectName"
-            $result = & $EdgeOneCli makers deploy $site -n $projectName -e production -a overseas --skip-ai-gateway-sync --json 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                $result | Where-Object { $_ -notmatch '(?i)https?://|secret|token|key|authorization' } | Select-Object -Last 8 | Out-Host
-                throw "EdgeOne deployment failed. Resume with Publish-UpdateSite.ps1 -ReleaseDirectory '$directory'."
+            if (!$Redeploy -and (Test-CurrentUpdateSite $site)) {
+                Write-Host "The current feed and page already match $tagName. Verifying without a duplicate deployment."
+            } else {
+                Write-Host "Deploying verified $tagName to $projectName"
+                $result = & $EdgeOneCli makers deploy $site -n $projectName -e production -a overseas --skip-ai-gateway-sync --json 2>&1
+                if ($LASTEXITCODE -ne 0 -and !(Test-CurrentUpdateSite $site)) {
+                    $result | Where-Object { $_ -notmatch '(?i)https?://|secret|token|key|authorization' } | Select-Object -Last 8 | Out-Host
+                    throw "EdgeOne deployment failed. Resume with Publish-UpdateSite.ps1 -ReleaseDirectory '$directory'."
+                }
             }
         } finally { Pop-Location }
     }
-    Assert-UpdateSite $site
+    $verified = Assert-UpdateSite $site
+    if (!$VerifyOnly) {
+        Write-UpdateReceipt (Join-Path $directory 'site-receipt.json') ([ordered]@{
+            version = $tagName; commit = $receipt.commit; website = $mirrorRoot; project = $projectName
+            verifiedUtc = [DateTimeOffset]::UtcNow.ToString('o'); files = $verified
+        })
+    }
     Write-Host "Verified $tagName at $mirrorRoot/"
 }

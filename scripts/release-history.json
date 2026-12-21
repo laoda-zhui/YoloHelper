@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.15",
+    "notes": "在「环境部署」右上角和左下角齿轮菜单中点击「下载中心」，可直接打开 update.huchengrui.me，获取最新版安装包或便携版。「设置 → 更新」单独显示完整网址，支持一键复制。新版发布时会自动补传缺失附件，网站同步后逐个校验文件。",
+    "notes_en": "Open update.huchengrui.me from the top right of Environment setup or the gear menu for the latest installer and portable ZIP. Settings → Updates shows the full address and a Copy link button. Publishing now retries missing uploads and verifies each file on the download site."
+  },
+  {
     "version": "v1.36.14",
     "notes": "新版本优先通过 update.huchengrui.me 检查并下载更新，连接失败时自动切换到 GitHub。优先下载增量包，完整包按块下载并支持分块重试。安装前验证发布签名、文件大小和 SHA-256。更新窗口显示下载来源、进度和切换状态。旧版连接不上 GitHub 时，可先在更新网站下载安装包升级一次。",
     "notes_en": "Updates now use update.huchengrui.me first and switch to GitHub if needed. The updater prefers smaller patches, retries individual parts of full downloads, and verifies the release signature, size and SHA-256 before installing. The dialog shows the source, progress and fallback status. Older versions without GitHub access can use the installer from the update website once."
