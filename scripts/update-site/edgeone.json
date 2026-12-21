@@ -5,6 +5,15 @@
       { "key": "X-Frame-Options", "value": "DENY" },
       { "key": "Referrer-Policy", "value": "no-referrer" }
     ] },
+    { "source": "/", "headers": [
+      { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+    ] },
+    { "source": "/index.html", "headers": [
+      { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+    ] },
+    { "source": "/media/*", "headers": [
+      { "key": "Cache-Control", "value": "public, max-age=86400" }
+    ] },
     { "source": "/YoloHelper-stable.json", "headers": [
       { "key": "Cache-Control", "value": "no-store, max-age=0" }
     ] },

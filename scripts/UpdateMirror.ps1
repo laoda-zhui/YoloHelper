@@ -137,6 +137,31 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
         [IO.File]::Copy($path, (Join-Path $OutputDirectory $feedName))
         [IO.File]::Copy($manifestFile, (Join-Path $OutputDirectory 'YoloHelper-update.json'))
         $html = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'update-site/index.html'))
+        # Only ship the local illustrations referenced by the page. Hash the media set
+        # so a photo-only change updates the page and breaks stale browser caches.
+        $mediaSource = Join-Path $PSScriptRoot 'update-site/media'
+        $mediaTarget = [IO.Directory]::CreateDirectory((Join-Path $OutputDirectory 'media')).FullName
+        $files = @(Get-ChildItem -LiteralPath $mediaSource -File -Filter '*.webp' | Sort-Object Name)
+        $mediaHashes = foreach ($item in $files) {
+            if ($item.Name -cnotmatch '^(eagle|car|surf)(-thumb)?\.webp$|^(deploy|label|train|predict)-(zh|en)\.webp$' -or
+                $item.Length -le 0 -or $item.Length -gt 512KB -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Invalid update site image: $($item.Name)"
+            }
+            [IO.File]::Copy($item.FullName, (Join-Path $mediaTarget $item.Name))
+            "$($item.Name):$((Get-FileHash -LiteralPath $item.FullName).Hash)"
+        }
+        if ($files.Count -ne 14) { throw 'The download center requires three scenes, their thumbnails and eight screenshots.' }
+        foreach ($name in 'manrope-latin.woff2', 'manrope-OFL.txt') {
+            $item = Get-Item -LiteralPath (Join-Path $mediaSource $name)
+            if ($item.Length -le 0 -or $item.Length -gt 128KB -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Unexpected font asset: $name"
+            }
+            [IO.File]::Copy($item.FullName, (Join-Path $mediaTarget $item.Name))
+            $mediaHashes += "$($item.Name):$((Get-FileHash -LiteralPath $item.FullName).Hash)"
+        }
+        $mediaVersion = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes(($mediaHashes -join '|')))).Substring(0,12)
+        $html = $html.Replace('__MEDIA_VERSION__', $mediaVersion)
         [IO.File]::WriteAllText((Join-Path $OutputDirectory 'index.html'), $html.Replace('__PUBLIC_KEY__', $publicKeyText))
         [IO.File]::Copy((Join-Path $PSScriptRoot 'update-site/edgeone.json'), (Join-Path $OutputDirectory 'edgeone.json'))
     }

@@ -42,7 +42,45 @@ const expected = JSON.parse(fs.readFileSync(path.join(release,'release-receipt.j
     await page.goto(host, {waitUntil:'domcontentloaded',timeout:45000});
     await page.waitForSelector('#setup:enabled');
     assert.match(await page.locator('#version').textContent(), new RegExp(expected.version));
-    if (shots) await page.screenshot({path:path.join(shots,'downloads.png')});
+    await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator('#trust').isVisible(),true);
+    await page.locator('#scene').evaluate(img=>img.decode());
+    assert.match(await page.locator('#boxes').textContent(),/bird/);
+    if (shots) await page.screenshot({path:path.join(shots,'downloads.png'),fullPage:true});
+    for(const scene of ['car','surf','eagle']){
+      await page.locator('[data-scene="'+scene+'"]').click();
+      await page.waitForSelector('[data-scene="'+scene+'"][aria-pressed="true"]');
+      await page.locator('#scene').evaluate(img=>img.decode());
+      assert.equal(await page.locator('.box').count(),scene==='surf'?2:1);
+    }
+    await page.locator('#toggle-boxes').click();
+    assert(await page.locator('#boxes').isHidden());
+    await page.locator('#toggle-boxes').click();
+    assert(await page.locator('#boxes').isVisible());
+    await page.locator('#checksum').click();
+    for(const [name,sel] of [['-setup.exe','#exe-hash'],['.zip','#zip-hash']]){
+      assert.equal(await page.locator(sel).textContent(),expected.assets['YoloHelper-'+expected.version.slice(1)+'-win-x64'+name].sha256);
+    }
+    await page.keyboard.press('Escape');
+    assert(await page.locator('#checks').isHidden());
+    for(const entry of ['deploy','train','predict','label']){
+      await page.locator('[data-preview="'+entry+'"]').click();
+      await page.locator('#screenshot').evaluate(img=>img.decode());
+      assert.match(await page.locator('#screenshot').getAttribute('src'),new RegExp(entry+'-zh[.]webp'));
+    }
+    await page.locator('#open-preview').click();
+    await page.locator('#large').evaluate(img=>img.decode());
+    assert(await page.locator('#lightbox').isVisible());
+    await page.locator('#lightbox .close').click();
+    assert.match(await page.locator('#releases details').first().textContent(),new RegExp(expected.version));
+    await page.locator('#help summary').first().click();
+    assert(await page.locator('#help p').first().isVisible());
+    await page.locator('#help summary').first().click();
+    await page.locator('#theme').click();
+    assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
+    await page.locator('#theme').click();
+    await page.evaluate(()=>localStorage.removeItem('yh-theme'));
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     async function save(type) {
       const [file] = await Promise.all([page.waitForEvent('download',{timeout:240000}),page.locator('#'+type).click()]);
       const name = file.suggestedFilename();
@@ -71,6 +109,12 @@ const expected = JSON.parse(fs.readFileSync(path.join(release,'release-receipt.j
     await page.locator('#language').click();
     await page.emulateMedia({colorScheme:'dark'});
     await page.setViewportSize({width:365,height:820});
+    await page.waitForSelector('html[data-mode="dark"]');
+    await page.locator('#menu').click();
+    assert(await page.locator('#nav').isVisible());
+    await page.keyboard.press('Escape');
+    assert(await page.locator('#nav').isHidden());
+    assert.match(await page.locator('#screenshot').getAttribute('src'),/label-en[.]webp/);
     assert.match(await page.locator('#setup').textContent(),/Installer/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),365);
     if (shots) await page.screenshot({path:path.join(shots,'downloads-en-dark.png'),fullPage:true});
@@ -81,6 +125,8 @@ const expected = JSON.parse(fs.readFileSync(path.join(release,'release-receipt.j
       await page.reload();
       await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('未能验证'));
       assert(await page.locator('#setup').isDisabled());
+      assert(await page.locator('#fallback').isVisible());
+      assert(await page.locator('#trust').isHidden());
     }
     assert.equal(saves,2);
     assert.deepEqual(errors,[]);

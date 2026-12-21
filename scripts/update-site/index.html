@@ -3,92 +3,660 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YoloHelper · 下载中心 / Downloads</title>
+<title>YoloHelper · 下载中心</title>
+<meta name="description" content="下载开源的 Windows YOLO 视觉工作台 YoloHelper。部署环境、标注数据、训练模型、实时识别，提供安装包和便携版。">
+<meta name="theme-color" content="#081419">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230c2229'/%3E%3Cpath fill='%2362f4c7' d='M6 9h7l7 10 7-10h7L23 24v8h-6v-8Z'/%3E%3C/svg%3E">
+<link rel="preload" href="/media/manrope-latin.woff2?v=__MEDIA_VERSION__" as="font" type="font/woff2" crossorigin>
 <style>
-:root{color-scheme:light dark;--bg:#f6f7fb;--panel:white;--ink:#202536;--hint:#585f75;--line:#dde1eb;--accent:#334fd2;--tint:#e6ecff;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#1e1e2e;--panel:#262738;--ink:#cdd6f4;--hint:#a6adc8;--line:#414459;--accent:#b4befe;--tint:#393c55;--on:#1e1e2e}}
+@font-face{font-family:Manrope;src:url('/media/manrope-latin.woff2?v=__MEDIA_VERSION__') format('woff2');font-weight:400 800;font-display:swap}
+:root{
+  color-scheme:light;
+  --ink:#0e2028;--muted:#55656d;--paper:#fcfdfd;--surface:#eff5f4;--rule:#dae4e4;
+  --accent:#00795e;--mint:#65f4c9;--deep:#071319;--inset:#e1f7ef;--line:rgba(215,247,249,.16);
+  --width:min(86vw,1280px);--mono:"Cascadia Mono",Consolas,"SFMono-Regular",monospace
+}
+:root[data-mode="dark"]{color-scheme:dark;--ink:#eaf3f4;--muted:#a1b2b9;--paper:#0c181e;--surface:#112229;--rule:#23373e;--accent:#6ceec6;--inset:#183931}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;margin:0}
-main{max-width:800px;margin:auto;padding:28px 24px}
-header,footer,.actions,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-header{margin-bottom:52px}header strong{margin-right:auto;font-size:19px;letter-spacing:-.5px}
-svg{width:34px;height:34px;color:var(--accent)}
-h1{font-size:clamp(28px,5vw,40px);line-height:1.2;letter-spacing:-.03em;margin:12px 0}
-p{color:var(--hint);margin:8px 0}
-#version{font-size:14px;font-weight:600;color:var(--accent);background:var(--tint);padding:5px 10px;border-radius:8px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;margin:24px 0 18px}
-button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 18px;cursor:pointer;font:inherit;font-weight:600;color:var(--ink)}
-button:enabled:hover{border-color:var(--accent);filter:brightness(.95)}
-button:disabled{opacity:.6;cursor:default}
-#setup{background:var(--accent);color:var(--on);border-color:var(--accent)}
-#language,#cancel{font-size:14px;padding:5px 11px}
-#notes{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px;margin:0}
-#status{flex:1;min-width:170px;font-size:14px}
-.row{margin-top:12px}
-progress{width:100%;accent-color:var(--accent);height:10px}
-code{display:block;overflow-wrap:anywhere;margin:8px 0}
-footer,details{color:var(--hint);font-size:14px}
-details{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
-summary{cursor:pointer}
-a{color:var(--accent);text-underline-offset:3px}
-@media(max-width:520px){.actions button{width:100%}section{padding:18px}main{padding:18px}header{margin-bottom:32px}}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:36px}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.65 Manrope,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,a,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{color:inherit;background:none;border:0;padding:0;cursor:pointer;font:inherit}
+button:disabled{opacity:.55;cursor:wait}
+a{color:inherit;text-decoration:none}
+a:hover,summary:hover{color:var(--accent)}
+button,a{transition:background .18s,color .18s,box-shadow .18s,transform .18s,border-color .18s}
+:focus-visible{outline:3px solid #2396ff;outline-offset:5px;border-radius:4px}
+svg{width:1.25em;height:1.25em;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3,p,figure{margin:0}
+h2{letter-spacing:-.027em;line-height:1.23;font-size:clamp(30px,3.1vw,45px);font-weight:800}
+::selection{background:#75f6d0;color:#071319}
+.wrap{width:var(--width);margin-inline:auto}
+.flex{display:flex;align-items:center;gap:10px}
+.hero{
+  background:radial-gradient(ellipse at 60% 100%,#0b2931 0,transparent 54%),linear-gradient(110deg,#061116,#091a20 70%,#072129);
+  color:#f8fcff;position:relative;isolation:isolate;overflow:hidden;--accent:var(--mint)
+}
+.hero:before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(ellipse at 2% 20%,#1840474a,transparent 51%)}
+:root[data-mode=dark] .hero{background:radial-gradient(ellipse at 78% 56%,#0c282f,transparent 53%),#050b0e}
+:root[data-mode=dark] .hero:before{content:none}
+header{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:24px;height:82px;border-bottom:1px solid var(--line)}
+.brand{font-size:22px;font-weight:800;letter-spacing:-.055em;line-height:1;gap:11px}
+.brand svg{color:var(--accent);width:35px;height:35px}
+nav,.tools{font-size:14px;font-weight:600}
+nav{display:flex;gap:clamp(22px,3.1vw,46px);height:100%;align-items:stretch;color:#c5d1d5}
+nav a{display:flex;align-items:center;position:relative}
+nav a:first-child{color:white}
+nav a:first-child:after{content:"";position:absolute;bottom:-1px;left:8%;right:8%;height:2px;background:var(--mint)}
+.tools{gap:18px}
+.tools a,.tools button{gap:7px;color:#e9f3f5}
+.tools a:hover,.tools button:hover{color:var(--mint)}
+.tools .divider{height:17px;width:1px;background:#ffffff40}
+#theme{width:32px;height:36px;justify-content:center;margin-right:-6px}
+#theme svg{width:19px;height:19px}
+#menu{display:none}
+.fold{position:relative;display:flex;align-items:center;min-height:clamp(548px,42.5vw,654px);padding:clamp(66px,6.2vw,98px) 0 clamp(72px,6.8vw,106px)}
+.copy{position:relative;z-index:1;width:48%}
+.meta{font-size:13px;color:#c4d4da;gap:16px;letter-spacing:.02em;font-weight:600}
+#version{color:var(--mint);font-size:13px;display:inline-flex;align-items:center;gap:9px;font-weight:700;min-height:26px}
+#version:before{content:"";width:7px;height:7px;display:block;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #69ffce19;margin-left:4px}
+#version.pending{color:#c4d4da}
+.platform{border-left:1px solid #b5cbd84a;padding-left:16px;line-height:1.15}
+h1{font-size:clamp(72px,7.4vw,113px);letter-spacing:-.06em;margin:12px 0 22px -.045em;line-height:1.11;font-weight:800}
+.tagline{font-size:clamp(24px,2.12vw,32px);line-height:1.37;font-weight:700;letter-spacing:-.015em}
+.lede{margin-top:14px;max-width:27.5em;width:91%;font-size:clamp(15px,1.16vw,17px);line-height:1.85;color:#b4c5cb;text-wrap:balance}
+.actions{margin-top:35px;gap:14px;flex-wrap:wrap}
+.actions button{border:1px solid transparent;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:11px;font-size:16px;font-weight:700;min-height:58px;padding:0 clamp(17px,1.5vw,24px);white-space:nowrap}
+.actions svg{width:21px;height:21px}
+.actions small{font-size:12px;letter-spacing:0;font-weight:600;opacity:.79;border-left:1px solid #ffffff4f;padding-left:12px;line-height:1.15;font-variant-numeric:tabular-nums}
+#setup{color:#052119;background:var(--mint);box-shadow:0 6px 24px #3ce9bb16}
+#setup small{border-color:#06463252}
+#zip{border:1px solid #c5d9e451;background:#ffffff0e;backdrop-filter:blur(10px)}
+#setup:enabled:hover{background:#91ffdd;box-shadow:0 6px 30px #43fdc42e}
+#zip:enabled:hover{border-color:#b2c6caad;background:#ffffff1f}
+.actions button:enabled:hover{transform:translateY(-2px)}
+.actions button:enabled:active{transform:translateY(1px)}
+.feedback{font-size:13px;color:#a8bac2;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:18px;max-width:95%;min-height:24px}
+.feedback>svg{color:var(--mint);width:16px;height:16px}
+#status{max-width:91%}
+#cancel,.text-link{text-decoration:underline;text-underline-offset:4px;color:var(--accent)}
+#cancel{padding:3px 10px}
+#checksum{font-size:12px;border-bottom:1px solid #cdd7d666;line-height:1.5;color:#c7d5da}
+#checksum:hover{color:var(--mint)}
+progress{display:block;width:min(435px,94%);height:5px;appearance:none;border:0;border-radius:6px;margin-top:14px;accent-color:var(--mint);overflow:hidden}
+progress::-webkit-progress-bar{background:#ffffff26}
+progress::-webkit-progress-value{background:var(--mint);border-radius:6px}
+progress::-moz-progress-bar{background:var(--mint)}
+.showcase{position:absolute;inset:0 0 0 48%;display:flex;align-items:center;justify-content:center}
+.frame{position:absolute;width:121%;aspect-ratio:5/4;transform:translate(2%,-2%);pointer-events:none}
+.frame:before{content:"";inset:-22% -25%;position:absolute;background:radial-gradient(ellipse 48% 48% at 50% 50%,#21535b6b,transparent)}
+#scene{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;
+  mask-image:linear-gradient(to right,transparent 1%,#000 17%,#000 84%,transparent 99%),linear-gradient(to bottom,transparent 2%,#000 27%,#000 71%,transparent 96%),radial-gradient(ellipse 67% 60%,#000 54%,transparent 99%);
+  mask-composite:intersect;transition:opacity .25s}
+.showcase[data-current=car] .frame{aspect-ratio:1650/1223}
+.showcase[data-current=surf] .frame{aspect-ratio:1650/1319}
+.showcase[data-current=surf] #scene{filter:brightness(.83)}
+.showcase[data-current=surf] .box{box-shadow:0 0 0 1px #02283052}
+.showcase[data-current=surf] .box b{box-shadow:0 1px 9px #0324323d}
+.showcase[data-current=surf] .box:first-child b{background:#034637;color:#8bffdb}
+.frame:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 52% 51% at 50% 50%,transparent 55%,#05181d54 76%,transparent 100%)}
+#boxes{position:absolute;inset:0;z-index:1}
+.box{position:absolute;color:var(--mint);border:1px solid color-mix(in srgb,currentColor 65%,transparent);box-shadow:0 0 1px #172b2e30;animation:acquire .36s ease-out both}
+.box:nth-child(2){color:#ffda80;animation-delay:.08s}
+@keyframes acquire{from{opacity:0;transform:scale(1.06)}}
+.box b{word-spacing:.15em;position:absolute;top:-1px;left:-1px;transform:translateY(-100%);font:600 13px/1.25 var(--mono);padding:4px 9px 5px;border-radius:5px 5px 0 0;background:var(--mint);color:#032119;white-space:nowrap}
+.box:nth-child(2) b{background:#ffda80;inset:auto auto -1px -1px;transform:translateY(100%);border-radius:0 0 4px 4px}
+.box i{position:absolute;width:15px;height:15px;border:solid currentColor;border-width:3px 0 0 3px}
+.box i:nth-child(1){top:-2px;left:-2px}
+.box i:nth-child(2){top:-2px;right:-2px;transform:rotate(90deg)}
+.box i:nth-child(3){bottom:-2px;right:-2px;transform:rotate(180deg)}
+.box i:nth-child(4){bottom:-2px;left:-2px;transform:rotate(-90deg)}
+.scenes{position:absolute;bottom:8%;left:4%;right:0;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.thumbs{gap:10px}
+.thumbs button{display:block;border-radius:8px;overflow:hidden;opacity:.62;border:1px solid #ffffff47}
+.thumbs img{display:block;width:60px;aspect-ratio:1.52;object-fit:cover}
+.thumbs button[aria-pressed=true]{box-shadow:0 0 0 2px #0a232a,0 0 0 4px var(--mint);border-color:transparent;opacity:1}
+.thumbs button:hover{opacity:1}
+.thumbs button[aria-busy=true]{opacity:.38;cursor:progress}
+.feedback:has(#fallback:not([hidden]))>svg{display:none}
+.feedback #trust{flex-shrink:0}
+.thumbs button[aria-busy=true]:after{content:"";display:block;position:absolute;inset:0;margin:auto;width:14px;height:14px;border:2px solid #fff7;border-right-color:white;border-radius:50%;animation:rotate .6s linear infinite}
+.thumbs button{position:relative}
+@keyframes rotate{to{transform:rotate(360deg)}}
+#toggle-boxes:focus-visible{outline-color:var(--mint)}
+#toggle-boxes{color:#deeaee;font:500 13px/1.2 var(--mono);letter-spacing:.02em;gap:10px;min-height:42px}
+#toggle-boxes:hover{color:var(--mint)}
+#toggle-boxes svg{width:19px;height:19px}
+#toggle-boxes span{height:15px;width:1px;background:var(--line)}
+.faint{color:var(--muted)}
+.preview{padding:clamp(68px,6.5vw,98px) 0 clamp(78px,7.8vw,122px)}
+.section-top{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:38px}
+.section-top small{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.kicker{font:600 12px/1.2 var(--mono);text-transform:uppercase;color:var(--accent);letter-spacing:.1em;display:flex;align-items:center;gap:9px;margin-bottom:14px}
+.kicker:before{content:"";display:block;width:14px;height:12px;background:linear-gradient(90deg,currentColor 34%,transparent 34% 56%,currentColor 56% 90%,transparent 90%);transform:skew(-24deg);margin-left:3px}
+.preview-grid{display:grid;grid-template-columns:30% 1fr;gap:6%;align-items:center}
+.feature{border-bottom:1px solid var(--rule);padding:21px 0;position:relative}
+.feature:first-child{border-top:1px solid var(--rule)}
+.feature button{display:flex;align-items:center;text-align:left;gap:15px;font-size:clamp(17px,1.38vw,21px);font-weight:700;width:100%;color:var(--muted);letter-spacing:-.02em}
+.feature button svg:last-child{margin-left:auto;width:18px;height:18px}
+.feature:has(button[aria-pressed=true]){border-bottom-color:var(--accent)}
+.feature button[aria-pressed=true]{color:var(--ink)}
+.feature button[aria-pressed=true] svg,.feature button:hover{color:var(--accent)}
+.feature p{font-size:15px;line-height:1.85;color:var(--muted);margin:10px 2px 0 calc(15px + clamp(17px,1.38vw,21px)*1.25)}
+.feature button[aria-pressed=false]+p{display:none}
+.feature button[aria-pressed=true] svg:last-child{transform:rotate(-45deg)}
+#open-preview{cursor:zoom-in;position:relative;display:block;width:100%;padding:clamp(18px,2.8vw,46px);border-radius:22px;overflow:hidden;
+ background:radial-gradient(ellipse at 8% 95%,#8fcdd5 0,transparent 65%),radial-gradient(ellipse at 108% 28%,#6eceb7 0,transparent 70%),#dbf3ed}
+:root[data-mode=dark] #open-preview{background:radial-gradient(ellipse at 8% 95%,#20616c 0,transparent 65%),radial-gradient(ellipse at 108% 28%,#35816d 0,transparent 70%),#23464d}
+#open-preview:before{content:"";position:absolute;inset:0;background:radial-gradient(#08545240 .85px,transparent .95px);background-size:14px 14px;mask-image:linear-gradient(150deg,#000,transparent 75%)}
+#open-preview img{position:relative;display:block;width:100%;height:auto;border-radius:9px;box-shadow:0 20px 42px -14px #05192777,0 0 0 1px #071a2522;transition:transform .32s}
+#open-preview:hover img{transform:scale(1.015)}
+.zoom{position:absolute;right:13px;bottom:13px;border-radius:11px;padding:9px;background:#081c22c9;backdrop-filter:blur(10px);color:white;box-shadow:0 1px 6px #00162429}
+#changes{background:var(--surface);border-block:1px solid var(--rule)}
+.two-col{display:grid;grid-template-columns:30% minmax(0,1fr);gap:6%;padding-block:clamp(62px,6.3vw,96px)}
+.two-col h2{font-size:clamp(27px,2.6vw,40px)}
+.sub-link{display:inline-flex;gap:7px;align-items:center;margin-top:22px;font-size:14px;font-weight:650;color:var(--accent)}
+.sub-link:hover{text-decoration:underline;text-underline-offset:5px}
+.sub-link svg{width:16px;height:16px}
+details{border-bottom:1px solid var(--rule)}
+summary{display:flex;align-items:center;gap:14px;cursor:pointer;list-style:none;font-size:17px;font-weight:700;padding:20px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:15px;height:15px;flex:none;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat;margin-left:auto}
+details[open] summary:after{background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat}
+details p{color:var(--muted);font-size:15px;padding-bottom:24px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty}
+details:first-child summary{padding-top:0}
+details p a{text-decoration:underline;text-underline-offset:3px}
+.latest{background:var(--inset);color:var(--accent);padding:3px 10px;border-radius:6px;font-size:12px;letter-spacing:.015em}
+footer{border-top:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;padding-block:32px 38px;gap:22px;flex-wrap:wrap}
+footer .brand{font-size:19px}
+footer .brand svg{width:29px;height:29px}
+footer .links{display:flex;flex-wrap:wrap;gap:12px 24px;font-size:14px;color:var(--muted)}
+.links button:hover{color:var(--accent)}
+dialog{background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:20px;width:min(540px,92vw);max-width:96vw;max-height:92dvh;padding:26px;box-shadow:0 18px 90px #00121666}
+dialog::backdrop{background:#021317bf;backdrop-filter:blur(8px)}
+dialog h3{font-size:20px;letter-spacing:-.027em;margin-right:auto}
+dialog .top{margin-bottom:19px}
+.close{border-radius:50%;background:var(--surface);padding:8px}
+.close:hover{color:var(--accent)}
+dialog p{font-size:14px;color:var(--muted)}
+dialog a{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+#checks strong{display:block;margin-top:18px;font-size:14px}
+code{font:14px/1.6 var(--mono);display:block;overflow-wrap:anywhere;margin:8px 0 0;background:var(--surface);border-radius:9px;padding:12px}
+#lightbox{width:fit-content;padding:12px;background:#10161d;border-color:#ffffff2b;color:white}
+#lightbox img{display:block;width:min(85vw,1280px);max-height:72dvh;object-fit:contain;border-radius:9px}
+#lightbox .top{margin:0 0 10px;padding-left:7px}
+#lightbox .close{background:#ffffff14}
+#lightbox h3{font-size:16px}
+#credits p{margin-top:12px}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:1210px){
+ .actions{gap:10px}
+ .actions button{min-height:55px;padding:0 16px;gap:9px;font-size:15px}
+ .actions small{padding-left:9px}
+ .preview-grid{grid-template-columns:33% 1fr;gap:5%}
+ .feature{padding:17px 0}
+}
+@media(max-width:1080px){
+ :root{--width:90vw}
+ .actions button{padding-inline:13px}
+ .actions small{font-size:11px}
+ .tools{gap:13px}
+ .fold{min-height:510px}
+ .thumbs img{width:53px}
+ .copy{width:50%}
+ nav{gap:19px}
+ .feature p{font-size:14px}
+}
+@media(max-width:960px){
+ .actions button{white-space:normal;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:0 12px;line-height:1.4;padding:10px 20px;text-align:left}
+ .actions button svg{grid-row:span 2}
+ .actions small{border:none;padding:0;margin-top:3px}
+ nav{display:none}
+ #menu{display:flex;width:32px;height:36px;align-items:center;justify-content:center;margin-right:-4px}
+ #menu svg{width:22px;height:22px}
+ nav.visible{display:flex;position:absolute;right:0;top:calc(100% - 6px);width:min(310px,100%);height:auto;flex-direction:column;gap:3px;border:1px solid var(--line);background:#10252d;border-radius:16px;box-shadow:0 16px 40px #0713195c;padding:10px}
+ nav a{padding:12px 16px;border-radius:9px}
+ nav a:hover{background:#ffffff10}
+ nav a:first-child:after{display:none}
+ .showcase{left:50%}
+ .thumbs img{width:45px}
+ h1{font-size:7.5vw}
+ .tagline{font-size:23px}
+ .meta{gap:11px;font-size:12px}
+ .platform{padding-left:11px}
+ .lede{font-size:15px}
+ .frame{width:125%}
+ .feedback{font-size:12px}
+ .feature p{margin-left:0}
+ .preview-grid{gap:4%;grid-template-columns:32% 1fr}
+ .feature{padding:13px 0}
+ .feature button{font-size:16px;gap:10px}
+ .brand{font-size:21px}
+}
+@media(max-width:780px){
+ :root{--width:min(89vw,580px)}
+ header{height:68px;gap:8px}
+ .fold{display:block;padding:50px 0 0;min-height:0}
+ .copy{width:100%}
+ .copy .lede{max-width:100%;width:100%;font-size:15px;line-height:1.75;margin-top:10px}
+ .actions{margin-top:24px}
+ .actions button{display:flex;gap:11px;font-size:15px;padding:0 15px}
+ .actions small{font-size:12px;margin:0;padding-left:10px;border-left:1px solid #ffffff50}
+ h1{font-size:clamp(56px,12.9vw,82px);margin:12px 0 15px}
+ .tagline{font-size:clamp(21px,4.2vw,26px)}
+ .feedback{margin-top:13px;max-width:100%}
+ .showcase{position:relative;inset:auto;width:100%;aspect-ratio:1.4;margin:14px 0 26px}
+ .frame{width:115%;transform:translate(2%,-3%)}
+ .frame:before{inset:0}
+ #scene{mask-image:linear-gradient(to right,transparent,#000 12%,#000 87%,transparent),linear-gradient(to bottom,transparent 8%,#000 30%,#000 69%,transparent 89%);mask-composite:intersect}
+ .scenes{bottom:0;left:0;right:0}
+ .thumbs img{width:54px}
+ .section-top{margin-bottom:23px;gap:10px}
+ .section-top small{font-size:12px}
+ .preview{padding-block:54px}
+ .preview-grid,.two-col{display:block}
+ .feature,.feature:first-child{padding:0;border:0}
+ .feature button{justify-content:center;border-bottom:2px solid transparent;padding:12px 0 13px;white-space:nowrap;font-size:14px;color:var(--muted)}
+ .feature button[aria-pressed=true]{border-bottom-color:var(--accent);color:var(--accent)}
+ .feature button svg{display:none}
+ .feature p{display:none}
+ .features{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:20px;border-bottom:1px solid var(--rule)}
+ #caption{display:block;font-size:14px;line-height:1.85;margin-top:17px;min-height:52px}
+ #open-preview{border-radius:14px}
+ #open-preview img{border-radius:6px}
+ .zoom{right:8px;bottom:8px;padding:7px}
+ .two-col{padding-block:50px}
+ .two-col>div:first-child{margin-bottom:30px}
+ .sub-link{margin-top:12px}
+ summary{font-size:16px}
+ footer{gap:16px}
+ footer .links{gap:10px 18px}
+}
+@media(min-width:781px){#caption{display:none}}
+@media(max-width:520px){
+ :root{--width:89vw}
+ .brand{font-size:19px;gap:7px}
+ .brand svg{width:29px;height:29px}
+ .tools{font-size:13px;gap:12px}
+ .tools a span,.tools .divider,#language svg{display:none}
+ .tools a svg{width:20px;height:20px}
+ #language{min-height:40px}
+ #theme{margin:0;width:23px}
+ #menu{width:26px}
+ .actions button{min-height:61px}
+ .actions button{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:0 10px;line-height:1.4;padding:11px 6px;flex:1;text-align:left}
+ .actions button small{border:none;padding:0;font-size:11px;margin-top:3px}
+ .actions svg{width:20px;height:20px}
+ .copy .lede{font-size:14px}
+ .showcase{aspect-ratio:1.24;margin-top:12px}
+ .box b{font-size:11px;line-height:1.1;padding:4px 6px}
+ .box i{width:11px;height:11px}
+ .frame{transform:translate(2%,-4%)}
+ .thumbs img{width:47px}
+ .thumbs{gap:9px}
+ #toggle-boxes{font-size:12px;gap:8px}
+ .kicker{font-size:11px;margin-bottom:12px}
+ h2{font-size:27px}
+ .section-top{align-items:flex-start}
+ .section-top small{display:none}
+ .section-top .sub-link{margin-top:0}
+ .feature button{font-size:13px}
+ .feedback{gap:6px}
+ .feedback>svg{width:15px}
+ #status{max-width:90%}
+ dialog{padding:20px}
+ .feedback .text-link{font-size:12px}
+}
+@media(max-width:370px){
+ .tools{gap:9px;font-size:12px}
+ #theme svg{width:17px}
+ h1{font-size:15vw}
+ .brand{font-size:17px}
+ .meta,.meta #version{font-size:11px}
+ .actions button{font-size:13px;gap:0 7px}
+ .actions button svg{width:17px}
+ .feature button{font-size:12px}
+ .thumbs img{width:41px}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ *,*:before,*:after{animation:none!important;transition:none!important}
+}
 </style>
+<script>
+try {
+  const saved=localStorage.getItem('yh-theme');
+  document.documentElement.dataset.mode=saved==='light'||saved==='dark' ? saved : matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';
+} catch {}
+</script>
 </head>
 <body>
-<main>
-<header>
-<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m12 0h6v6M4 22v6h6m12 0h6v-6M11 11l5 6 5-6m-5 6v6"/></svg>
-<strong>YoloHelper</strong>
-<button id="language" type="button">English</button>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-logo" viewBox="0 0 24 24"><path d="M8.5 3H5.4A2.4 2.4 0 0 0 3 5.4v3.1M3 15.5v3.1A2.4 2.4 0 0 0 5.4 21h3.1M15.5 3h3.1A2.4 2.4 0 0 1 21 5.4v3.1M21 15.5v3.1a2.4 2.4 0 0 1-2.4 2.4h-3.1" stroke-width="2.1"/><path d="M7.3 7.5 12 13l4.7-5.5M12 13v4.5" stroke-width="2.4"/></symbol>
+<symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .85a11.45 11.45 0 0 0-3.62 22.32c.57.1.78-.25.78-.55v-2.13c-3.19.69-3.86-1.35-3.86-1.35-.52-1.32-1.27-1.67-1.27-1.67-1.04-.72.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.75 2.68 1.24 3.33.95.1-.74.4-1.24.73-1.53-2.54-.28-5.22-1.27-5.22-5.65 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.45.11-3.03 0 0 .97-.31 3.15 1.17a10.8 10.8 0 0 1 5.74 0c2.19-1.48 3.15-1.17 3.15-1.17.63 1.58.23 2.74.11 3.03.74.8 1.18 1.82 1.18 3.07 0 4.4-2.68 5.36-5.23 5.64.41.36.78 1.05.78 2.13v3.13c0 .31.21.66.79.55A11.45 11.45 0 0 0 12 .85Z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><ellipse cx="12" cy="12" rx="4" ry="9.3"/><path d="M3 12h18"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 13.4a9.2 9.2 0 1 1-10-10.2 7.4 7.4 0 0 0 10 10.2Z"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3.5 6.5h17m-17 5.5h17m-17 5.5h17"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1.5 2h9.7v9.2H1.5zM12.8 2h9.7v9.2h-9.7zM1.5 12.8h9.7V22H1.5zm11.3 0h9.7V22h-9.7z"/></symbol>
+<symbol id="i-package" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3.8 5.2v5.7c0 5.6 3.9 9.1 8.2 11.1 4.3-2 8.2-5.5 8.2-11.1V5.2L12 2Z"/><path d="m8.7 11.7 2.1 2.1 4.6-4.6"/></symbol>
+<symbol id="i-eyes" viewBox="0 0 24 24"><path d="M2 12s3.4-7 10-7 10 7 10 7-3.4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-hidden" viewBox="0 0 24 24"><path d="M2 2l20 20M9.6 5.3A10 10 0 0 1 12 5c6.6 0 10 7 10 7s-1 2-3.2 4M5.2 7.8A17 17 0 0 0 2 12s3.4 7 10 7c1.9 0 3.4-.5 4.7-1.2"/><path d="M10 10a3 3 0 0 0 4.3 4.3"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 3h7v7M21 3l-7 7M3 14v7h7m0-7-7 7"/></symbol>
+<symbol id="i-deploy" viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="14" rx="2"/><path d="M8 21h8m-4-4v4M7 8l2.5 2.5L7 13m5-1h4"/></symbol>
+<symbol id="i-label" viewBox="0 0 24 24"><path d="M5 8v8m14-8v8M8 5h8M8 19h8"/><rect x="3" y="3" width="4" height="4" rx=".7"/><rect x="17" y="3" width="4" height="4" rx=".7"/><rect x="3" y="17" width="4" height="4" rx=".7"/><rect x="17" y="17" width="4" height="4" rx=".7"/></symbol>
+<symbol id="i-train" viewBox="0 0 24 24"><path d="m12 2 10 5.5L12 13 2 7.5 12 2ZM2 12l10 5.5L22 12M2 16.5 12 22l10-5.5"/></symbol>
+<symbol id="i-predict" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="i-guide" viewBox="0 0 24 24"><path d="M12 6a14 14 0 0 0-10-2v15c3.5-.8 7-.2 10 1.5 3-1.8 6.5-2.3 10-1.5V4a14 14 0 0 0-10 2v14.5"/></symbol>
+</svg>
+<main id="top">
+<div class="hero">
+<header class="wrap">
+  <a class="flex brand" href="#top"><svg aria-hidden="true"><use href="#i-logo"/></svg>YoloHelper</a>
+  <nav id="nav" aria-label="导航 / Navigation">
+    <a href="#top" data-en="Downloads">下载中心</a>
+    <a href="#overview" data-en="Features">功能预览</a>
+    <a href="#changes" data-en="Releases">更新日志</a>
+    <a href="#help" data-en="FAQ">常见问题</a>
+  </nav>
+  <div class="flex tools">
+    <a href="https://github.com/laoda-zhui/YoloHelper" class="flex" aria-label="GitHub" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
+    <span class="divider"></span>
+    <button id="language" class="flex"><svg aria-hidden="true"><use href="#i-globe"/></svg><span id="lang-label">English</span></button>
+    <button id="theme" class="flex" aria-label="切换主题 / Switch theme"><svg aria-hidden="true"><use href="#i-sun"/></svg></button>
+    <button id="menu" aria-label="展开导航 / Menu" aria-controls="nav" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
 </header>
-<span id="version">Windows x64</span>
-<h1 data-en="Download YoloHelper">下载 YoloHelper</h1>
-<p data-en="For Windows 10 and 11. If an older version cannot reach GitHub, run the installer once to upgrade. Your workspace is preserved.">适用于 Windows 10 和 11。旧版连不上 GitHub 时，下载安装包升级一次即可继续使用原工作目录。</p>
-<section>
-<div class="actions">
-<button id="setup" disabled data-en="Installer">下载安装包</button>
-<button id="zip" disabled data-en="Portable ZIP">下载便携版</button>
+<div class="wrap fold">
+  <div class="copy">
+    <div class="flex meta"><span id="version" class="pending">YoloHelper</span><span class="platform">Windows 10 / 11 &nbsp;·&nbsp; x64</span></div>
+    <h1>YoloHelper</h1>
+    <p class="tagline" data-en="An open-source YOLO workspace">开源 YOLO 视觉工作台</p>
+    <p class="lede" data-en="Set up your environment, label images, train models and run live detection in one Windows app.">一键部署环境，标注图片、训练模型，再用摄像头或指定窗口实时识别。</p>
+    <div class="flex actions">
+      <button id="setup" disabled><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Installer">下载安装包</span><small></small></button>
+      <button id="zip" disabled><svg aria-hidden="true"><use href="#i-package"/></svg><span data-en="Portable ZIP">下载便携版</span><small></small></button>
+    </div>
+    <div class="feedback">
+      <svg id="trust" hidden aria-hidden="true"><use href="#i-shield"/></svg>
+      <span role="status" id="status">正在验证版本信息…</span>
+      <button id="cancel" hidden data-en="Cancel">取消</button>
+      <button id="checksum" hidden aria-haspopup="dialog" data-en="SHA-256">查看校验值</button>
+      <a class="text-link" id="fallback" hidden href="https://github.com/laoda-zhui/YoloHelper/releases/latest" data-en="Download on GitHub">GitHub 备用下载</a>
+    </div>
+    <progress hidden id="progress" max="100" value="0" aria-label="下载进度 / Download"></progress>
+    <noscript>请启用 JavaScript 或<a class="text-link" href="https://github.com/laoda-zhui/YoloHelper/releases/latest">前往 GitHub 下载 / Download on GitHub</a>。</noscript>
+  </div>
+  <figure class="showcase" aria-label="模型检测示例 / Detection examples">
+    <div class="frame">
+      <img id="scene" src="/media/eagle.webp?v=__MEDIA_VERSION__" width="1650" height="1320" fetchpriority="high" alt="飞行中的白头海雕">
+      <div id="boxes" aria-live="polite"></div>
+    </div>
+    <figcaption class="scenes">
+      <div class="flex thumbs">
+        <button data-scene="eagle" aria-pressed="true" aria-label="飞鹰 / Eagle"><img src="/media/eagle-thumb.webp?v=__MEDIA_VERSION__" alt=""></button>
+        <button data-scene="car" aria-pressed="false" aria-label="汽车 / Car"><img src="/media/car-thumb.webp?v=__MEDIA_VERSION__" alt=""></button>
+        <button data-scene="surf" aria-pressed="false" aria-label="冲浪 / Surfing"><img src="/media/surf-thumb.webp?v=__MEDIA_VERSION__" alt=""></button>
+      </div>
+      <button id="toggle-boxes" aria-pressed="true" class="flex">YOLOv8m <span></span><svg aria-hidden="true"><use href="#i-eyes"/></svg></button>
+    </figcaption>
+  </figure>
 </div>
-<div class="row"><p role="status" id="status">正在核对版本…</p><button id="cancel" hidden data-en="Cancel">取消</button></div>
-<progress hidden id="progress" max="100" value="0" aria-label="Download"></progress>
-<details id="checks" hidden><summary data-en="SHA-256 checksums">查看 SHA-256 校验值</summary><code id="hashes"></code></details>
+</div>
+<section class="wrap preview" id="overview">
+  <div class="section-top">
+    <div><div class="kicker">Workspace</div><h2 data-en="A closer look">功能预览</h2></div>
+    <a href="https://github.com/laoda-zhui/YoloHelper/blob/main/USER_GUIDE.md" class="sub-link" id="guide" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-guide"/></svg><span data-en="User guide">使用指南</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+  </div>
+  <div class="preview-grid">
+    <div class="features">
+      <div class="feature">
+        <button type="button" data-preview="deploy" aria-pressed="false" aria-controls="screenshot"><svg aria-hidden="true"><use href="#i-deploy"/></svg><span data-en="Setup">环境部署</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <p data-en="Reuse an existing Python environment or install PyTorch for your GPU and driver. CPU training is available too.">检测已有 Python 环境，或根据显卡和驱动安装 PyTorch。没有独立显卡也可以用 CPU 训练。</p>
+      </div>
+      <div class="feature">
+        <button type="button" data-preview="label" aria-pressed="true" aria-controls="screenshot"><svg aria-hidden="true"><use href="#i-label"/></svg><span data-en="Labeling">数据标注</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <p data-en="Drag a box or draw a stroke to suggest a label. Review the results and train directly from your project.">拖动画框，或在物体上划一笔生成候选框。确认标注后，直接把当前项目交给模型训练。</p>
+      </div>
+      <div class="feature">
+        <button type="button" data-preview="train" aria-pressed="false" aria-controls="screenshot"><svg aria-hidden="true"><use href="#i-train"/></svg><span data-en="Training">模型训练</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <p data-en="Train YOLOv8, YOLO11 or YOLO26 locally or on a server over SSH. Compare results with training curves.">选择 YOLOv8、YOLO11 或 YOLO26，在本机或通过 SSH 连接服务器训练。用训练曲线比较模型表现。</p>
+      </div>
+      <div class="feature">
+        <button type="button" data-preview="predict" aria-pressed="false" aria-controls="screenshot"><svg aria-hidden="true"><use href="#i-predict"/></svg><span data-en="Prediction">实时识别</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <p data-en="Run your model on images and videos or watch detections appear live on a camera feed or a selected window.">用训练好的模型识别图片和视频，也可以选择摄像头或指定窗口，实时查看检测结果。</p>
+      </div>
+    </div>
+    <div>
+      <button id="open-preview" aria-haspopup="dialog" aria-label="放大预览 / Enlarge preview">
+        <img id="screenshot" width="1280" height="780" loading="lazy" alt="数据标注">
+        <span class="zoom"><svg aria-hidden="true"><use href="#i-expand"/></svg></span>
+      </button>
+      <p id="caption" class="faint"></p>
+    </div>
+  </div>
 </section>
-<div id="changes" hidden><h2 data-en="What’s new">本次更新</h2><p id="notes"></p></div>
-<footer>
-<a href="https://github.com/laoda-zhui/YoloHelper/releases/latest" data-en="Download on GitHub">GitHub 备用下载</a>
-<a id="source" href="https://github.com/laoda-zhui/YoloHelper" data-en="Corresponding source">对应源码</a>
-<a href="https://github.com/laoda-zhui/YoloHelper/blob/main/LICENSE">AGPL-3.0</a>
-</footer>
-<noscript>请启用 JavaScript 或使用 GitHub 备用下载。 Enable JavaScript or download from GitHub.</noscript>
+<section id="changes" hidden>
+  <div class="wrap two-col">
+    <div>
+      <div class="kicker">Changelog</div>
+      <h2 data-en="What’s new">更新日志</h2>
+      <a class="sub-link" href="https://github.com/laoda-zhui/YoloHelper/releases" target="_blank" rel="noopener"><span data-en="All releases">全部版本</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    </div>
+    <div id="releases"></div>
+  </div>
+</section>
+<section class="wrap two-col" id="help">
+  <div><div class="kicker">FAQ</div><h2 data-en="Common questions">常见问题</h2></div>
+  <div>
+    <details><summary data-en="Should I choose the installer or portable ZIP?">安装包和便携版怎么选？</summary><p data-en="Choose the installer for a guided setup and shortcuts. If you prefer a portable app, extract the entire ZIP, open the YoloHelper folder and run YoloHelper.exe. Both editions have the same features.">首次使用推荐下载 Windows 安装包，按提示安装即可创建快捷方式。便携版适合不想运行安装程序的用户，完整解压后打开 YoloHelper 文件夹，双击 YoloHelper.exe。两种版本的功能相同。</p></details>
+    <details><summary data-en="Do I need to install Python or CUDA first?">需要提前安装 Python 或 CUDA 吗？</summary><p data-en="No. Open Environment setup to check an existing environment or install one. First-time setup and model downloads require internet access. You can use the CPU without a compatible NVIDIA GPU.">无需提前配置。打开「环境部署」，先检测已有环境，也可以一键安装。首次安装依赖和下载模型权重需要联网。没有兼容的 NVIDIA 显卡时可以使用 CPU。</p></details>
+    <details><summary data-en="Will an update affect my projects?">升级会影响原来的项目吗？</summary><p data-en="Upgrades preserve your workspace. Run the new installer or extract the portable ZIP into a fresh folder. Select your original workspace to keep using your projects and models.">升级会保留工作目录。安装版可运行新版安装包，便携版请解压到新目录。再次打开时选择原工作目录，就能继续使用已有项目和模型。</p></details>
+    <details><summary data-en="How do I update if GitHub is unavailable?">旧版连不上 GitHub，怎么更新？</summary><p data-en="If you use v1.36.13 or earlier, download an installer or ZIP here and upgrade once. From v1.36.14 onward, YoloHelper checks this site first, then tries GitHub if needed.">v1.36.13 及更早版本请从本页下载新版，手动升级一次。从 v1.36.14 起，软件会优先从本站检查和下载更新，连接失败后自动尝试 GitHub。</p></details>
+  </div>
+</section>
 </main>
+<footer class="wrap">
+  <a class="flex brand" href="#top"><svg aria-hidden="true"><use href="#i-logo"/></svg>YoloHelper</a>
+  <div class="links">
+    <a href="https://github.com/laoda-zhui/YoloHelper/releases/latest" data-en="Download on GitHub">GitHub 备用下载</a>
+    <a id="source" href="https://github.com/laoda-zhui/YoloHelper" data-en="Source code">对应源码</a>
+    <a href="https://github.com/laoda-zhui/YoloHelper/blob/main/LICENSE">AGPL-3.0</a>
+    <button id="credit-link" aria-haspopup="dialog" data-en="Credits">素材说明</button>
+  </div>
+</footer>
+<dialog id="checks" aria-labelledby="check-title">
+  <div class="flex top"><h3 id="check-title" data-en="SHA-256 checksums">SHA-256 校验值</h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <p data-en="Your browser checks every part and the complete file before saving. You can also compare the file hashes below.">浏览器会在保存前校验每个分块和完整文件，也可用以下摘要手动核对。</p>
+  <strong id="exe-name"></strong><code id="exe-hash"></code>
+  <strong id="zip-name"></strong><code id="zip-hash"></code>
+</dialog>
+<dialog id="lightbox" aria-labelledby="large-title">
+  <div class="flex top"><h3 id="large-title"></h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <img id="large" alt="">
+</dialog>
+<dialog id="credits" aria-labelledby="credit-title">
+  <div class="flex top"><h3 id="credit-title" data-en="Example images and credits">示例与素材说明</h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <p data-en="The boxes and confidence scores come from YOLOv8m predictions on the three examples at an input size of 640 and a threshold of 0.40. These results were computed in advance.">首屏展示的是 YOLOv8m 对三张样图的预先识别结果，输入尺寸为 640，置信度阈值为 0.40。数值代表单个检测结果的置信度。</p>
+  <p><span data-en="Photos">示例照片</span> · <a href="https://unsplash.com/license">Unsplash</a> · <a href="https://images.unsplash.com/photo-1611689342806-0863700ce1e4" data-en="Eagle">飞鹰</a> / <a href="https://images.unsplash.com/photo-1503376780353-7e6692767b70" data-en="Car">汽车</a> / <a href="https://images.unsplash.com/photo-1502680390469-be75c86b636f" data-en="Surfing">冲浪</a></p>
+  <p><a href="/media/manrope-OFL.txt?v=__MEDIA_VERSION__">Manrope · SIL Open Font License 1.1</a></p>
+</dialog>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const partBytes = 8 * 1024 * 1024;
+const media = key => '/media/' + key + '.webp?v=__MEDIA_VERSION__';
 let english = !navigator.language.toLowerCase().startsWith('zh');
 const t = (zh, en) => english ? en : zh;
 const labels = Array.from(document.querySelectorAll('[data-en]'), e => [e, e.textContent]);
 let feed, controller, statusText = ['正在验证版本信息…','Verifying the release…'];
-function display(zh, en) {
-  statusText = [zh, en];
-  $('status').textContent = t(zh, en);
+const colorMode = matchMedia('(prefers-color-scheme:dark)');
+const root = document.documentElement;
+function setMode(mode) {
+  root.dataset.mode = mode;
+  const text = mode === 'dark' ? t('切换到浅色模式','Use light mode') : t('切换到深色模式','Use dark mode');
+  $('theme').title=text;
+  $('theme').setAttribute('aria-label',text);
+  $('theme').querySelector('use').setAttribute('href',mode==='dark'?'#i-sun':'#i-moon');
 }
-function render() {
-  document.documentElement.lang = t('zh-CN','en');
-  $('language').textContent = t('English','简体中文');
-  for (const [e, zh] of labels) e.textContent = t(zh,e.dataset.en);
+$('theme').onclick=()=>{
+  setMode(root.dataset.mode==='dark'?'light':'dark');
+  try {localStorage.setItem('yh-theme',root.dataset.mode)} catch {}
+};
+colorMode.addEventListener('change',e=>{
+  try { if (localStorage.getItem('yh-theme')) return; } catch {}
+  setMode(e.matches?'dark':'light');
+});
+function menu(open){
+  $('menu').setAttribute('aria-expanded',String(open));
+  $('menu').querySelector('use').setAttribute('href',open?'#i-close':'#i-menu');
+  $('nav').classList.toggle('visible',open);
+}
+$('menu').onclick=()=>menu(!$('nav').classList.contains('visible'));
+document.addEventListener('click',e=>{ if (!e.target.closest('#menu')) menu(false) });
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && $('nav').classList.contains('visible')){menu(false);$('menu').focus()}
+});
+for(const dialog of document.querySelectorAll('dialog')){
+  dialog.querySelector('.close').onclick=()=>dialog.close();
+  dialog.onclick=e=>{
+    if(e.target!==dialog) return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left || e.clientY<r.top || e.clientX>r.right || e.clientY>r.bottom) dialog.close();
+  };
+}
+$('checksum').onclick=()=>$('checks').showModal();
+$('credit-link').onclick=()=>$('credits').showModal();
+const scenes={
+  eagle:{alt:['展翅飞行的白头海雕','A bald eagle in flight'],objects:[['bird',.9364,.085906,.242801,.873369,.728543]]},
+  car:{alt:['公路上的汽车','A car on the highway'],objects:[['car',.9591,.117848,.31306,.896469,.78231]]},
+  surf:{alt:['浪花中的冲浪者','A surfer riding a wave'],objects:[['person',.9186,.28747,.275866,.607972,.698627],['surfboard',.5985,.269261,.636513,.437579,.726056]]}
+};
+let scene='eagle', requestId=0;
+function sceneLabels(){
+  $('scene').alt=t(...scenes[scene].alt);
+  const name=$('boxes').hidden?t('显示检测框','Show boxes'):t('隐藏检测框','Hide boxes');
+  $('toggle-boxes').setAttribute('aria-label',name);
+  $('toggle-boxes').title=name;
+  $('toggle-boxes').setAttribute('aria-pressed',String(!$('boxes').hidden));
+  $('toggle-boxes').querySelector('use').setAttribute('href',$('boxes').hidden?'#i-hidden':'#i-eyes');
+}
+function showScene(key){
+  scene=key;
+  document.querySelector('.showcase').dataset.current=key;
+  for(const button of document.querySelectorAll('[data-scene]')) button.setAttribute('aria-pressed',String(button.dataset.scene===key));
+  $('boxes').replaceChildren();
+  for(const [name,confidence,x,y,u,v] of scenes[key].objects){
+    const box=document.createElement('div');
+    box.className='box';
+    Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:(u-x)*100+'%',height:(v-y)*100+'%'});
+    for(let i=0;i<4;i++) box.append(document.createElement('i'));
+    const tag=document.createElement('b');
+    tag.textContent=name+'  '+confidence.toFixed(2);
+    box.append(tag);
+    $('boxes').append(box);
+  }
+  sceneLabels();
+}
+$('toggle-boxes').onclick=()=>{ $('boxes').hidden=!$('boxes').hidden; sceneLabels() };
+for(const b of document.querySelectorAll('[data-scene]')){
+  b.onclick=async ()=>{
+    const current=++requestId;
+    const key=b.dataset.scene;
+    if(scene===key) return;
+    b.setAttribute('aria-busy','true');
+    const img=new Image();
+    img.src=media(key);
+    try {
+      await img.decode();
+      if(current!==requestId) return;
+      b.removeAttribute('title');
+      $('scene').src=img.src;
+      showScene(key);
+    } catch {
+      b.title=t('图片未加载，请重试','Image unavailable. Try again.');
+    } finally {
+      b.removeAttribute('aria-busy');
+    }
+  };
+}
+const choices=Array.from(document.querySelectorAll('[data-preview]'));
+let selected=choices[1];
+function preview(button) {
+  selected=button;
+  for (const item of choices) item.setAttribute('aria-pressed',String(item===button));
+  $('caption').textContent=button.nextElementSibling.textContent;
+  $('screenshot').alt=button.textContent.trim();
+  $('screenshot').src=media(button.dataset.preview+t('-zh','-en'));
+}
+for(const button of choices) button.onclick=()=>preview(button);
+$('open-preview').onclick=()=>{
+  $('large-title').textContent=$('screenshot').alt;
+  $('large').src=$('screenshot').src;
+  $('large').alt=$('screenshot').alt;
+  $('lightbox').showModal();
+};
+function display(zh,en){
+  statusText=[zh,en];
+  $('status').textContent=t(zh,en);
+}
+function renderNotes(){
+  const versions=(feed.history||[]).slice(-3).reverse();
+  if(!versions.length || versions[0].version!==feed.version) versions.unshift(feed);
+  const previous = [...$('releases').children].map(x=>x.open);
+  $('releases').replaceChildren();
+  versions.slice(0,3).forEach((item,i)=>{
+    const details=document.createElement('details');
+    details.open=previous[i]??(i===0);
+    const summary=document.createElement('summary');
+    summary.textContent=item.version;
+    if(i===0){
+      const label=document.createElement('span');
+      label.className='latest';
+      label.textContent=t('最新版','Latest');
+      summary.append(label);
+    }
+    const notes=document.createElement('p');
+    notes.textContent=t(item.notes,item.notes_en||item.notes);
+    details.append(summary,notes);
+    $('releases').append(details);
+  });
+}
+function render(){
+  root.lang=t('zh-CN','en');
+  document.title=t('YoloHelper · 下载中心','YoloHelper · Downloads');
+  $('lang-label').textContent=t('English','简体中文');
+  $('guide').href='https://github.com/laoda-zhui/YoloHelper/blob/main/'+t('USER_GUIDE.md','README.en.md');
+  for(const [e,zh] of labels) e.textContent=t(zh,e.dataset.en);
+  setMode(root.dataset.mode || (colorMode.matches?'dark':'light'));
+  sceneLabels();
+  preview(selected);
   display(...statusText);
-  if (!feed) return;
-  $('version').textContent = feed.version + '  ·  Windows x64';
-  $('notes').textContent = t(feed.notes,feed.notes_en);
-  $('changes').hidden = $('checks').hidden = false;
-  $('source').href = 'https://github.com/laoda-zhui/YoloHelper/tree/' + feed.version;
-  $('hashes').textContent = 'EXE  ' + feed.setup.sha256 + '  ·  ZIP  ' + feed.sha256;
-  for (const id of ['setup','zip']) {
-    const file = id === 'setup' ? feed.setup : feed;
-    $(id).textContent += ' · ' + (file.size / 1048576).toFixed(1) + ' MiB';
-    $(id).disabled = !!controller;
+  if(!feed) return;
+  $('version').classList.remove('pending');
+  $('version').textContent=feed.version + t('  正式版','  Stable');
+  $('changes').hidden=false;
+  $('trust').removeAttribute('hidden');
+  renderNotes();
+  $('source').href='https://github.com/laoda-zhui/YoloHelper/tree/'+feed.version;
+  $('exe-name').textContent=t('安装包','Installer')+' · EXE';
+  $('zip-name').textContent=t('便携版','Portable')+' · ZIP';
+  $('exe-hash').textContent=feed.setup.sha256;
+  $('zip-hash').textContent=feed.sha256;
+  downloadState();
+}
+function downloadState(){
+  $('checksum').hidden=!!controller;
+  for(const id of ['setup','zip']){
+    const file=id==='setup'?feed.setup:feed;
+    $(id).querySelector('small').textContent=(file.size / 1048576).toFixed(1) + ' MiB';
+    $(id).disabled=!!controller;
   }
 }
 async function sha(bytes) {
@@ -114,7 +682,7 @@ async function get(path, limit, signal, seconds) {
 }
 async function init() {
   render();
-  if (location.protocol !== 'https:') return;
+  if (location.protocol !== 'https:') { $('fallback').hidden=false; display('请通过 HTTPS 访问本站。','Please use HTTPS.'); return; }
   try {
     const decode = data => JSON.parse(new TextDecoder().decode(data));
     const env = decode(await get('/YoloHelper-stable.json',524288,null,12));
@@ -128,10 +696,12 @@ async function init() {
           item.parts.length !== Math.ceil(item.size/partBytes)) throw Error('metadata');
     }
     feed = release;
-    display('发布签名已验证。下载完成后将自动校验文件。','Release signature verified. Downloads are checked before saving.');
+    display('清单签名已验证，下载后自动校验','Signed manifest · Automatic file checks');
     render();
   } catch {
-    display('未能验证版本。请刷新重试或使用 GitHub 备用下载。','Unable to verify the release. Reload or use GitHub.');
+    $('fallback').hidden=false;
+    $('version').textContent='YoloHelper';
+    display('未能验证版本，请刷新重试。','Unable to verify this release. Please reload.');
   }
 }
 async function download(setup) {
@@ -144,7 +714,8 @@ async function download(setup) {
   const progress = $('progress');
   $('cancel').hidden = progress.hidden = false;
   progress.value = 0;
-  render();
+  $('fallback').hidden=true;
+  downloadState();
   display('正在准备下载…','Starting download…');
   let next = 0, finished = 0;
   async function worker() {
@@ -183,18 +754,19 @@ async function download(setup) {
     display('校验通过，请在浏览器下载列表中查看文件。','Verified. Check your browser’s Downloads list.');
   } catch {
     if (signal.aborted) display('下载已取消。','Download canceled.');
-    else display('下载或校验失败，文件未保存。请重试或使用 GitHub。','Download or verification failed. Retry or use GitHub.');
+    else { $('fallback').hidden=false; display('下载或校验失败，文件未保存。请重试。','Download or verification failed. Please retry.'); }
   } finally {
     controller.abort();
     controller = null;
     $('cancel').hidden = progress.hidden = true;
-    render();
+    downloadState();
   }
 }
 $('language').onclick = () => {english = !english;render()};
 $('setup').onclick = () => download(true);
 $('zip').onclick = () => download(false);
 $('cancel').onclick = () => controller?.abort();
+showScene('eagle');
 init();
 </script>
 </body>
