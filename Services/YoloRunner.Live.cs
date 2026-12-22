@@ -129,6 +129,7 @@ internal static partial class YoloRunner
             info.StandardOutputEncoding = Encoding.UTF8;
             info.StandardErrorEncoding = Encoding.UTF8;
             info.Environment["YOLO_CONFIG_DIR"] = Path.Combine(job, "ultralytics-settings");
+            info.Environment["YOLO_OFFLINE"] = "true";
             ct.ThrowIfCancellationRequested();
             using var worker = Process.Start(info) ?? throw new InvalidOperationException(T("无法启动实时识别。", "Could not start live prediction."));
             using var cancellation = ct.Register(StopWorker);
@@ -166,9 +167,9 @@ internal static partial class YoloRunner
             {
                 await readErrors.ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                return new InvalidOperationException(errors.Count == 0
-                    ? T("实时识别进程已退出。", "The live prediction worker exited.")
-                    : string.Join(Environment.NewLine, errors));
+                if (errors.Count > 0) return new InvalidOperationException(string.Join(Environment.NewLine, errors));
+                return new InvalidOperationException(worker.HasExited ? WorkerExitMessage(worker.ExitCode) :
+                    T("实时识别进程已断开。", "The live prediction worker disconnected."));
             }
 
             async Task<LiveFrame> PredictAsync(long capturedAt)

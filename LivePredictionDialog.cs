@@ -52,6 +52,12 @@ internal sealed partial class LivePredictionDialog : DialogWindow
         classStatus.SetResourceReference(StyleProperty, "Hint");
         AutomationProperties.SetLiveSetting(classStatus, AutomationLiveSetting.Polite);
         panel.Children.Add(classStatus);
+        var retryClasses = new Button
+        {
+            Content = T("重新读取类别", "Retry reading classes"), Visibility = Visibility.Collapsed,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10)
+        };
+        panel.Children.Add(retryClasses);
 
         var pickWindow = CreateWindowPickerButton();
         var targetRow = new DockPanel();
@@ -133,6 +139,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             if (classesRead || classLoad is not null) return;
             using var cancellation = new CancellationTokenSource();
             classLoad = cancellation;
+            retryClasses.Visibility = Visibility.Collapsed;
             classStatus.ClearValue(TextBlock.ForegroundProperty);
             classStatus.Text = T("正在读取模型类别…", "Reading model classes…");
             try
@@ -162,8 +169,9 @@ internal sealed partial class LivePredictionDialog : DialogWindow
                 if (!cancellation.IsCancellationRequested)
                 {
                     classStatus.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-                    classStatus.Text = T($"未知标签类别。无法读取权重的类名。{failure.Message}",
-                        $"Unknown label classes. Could not read class names from the weights. {failure.Message}");
+                    classStatus.Text = T($"读取模型类别失败。{failure.Message}",
+                        $"Could not read model classes. {failure.Message}");
+                    retryClasses.Visibility = Visibility.Visible;
                 }
             }
             finally
@@ -172,6 +180,7 @@ internal sealed partial class LivePredictionDialog : DialogWindow
             }
         }
         Loaded += async (_, _) => await LoadClassesAsync();
+        retryClasses.Click += async (_, _) => await LoadClassesAsync();
         actions.SelectionChanged += async (_, _) =>
         {
             error.Text = "";

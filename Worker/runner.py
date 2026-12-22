@@ -13,7 +13,22 @@ from pathlib import Path
 os.environ['ULTRALYTICS_SAFE_LOAD'] = '1'
 os.environ['YOLO_AUTOINSTALL'] = 'false'
 
+EVENT_PREFIX = 'YOLO_STUDIO_EVENT '
+
+
+def emit(kind, **values):
+    print(EVENT_PREFIX + json.dumps({'kind': kind, **values}, ensure_ascii=False), flush=True)
+
+
+def report_stage(stage):
+    if os.environ.get('YOLOHELPER_REPORT_STAGE') == '1':
+        emit('stage', stage=stage)
+
+
+# Native imports can terminate the process without a Python traceback.
+report_stage('torch')
 import torch
+report_stage('dependencies')
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from ultralytics import YOLO, settings
 from ultralytics.nn import tasks
@@ -22,15 +37,11 @@ from auto_annotation import add_arguments as add_annotation_arguments
 from auto_annotation import prepare_annotation
 from auto_annotation import run as annotate
 from auto_annotation import translate
+report_stage('prepare')
 
 
 TASK_SUFFIX = {'detect': '', 'segment': '-seg', 'pose': '-pose', 'obb': '-obb'}
 COLORS = ['#38BDF8', '#A3E635', '#FBBF24', '#F472B6', '#C4B5FD', '#2DD4BF', '#FB923C']
-EVENT_PREFIX = 'YOLO_STUDIO_EVENT '
-
-
-def emit(kind, **values):
-    print(EVENT_PREFIX + json.dumps({'kind': kind, **values}, ensure_ascii=False), flush=True)
 
 
 def augmentation_options(args):
@@ -122,6 +133,7 @@ def train(args):
 
     model.add_callback('on_train_epoch_start', begin_epoch)
     model.add_callback('on_fit_epoch_end', report_epoch)
+    report_stage('train')
     model.train(data=str(args.data), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
                 patience=args.patience, optimizer=args.optimizer, lr0=args.lr, resume=args.resume,
                 device=args.device, workers=0, seed=42, project=str(args.output.parent),
@@ -342,6 +354,7 @@ def process_media(args, model, render, emit):
 
 
 def load_model(path):
+    report_stage('weights')
     if path.suffix.lower() == '.onnx' and path.is_file():
         return load_onnx(path, YOLO, TASK_SUFFIX)
     if path.suffix.lower() != '.pt' or not path.is_file():

@@ -1,0 +1,73 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace YoloStudio.Services;
+
+internal static partial class YoloRunner
+{
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        L10n.Initialize(UiLanguage.English);
+        var env = new EnvironmentStatus(args[0], "", Path.GetDirectoryName(args[1])!, "cpu", "")
+            { IsManaged = false, PythonExecutable = args[1] };
+        TestWorkers(env).GetAwaiter().GetResult();
+
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        int calls = 0;
+        var dialog = new LivePredictionDialog("model.pt", _ => ++calls == 1
+            ? Task.FromException<ModelClassInfo>(new InvalidOperationException("exit 5"))
+            : Task.FromResult(new ModelClassInfo(["example"], null)), HotkeyBinding.Default, HotkeyBinding.FullScreenDefault);
+        dialog.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+        var scroll = ((DockPanel)dialog.Content).Children.OfType<ScrollViewer>().Single();
+        var fields = ((StackPanel)scroll.Content).Children;
+        var retry = fields.OfType<Button>().Single(b => Equals(b.Content, "Retry reading classes"));
+        var status = fields.OfType<TextBlock>().Single(t => t.Text.Contains("exit 5"));
+        if (retry.Visibility != Visibility.Visible || status.Text.Contains("Unknown label")) throw new Exception("Failure UI");
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (calls != 2 || retry.Visibility != Visibility.Collapsed || !status.Text.Contains("1 class")) throw new Exception("Retry UI");
+        dialog.Close();
+        Console.WriteLine("PASS dialog retry");
+    }
+
+    private static async Task TestWorkers(EnvironmentStatus env)
+    {
+        await Check("silent", 2, "reopen it from Start");
+        await Check("silent-classes", 2, "restrictions on child processes", "classes");
+        await Check("recover", 2, null, "classes");
+        await Check("persistent", 2, "PyTorch");
+        await Check("stderr", 1, "specific error");
+        await Check("started", 1, "code 5");
+        await Check("weights", 1, "reading weights", "classes");
+        await Check("output", 1, "code 5");
+        await Check("resume", 1, "code 5");
+        await Check("cancel", 1, "cancelled");
+        await Check("other-code", 1, "code 7");
+        await Check("missing-result", 1, "no result");
+        await Check("unrelated", 1, "code 5", "predict");
+
+        async Task Check(string name, int attempts, string? expected, string command = "train")
+        {
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            void Log(string line)
+            {
+                if (name == "cancel" && line.Contains("Restarting")) cancel.Cancel();
+            }
+            string file = Path.Combine(env.Root, name);
+            string? error = null;
+            var args = new List<string> { command, name };
+            if (name == "resume") args.Add("--resume");
+            try { await RunAsync(env, args, Log, null, file + ".log", cancel.Token); }
+            catch (InvalidOperationException ex) { error = ex.Message; }
+            catch (OperationCanceledException) when (name == "cancel") { error = "cancelled"; }
+            string log = File.ReadAllText(file + ".log");
+            if (name.StartsWith("silent") != log.Contains("restrictions on child processes"))
+                throw new Exception($"Unexpected startup guidance for {name}");
+            if (File.ReadAllText(file).Length != attempts || !log.Contains("PID ") ||
+                (expected is null ? error != null : error?.Contains(expected) != true))
+                throw new Exception($"{name} failed: {error}\n{log}");
+            Console.WriteLine($"PASS {name} ({attempts} launches)");
+        }
+    }
+}

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -504,7 +503,7 @@ internal static partial class YoloRunner
         await input.CopyToAsync(output, ct).ConfigureAwait(false);
     }
 
-    private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IEnumerable<string> arguments,
+    private static async Task<JsonElement> RunAsync(EnvironmentStatus environment, IReadOnlyList<string> arguments,
         Action<string> log, Action<int, int, double>? progress, string? logPath, CancellationToken ct, string? packagesDirectory = null,
         Action<int?>? downloadProgress = null, string? predictionDirectory = null)
     {
@@ -513,17 +512,39 @@ internal static partial class YoloRunner
         var start = EnvironmentService.CreatePythonStartInfo(environment, ["-u", script, .. arguments]);
         if (predictionDirectory is not null) start.Environment["YOLO_CONFIG_DIR"] = Path.Combine(predictionDirectory, "ultralytics-settings");
         if (packagesDirectory is not null) start.Environment["PYTHONPATH"] = packagesDirectory;
-        start.StandardOutputEncoding = Encoding.UTF8;
-        start.StandardErrorEncoding = Encoding.UTF8;
-        start.Environment["PYTHONUTF8"] = "1";
+        bool trackStartup = arguments[0] is "train" or "classes";
+        if (trackStartup)
+        {
+            start.Environment["YOLOHELPER_REPORT_STAGE"] = "1";
+            start.Environment["YOLO_OFFLINE"] = "true";
+        }
+        using var file = logPath is null ? null : new StreamWriter(logPath, append: true) { AutoFlush = true };
+        using var synchronizedLog = file is null ? null : TextWriter.Synchronized(file);
+        bool allowRetry = trackStartup && !arguments.Contains("--resume");
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var result = await RunAttemptAsync(start, log, progress, downloadProgress, synchronizedLog, trackStartup,
+                allowRetry, ct).ConfigureAwait(false);
+            if (result.HasValue) return result.Value;
+            allowRetry = false;
+            await Task.Delay(500, ct).ConfigureAwait(false);
+        }
+    }
+
+    // A null result requests one retry before any model or training work has begun.
+    private static async Task<JsonElement?> RunAttemptAsync(ProcessStartInfo start, Action<string> log,
+        Action<int, int, double>? progress, Action<int?>? downloadProgress, TextWriter? synchronizedLog,
+        bool trackStartup, bool allowRetry, CancellationToken ct)
+    {
+        var timer = Stopwatch.StartNew();
         using var process = Process.Start(start) ?? throw new InvalidOperationException(T("未能启动 YOLO 运行进程。", "Could not start the YOLO worker."));
         using var cancellation = ct.Register(() =>
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        using var file = logPath is null ? null : new StreamWriter(logPath, append: true) { AutoFlush = true };
-        using var synchronizedLog = file is null ? null : TextWriter.Synchronized(file);
+        string? stage = null;
         JsonElement? result = null;
         var errors = new Queue<string>();
 
@@ -538,7 +559,15 @@ internal static partial class YoloRunner
                 {
                     using var document = JsonDocument.Parse(line.AsMemory(EventPrefix.Length));
                     var message = document.RootElement;
-                    switch (message.GetProperty("kind").GetString())
+                    var kind = message.GetProperty("kind").GetString();
+                    if (kind == "stage")
+                    {
+                        stage = message.GetProperty("stage").GetString();
+                        allowRetry &= stage is "torch" or "dependencies";
+                        continue;
+                    }
+                    allowRetry = false;
+                    switch (kind)
                     {
                         case "complete": result = message.Clone(); break;
                         case "epoch":
@@ -558,6 +587,7 @@ internal static partial class YoloRunner
                     errors.Enqueue(line);
                     if (errors.Count > 5) errors.Dequeue();
                 }
+                else allowRetry = false;
                 log(line);
             }
         }
@@ -565,14 +595,46 @@ internal static partial class YoloRunner
         await Task.WhenAll(ReadAsync(process.StandardOutput, false), ReadAsync(process.StandardError, true),
             process.WaitForExitAsync()).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        if (process.ExitCode != 0 || result is null)
+        if (process.ExitCode == 0 && result.HasValue) return result.Value;
+
+        var detail = string.Join(Environment.NewLine, errors);
+        var summary = WorkerExitMessage(process.ExitCode, trackStartup ? stage ?? "python" : null);
+        synchronizedLog?.WriteLine($"[YoloHelper] PID {process.Id} · {timer.ElapsedMilliseconds} ms · {summary}");
+        if (allowRetry && process.ExitCode == 5 && errors.Count == 0)
         {
-            var detail = string.Join(Environment.NewLine, errors);
-            throw new InvalidOperationException(detail.Length == 0 ? T(
-                $"YOLO 进程退出，错误代码 {process.ExitCode}。",
-                $"The YOLO worker exited with error code {process.ExitCode}.") : detail);
+            var retry = T("正在重新启动 YOLO 进程（仅重试一次）…", "Restarting the YOLO worker once…");
+            synchronizedLog?.WriteLine(retry);
+            log(summary + " " + retry);
+            return null;
         }
-        return result.Value;
+        if (detail.Length > 0) throw new InvalidOperationException(detail);
+        if (trackStartup && stage is null && process.ExitCode == 5)
+        {
+            var advice = T("Python 尚未响应。请保存工作并完全退出 YoloHelper，从开始菜单或安装目录重新打开。若仍失败，请检查启动环境是否限制子进程，并运行「环境检测」。",
+                "Python did not respond. Save your work, exit YoloHelper completely, then reopen it from Start or its installation folder. If this persists, check for restrictions on child processes and run Check environment.");
+            synchronizedLog?.WriteLine(advice);
+            throw new InvalidOperationException(summary + " " + advice);
+        }
+        throw new InvalidOperationException(summary + T(" 请在「环境部署」中运行「环境检测」。",
+            " Run Check environment in Environment setup."));
+    }
+
+    private static string WorkerExitMessage(int code, string? stage = null)
+    {
+        string phase = stage switch
+        {
+            "python" => T("等待 Python 首次响应", "waiting for Python to respond"),
+            "torch" => T("加载 PyTorch", "loading PyTorch"),
+            "dependencies" => T("加载 Ultralytics 等依赖", "loading Ultralytics and other dependencies"),
+            "prepare" => T("准备任务", "preparing the task"),
+            "weights" => T("读取权重", "reading weights"),
+            "train" => T("训练", "training"),
+            _ => ""
+        };
+        string exitCode = code < 0 ? $"0x{code:X8}" : code.ToString(CultureInfo.InvariantCulture);
+        string status = code == 0 ? T("YOLO 进程未返回结果。", "The YOLO worker returned no result.") :
+            T($"YOLO 进程已退出，退出码 {exitCode}。", $"The YOLO worker exited with code {exitCode}.");
+        return phase.Length == 0 ? status : status + T($"最后阶段：{phase}。", $" Last stage: {phase}.");
     }
 
     private static string NewId() => $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";

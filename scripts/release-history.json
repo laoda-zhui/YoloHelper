@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.16",
+    "notes": "新建本地训练或读取模型类别时，如果 Python 在启动阶段无提示地以代码 5 退出，软件会自动重试一次。已开始的训练和断点续训不会重复启动。训练日志会记录进程退出码和最后执行阶段。窗口实时识别读取类别失败时，可直接点击「重新读取类别」。减少本地训练和实时识别启动时的联网检查。",
+    "notes_en": "When starting a new local training run or reading model classes, YoloHelper retries once if Python exits silently with code 5 during startup. Training already in progress and resumed runs are never restarted automatically. Training logs now show the exit code and last reported stage on failure. In Live window, select Retry reading classes if loading fails. Local training and live prediction also perform fewer network checks at startup."
+  },
+  {
     "version": "v1.36.15",
     "notes": "在「环境部署」右上角和左下角齿轮菜单中点击「下载中心」，可直接打开 update.huchengrui.me，获取最新版安装包或便携版。「设置 → 更新」单独显示完整网址，支持一键复制。新版发布时会自动补传缺失附件，网站同步后逐个校验文件。",
     "notes_en": "Open update.huchengrui.me from the top right of Environment setup or the gear menu for the latest installer and portable ZIP. Settings → Updates shows the full address and a Copy link button. Publishing now retries missing uploads and verifies each file on the download site."
