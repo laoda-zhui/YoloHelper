@@ -133,19 +133,28 @@ async function report(store, params, now, since, root = 'events/') {
   };
 }
 
-// The only write outside the event log during setup is a server-side diagnostic.
-// It exercises the exact production list path under an isolated, disposable prefix.
+// Exercise writes and the production aggregation path in a disposable namespace.
 async function checkStorage(store, now, mac, current) {
   const root = 'checks/' + randomBytes(12).toString('hex') + '/';
   const sample = { visitor: randomBytes(16).toString('hex'), id: randomBytes(16).toString('hex'),
     source: 'direct', product: 'installer', version: current.version, kind: 'verified' };
   const day = chinaTime(now).slice(0, 10);
-  const key = root + eventKey(sample, now, mac, current);
-  await store.set(key, '1', privateWrite);
+  const keys = [
+    { ...sample, kind: 'view', product: '', id: randomBytes(16).toString('hex') },
+    { ...sample, kind: 'start' },
+    sample
+  ].map(event => root + eventKey(event, now, mac, current));
+  const written = [];
   try {
+    for (const key of keys) {
+      await store.set(key, '1', privateWrite);
+      written.push(key);
+    }
     const data = await report(store, { from: day, to: day }, now, day, root);
-    if (data.total.verified !== 1 || data.total.bytes !== current.installer) throw new Error('storage check');
-  } finally { await store.delete(key); }
+    const t = data.total;
+    if (t.visitors !== 1 || t.view !== 1 || t.start !== 1 || t.downloaders !== 1 || t.verified !== 1 ||
+        t.bytes !== current.installer) throw new Error('storage check');
+  } finally { await Promise.all(written.map(key => store.delete(key))); }
 }
 
 // The route below is also exercised with an injected clock and isolated storage in QA.
@@ -197,7 +206,10 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
       }
       const store = openStore();
       const expires = Number(await store.get(session, strong));
-      if (!Number.isFinite(expires) || expires <= now) return json({ error: 'login' }, 401, sessionCookie(''));
+      if (!Number.isFinite(expires) || expires <= now) {
+        if (expires > 0) await store.delete(session);
+        return json({ error: 'login' }, 401, sessionCookie(''));
+      }
       if (body.op === 'check' || body.op === 'activate') {
         await checkStorage(store, now, mac, current);
         enabledSince = await store.get('config/since', strong);
@@ -212,7 +224,7 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
       if (body.op !== 'report') return error('input');
       enabledSince ||= await store.get('config/since', strong);
       const result = await report(store, body, now, enabledSince);
-      return result ? json(result) : error('range');
+      return result ? json({ ...result, validForMs: Math.max(0,expires - clock()) }) : error('range');
     } catch (e) {
       if (e instanceof RangeError && e.message === 'volume') return error('volume', 422);
       if (e?.code === 'QUOTA_EXCEEDED') return error('quota', 503);

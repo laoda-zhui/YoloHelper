@@ -166,7 +166,7 @@ async function browserChecks() {
     page.setDefaultTimeout(9000);
     const errors = [],events = [];
     page.on('pageerror',e=>errors.push(String(e)));
-    let broken = false;
+    let broken = false, corrupt = false, lastEventStatus;
     await ctx.route('**/*',async route=>{
       if (new URL(route.request().url()).origin !== host) return route.abort();
       const request = route.request(),name = new URL(request.url()).pathname;
@@ -178,11 +178,15 @@ async function browserChecks() {
         }
         const headers=await request.allHeaders();
         const response = await handler({request:new Request(request.url(),{method:request.method(),headers,body:request.postData()||undefined})});
+        if(body?.op==='event') lastEventStatus=response.status;
         if(response.status>=400) lastError=[body?.op,response.status,await response.clone().text()];
         return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
       }
       const src=file(name.endsWith('/') ? name+'index.html' : name);
-      if (name.endsWith('setup.exe.part000')) await new Promise(ok=>setTimeout(ok,900));
+      if (name.endsWith('setup.exe.part000')) {
+        if (corrupt) return route.fulfill({body:Buffer.from('broken')});
+        await new Promise(ok=>setTimeout(ok,900));
+      }
       if(!fs.existsSync(src)) return route.fulfill({status:404});
       const headers={};
       if(name==='/admin/') headers['content-security-policy']=JSON.parse(fs.readFileSync(file('edgeone.json'))).headers
@@ -221,6 +225,8 @@ async function browserChecks() {
     await page.click('[data-preset="30"]');
     await ready();
     assert.equal(await page.locator('#times tbody tr').count(),30);
+    assert.equal(await page.locator('#times .missing').count(),6);
+    assert(await page.isVisible('#coverage'));
     await page.click('[data-split="releases"]');
     assert.equal(await page.locator('#files tbody tr').count(),2);
     await page.click('[data-mode="traffic"]');
@@ -242,6 +248,7 @@ async function browserChecks() {
     const csv=fs.readFileSync(await download.path(),'utf8');
     assert(csv.startsWith('\ufeff'));
     assert(csv.includes('GitHub') && csv.includes('v1.0.0') && !csv.includes(released.version));
+    assert(csv.includes('未采集') && csv.includes('2026-11-23 00:00:00'));
     assert(!csv.includes(key));
     await download.delete();
     await page.click('[data-day="2026-12-01"]');
@@ -260,7 +267,13 @@ async function browserChecks() {
     await page.click('#notes summary');
     await page.click('#check');
     await page.waitForFunction(()=>document.querySelector('#checked').textContent.includes('读写和汇总正常'));
+    const second = await ctx.newPage();
+    await second.goto(host+'/admin/');
+    await second.waitForSelector('#results:visible');
+    await page.bringToFront();
     await page.click('#logout');
+    await second.waitForSelector('#key:visible');
+    await second.close();
     await page.waitForSelector('#key:visible');
     assert.equal((await ctx.cookies()).length,0);
     assert.equal(await page.textContent('#overview'),'');
@@ -272,6 +285,7 @@ async function browserChecks() {
     await page.goto(host+'/?utm_source=bilibili&ignored=private');
     await page.waitForSelector('#setup:enabled');
     assert.equal(events.length,1);
+    assert.equal(lastEventStatus,204);
     assert.equal(events[0].source,'bilibili');
     assert(!JSON.stringify(events[0]).includes('private'));
     broken=true;
@@ -285,12 +299,25 @@ async function browserChecks() {
     assert.deepEqual(events.map(item=>item.kind),['view','start','cancelled','start','verified']);
     assert.equal(events[3].id,events[4].id);
     assert.equal(new Set(events.map(item=>item.visitor)).size,1);
+    broken=false;corrupt=true;
+    await page.click('#setup');
+    await page.waitForSelector('#zip:enabled');
+    assert.match(await page.textContent('#status'),/失败/);
+    assert.deepEqual(events.slice(-2).map(item=>item.kind),['start','failed']);
     await page.click('#privacy-link');
     await page.uncheck('#usage-choice');
     assert.equal(await page.evaluate(()=>localStorage.getItem('yh-stats-browser')),null);
     await page.reload();
     await page.waitForSelector('#setup:enabled');
-    assert.equal(events.length,5);
+    assert.equal(events.length,7);
+    await page.evaluate(()=>localStorage.removeItem('yh-stats-off'));
+    await page.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1'}));
+    await page.reload();
+    await page.waitForSelector('#setup:enabled');
+    await page.click('#privacy-link');
+    assert(await page.isDisabled('#usage-choice'));
+    assert(await page.isVisible('#privacy-signal'));
+    assert.equal(events.length,7);
     assert.deepEqual(errors,[]);
     console.log('PASS Edge login, themes, responsive layouts, drill-through, privacy, failed analytics, download, CSV and logout');
   } finally { await browser.close(); }
