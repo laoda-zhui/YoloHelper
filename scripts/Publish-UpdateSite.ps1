@@ -50,7 +50,18 @@ function Test-StatsBuild($Client, [string]$Site) {
     if ($page -cnotmatch '/usage\.js\?v=([A-F0-9]{16})') { return $false }
     $revision = $Matches[1]
     $info = $Client.GetStringAsync("$mirrorRoot/api/stats").GetAwaiter().GetResult() | ConvertFrom-Json
-    return $info.version -ceq $tagName -and $info.build -ceq $revision -and $info.configured -eq $true
+    if ($info.version -cne $tagName -or $info.build -cne $revision -or $info.configured -ne $true) { return $false }
+    $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, "$mirrorRoot/api/stats")
+    try {
+        $request.Headers.Add('Origin', $mirrorRoot)
+        $request.Headers.Add('X-YH-Stats', '1')
+        $request.Content = [Net.Http.StringContent]::new('{"op":"report"}',[Text.Encoding]::UTF8,'application/json')
+        $response = $Client.SendAsync($request).GetAwaiter().GetResult()
+        try {
+            $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            return [int]$response.StatusCode -eq 401 -and ($body | ConvertFrom-Json).error -ceq 'login'
+        } finally { $response.Dispose() }
+    } finally { $request.Dispose() }
 }
 
 function Test-CurrentUpdateSite([string]$Site) {

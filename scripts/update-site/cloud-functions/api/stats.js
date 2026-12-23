@@ -33,19 +33,13 @@ function sessionCookie(token) {
 
 async function readBody(request) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '') ||
-      Number(request.headers.get('content-length')) > 1024 || !request.body) return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let length = 0, text = '';
+      Number(request.headers.get('content-length')) > 1024) return null;
   try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > 1024) { await reader.cancel(); return null; }
-      text += decoder.decode(value, { stream: true });
-    }
-    const body = JSON.parse(text + decoder.decode());
+    // EdgeOne buffers uploads and replaces Request.body with a parsed legacy
+    // getter. text() still returns the original payload on EdgeOne and Node.
+    const text = await request.text();
+    if (Buffer.byteLength(text) > 1024) return null;
+    const body = JSON.parse(text);
     return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
   } catch { return null; }
 }
@@ -175,7 +169,7 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
       const mac = text => createHmac('sha256', digest).update(text).digest('hex');
       const token = (request.headers.get('cookie') || '').split(/;\s*/).find(s => s.startsWith(cookie + '='))?.slice(cookie.length + 1);
       const session = /^[a-f0-9]{64}$/.test(token || '') ? 'sessions/' + mac('session/' + token) : null;
-      const store = openStore();
+      if (!session && !['event','login','logout'].includes(body.op)) return error('login', 401);
       if (body.op === 'event') {
         // No automatic QA, privacy opt-outs, bots or administrator activity in public totals.
         if (session || request.headers.get('dnt') === '1' || request.headers.get('sec-gpc') === '1' ||
@@ -183,6 +177,7 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
           return new Response(null, { status: 204 });
         const key = eventKey(body, now, mac, current);
         if (!key) return error('input');
+        const store = openStore();
         enabledSince ||= await store.get('config/since', strong);
         if (!enabledSince) return error('paused', 503);
         await store.set('events/' + key, '1', privateWrite);
@@ -193,14 +188,14 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
         const hash = createHash('sha256').update(secret).digest();
         if (!timingSafeEqual(hash, Buffer.from(digest, 'hex'))) return error('login', 401);
         const id = randomBytes(32).toString('hex');
-        await store.set('sessions/' + mac('session/' + id), String(now + sessionAge * 1000), privateWrite);
+        await openStore().set('sessions/' + mac('session/' + id), String(now + sessionAge * 1000), privateWrite);
         return json({ day }, 200, sessionCookie(id));
       }
       if (body.op === 'logout') {
-        if (session) await store.delete(session);
+        if (session) await openStore().delete(session);
         return json({ ok: true }, 200, sessionCookie(''));
       }
-      if (!session) return error('login', 401);
+      const store = openStore();
       const expires = Number(await store.get(session, strong));
       if (!Number.isFinite(expires) || expires <= now) return json({ error: 'login' }, 401, sessionCookie(''));
       if (body.op === 'check' || body.op === 'activate') {
@@ -221,6 +216,8 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
     } catch (e) {
       if (e instanceof RangeError && e.message === 'volume') return error('volume', 422);
       if (e?.code === 'QUOTA_EXCEEDED') return error('quota', 503);
+      if (e?.code === 'MISSING_ENVIRONMENT') return error('store_config', 503);
+      if (e?.name === 'PagesBlobError') return error('storage', 503);
       if (e?.code === 'RATE_LIMITED') return error('busy', 429);
       return error('unavailable', 503);
     }

@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory)][string]$ReleaseDirectory,
     [string]$Screenshots,
+    [switch]$Online,
     [string]$EdgeOneCli = 'E:\YoloStudioDev\tools\edgeone-cli\node_modules\.bin\edgeone.cmd'
 )
 $ErrorActionPreference = 'Stop'
@@ -19,4 +20,12 @@ if ($Screenshots) { $Screenshots = [IO.Directory]::CreateDirectory($Screenshots)
     Add-StatsDependency $site $EdgeOneCli
     & node (Join-Path $PSScriptRoot 'qa/site-stats.cjs') $site "$Screenshots"
     if ($LASTEXITCODE) { throw 'Statistics regression failed.' }
+    if ($Online) {
+        $protected = Join-Path $env:LOCALAPPDATA 'YoloHelperRelease/Stats/admin.bin'
+        $raw = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($protected),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+        try {
+            [Text.Encoding]::UTF8.GetString($raw) | & node (Join-Path $PSScriptRoot 'qa/site-stats-live.cjs') $site "$Screenshots"
+            if ($LASTEXITCODE) { throw 'Live browser regression failed.' }
+        } finally { [Array]::Clear($raw) }
+    }
 }

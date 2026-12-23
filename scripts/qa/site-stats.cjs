@@ -31,8 +31,11 @@ const store = {
   }
 };
 function call(body, headers = {}) {
-  return handler({ request:new Request(host+'/api/stats',{method:'POST',
-    headers:{origin:host,'content-type':'application/json','x-yh-stats':'1',...headers},body:JSON.stringify(body)}) });
+  const request = new Request(host+'/api/stats',{method:'POST',
+    headers:{origin:host,'content-type':'application/json','x-yh-stats':'1',...headers},body:JSON.stringify(body)});
+  // Match EdgeOne's Cloud Function legacy getter; .text() still sees the raw bytes.
+  Object.defineProperty(request,'body',{get:()=>body});
+  return handler({request});
 }
 async function admin(body) {
   const response = await call(body,{cookie});
