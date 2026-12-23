@@ -45,6 +45,14 @@ function Assert-GitHubLatest($Feed) {
     }
 }
 
+function Test-StatsBuild($Client, [string]$Site) {
+    $page = [IO.File]::ReadAllText((Join-Path $Site 'index.html'))
+    if ($page -cnotmatch '/usage\.js\?v=([A-F0-9]{16})') { return $false }
+    $revision = $Matches[1]
+    $info = $Client.GetStringAsync("$mirrorRoot/api/stats").GetAwaiter().GetResult() | ConvertFrom-Json
+    return $info.version -ceq $tagName -and $info.build -ceq $revision -and $info.configured -eq $true
+}
+
 function Test-CurrentUpdateSite([string]$Site) {
     $handler = [Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $false
@@ -60,7 +68,7 @@ function Test-CurrentUpdateSite([string]$Site) {
             if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)) -cne
                 (Get-FileHash -LiteralPath (Join-Path $Site $item)).Hash) { return $false }
         }
-        return $true
+        return Test-StatsBuild $client $Site
     } catch { return $false }
     finally { $client.Dispose() }
 }
@@ -75,11 +83,15 @@ function Assert-UpdateSite([string]$Site) {
     $client.MaxResponseContentBufferSize = $partSize
     $client.DefaultRequestHeaders.UserAgent.ParseAdd("YoloHelper/$($tagName.Substring(1))")
     try {
-        $files = Get-ChildItem -LiteralPath $Site -File -Recurse | Where-Object Name -CNE 'edgeone.json' |
+        $files = Get-ChildItem -LiteralPath $Site -File -Recurse | Where-Object {
+            [IO.Path]::GetRelativePath($Site, $_.FullName).Replace('\','/') -cmatch '^(index\.html|YoloHelper-(stable|update)\.json|usage\.js|(admin|media|releases)/.+)$'
+        } |
             Sort-Object { if ($_.Name -eq $feedName) { 0 } else { 1 } }, FullName
         foreach ($f in $files) {
-            $rel = [IO.Path]::GetRelativePath($Site, $f.FullName).Replace('\','/')
+            $name = [IO.Path]::GetRelativePath($Site, $f.FullName).Replace('\','/')
+            $rel = $name
             if ($rel -eq 'index.html') { $rel = '' }
+            if ($rel -eq 'admin/index.html') { $rel = 'admin/' }
             $hash = (Get-FileHash -LiteralPath $f.FullName).Hash
             for ($try = 0; ; $try++) {
                 try {
@@ -87,13 +99,24 @@ function Assert-UpdateSite([string]$Site) {
                     if ($data.Length -ne $f.Length -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)) -cne $hash) {
                         throw "Unexpected content for $rel."
                     }
-                    Write-Host "Verified update site $($f.Name) · $($f.Length) bytes · $hash"
-                    $verified[$f.Name] = [ordered]@{ path = "/$rel"; size = $f.Length; sha256 = $hash.ToLowerInvariant() }
+                    Write-Host "Verified update site $name · $($f.Length) bytes · $hash"
+                    $key = if ($name.StartsWith('admin/')) { $name } else { $f.Name }
+                    $verified[$key] = [ordered]@{ path = "/$rel"; size = $f.Length; sha256 = $hash.ToLowerInvariant() }
                     break
                 } catch {
                     if ($try -ge 4) { throw }
                     Start-Sleep -Seconds (2 * ($try + 1))
                 }
+            }
+        }
+        for ($try = 0; ; $try++) {
+            try {
+                if (!(Test-StatsBuild $client $Site)) { throw 'The deployed stats revision or admin configuration is missing.' }
+                Write-Host 'Verified statistics function and production configuration.'
+                break
+            } catch {
+                if ($try -ge 3) { throw }
+                Start-Sleep -Seconds 3
             }
         }
     } finally { $client.Dispose() }
@@ -114,7 +137,11 @@ function Assert-UpdateSite([string]$Site) {
                 Write-Host "The current feed and page already match $tagName. Verifying without a duplicate deployment."
             } else {
                 Write-Host "Deploying verified $tagName to $projectName"
-                $result = & $EdgeOneCli makers deploy $site -n $projectName -e production -a overseas --skip-ai-gateway-sync --json 2>&1
+                Add-StatsDependency $site $EdgeOneCli
+                Push-Location -LiteralPath $site
+                try {
+                    $result = & $EdgeOneCli makers deploy . -n $projectName -e production -a overseas --skip-ai-gateway-sync --json 2>&1
+                } finally { Pop-Location }
                 if ($LASTEXITCODE -ne 0 -and !(Test-CurrentUpdateSite $site)) {
                     $result | Where-Object { $_ -notmatch '(?i)https?://|secret|token|key|authorization' } | Select-Object -Last 8 | Out-Host
                     throw "EdgeOne deployment failed. Resume with Publish-UpdateSite.ps1 -ReleaseDirectory '$directory'."

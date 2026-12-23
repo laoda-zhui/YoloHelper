@@ -1,0 +1,231 @@
+// EdgeOne Makers Cloud Function. The publisher substitutes values from the verified feed.
+import { getStore } from '@edgeone/pages-blob';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+
+const origin = 'https://update.huchengrui.me';
+const build = '__STATS_REVISION__';
+const release = { version: '__RELEASE_TAG__', installer: Number('__SETUP_SIZE__'), portable: Number('__ZIP_SIZE__') };
+const cookie = '__Host-yh-stats';
+const sessionAge = 8 * 3600;
+const dayMs = 86400000;
+const privateWrite = { cacheControl: 'private, no-store' };
+const strong = { consistency: 'strong' };
+const kinds = ['view', 'start', 'verified', 'failed', 'cancelled'];
+const sources = ['direct', 'bilibili', 'github', 'search', 'wechat', 'qq', 'other'];
+const products = ['installer', 'portable'];
+const versionPattern = /^v\d{1,5}\.\d{1,5}\.\d{1,5}$/;
+const idPattern = /^[0-9a-f]{32}$/;
+const json = (body, status = 200, extra = {}) => Response.json(body, {
+  status, headers: {
+    'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow', 'Vary': 'Cookie, Origin', ...extra
+  }
+});
+const error = (code, status = 400) => json({ error: code }, status);
+const chinaTime = ms => new Date(ms + 8 * 3600000).toISOString();
+const shiftDay = (day, n) => new Date(Date.parse(day) + n * dayMs).toISOString().slice(0, 10);
+const validDate = s => typeof s === 'string' && /^20\d\d-\d\d-\d\d$/.test(s) &&
+  Number.isFinite(Date.parse(s)) && shiftDay(s, 0) === s;
+
+function sessionCookie(token) {
+  return { 'Set-Cookie': cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + (token ? sessionAge : 0) };
+}
+
+async function readBody(request) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '') ||
+      Number(request.headers.get('content-length')) > 1024 || !request.body) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let length = 0, text = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > 1024) { await reader.cancel(); return null; }
+      text += decoder.decode(value, { stream: true });
+    }
+    const body = JSON.parse(text + decoder.decode());
+    return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+  } catch { return null; }
+}
+
+// Immutable keys avoid lost increments under concurrency. One list operation reads
+// up to 1,000 events, without a separate GET per visitor or returning IDs to the UI.
+function eventKey(body, now, mac, current) {
+  const { id, visitor, kind, source, product, version } = body;
+  if (![id, visitor].every(x => typeof x === 'string' && idPattern.test(x)) ||
+      !sources.includes(source) || !kinds.includes(kind) ||
+      (kind === 'view' ? product !== '' : !products.includes(product)) ||
+      version !== current.version) return null;
+  const at = chinaTime(now);
+  const who = mac('visitor/' + visitor).slice(0, 24);
+  const event = mac('event/' + visitor + '/' + id).slice(0, 24);
+  const bytes = kind === 'verified' ? current[product] : 0;
+  return at.slice(0, 10) + '/' + [at.slice(11, 13), kind, who, event, version, product || 'page', source, bytes].join('_');
+}
+
+function group() {
+  const visitors = new Set(), downloaders = new Set();
+  const totals = { view: 0, start: 0, verified: 0, failed: 0, cancelled: 0, bytes: 0 };
+  return {
+    add(kind, who, bytes) {
+      visitors.add(who);
+      totals[kind]++;
+      if (kind === 'verified') { downloaders.add(who); totals.bytes += bytes; }
+    },
+    result() { return { ...totals, visitors: visitors.size, downloaders: downloaders.size }; }
+  };
+}
+
+function getGroup(groups, key) {
+  if (!groups.has(key)) groups.set(key, group());
+  return groups.get(key);
+}
+const rows = groups => Array.from(groups, ([key, value]) => ({ key, ...value.result() }));
+
+async function report(store, params, now, since, root = 'events/') {
+  const { from, to, version = '', source = '' } = params;
+  const stamp = chinaTime(now);
+  if (!validDate(from) || !validDate(to) || from > to || to > stamp.slice(0, 10) ||
+      to > shiftDay(from, 89) || typeof version !== 'string' || (version && !versionPattern.test(version)) ||
+      (source !== '' && !sources.includes(source))) return null;
+  const hourly = from === to;
+  const total = group(), byTime = new Map(), byVersion = new Map(), bySource = new Map(), byProduct = new Map();
+  const versions = new Set(), seen = new Set(), prefixes = new Set();
+  for (const product of products) getGroup(byProduct, product);
+  for (let day = from; day <= to; day = shiftDay(day, 1)) {
+    if (!hourly) getGroup(byTime, day);
+    if (since && day < since.slice(0, 10)) continue;
+    // Small ranges avoid listing a busy whole month. Longer ones use at most four monthly prefixes.
+    prefixes.add(root + (to <= shiftDay(from, 2) ? day + '/' : day.slice(0, 7) + '-'));
+  }
+  if (hourly) for (let i = 0; i < 24; i++) getGroup(byTime, String(i).padStart(2, '0') + ':00');
+  let pages = 0;
+  async function list(prefix) {
+    let cursor;
+    do {
+      if (++pages > 64) throw new RangeError('volume');
+      const batch = await store.list({ ...strong, prefix, cursor, paginate: false });
+      for (const entry of batch.blobs) {
+        if (!entry.key.startsWith(prefix)) continue;
+        const [day, tail] = entry.key.slice(root.length).split('/');
+        if (day < from || day > to || !tail) continue;
+        const [hour, kind, who, id, tag, product, channel, size] = tail.split('_');
+        if (!kinds.includes(kind) || !versionPattern.test(tag) || !sources.includes(channel) ||
+            !/^(?:[01]\d|2[0-3])$/.test(hour) || !/^\d{1,9}$/.test(size) ||
+            (kind === 'view' ? product !== 'page' : !products.includes(product))) continue;
+        versions.add(tag);
+        if ((source && source !== channel) || (version && version !== tag)) continue;
+        const unique = kind + '/' + id;
+        if (seen.has(unique)) continue;
+        seen.add(unique);
+        const bucket = byTime.get(hourly ? hour + ':00' : day);
+        if (!bucket) continue;
+        const groups = [total, bucket, getGroup(bySource, channel), getGroup(byVersion, tag)];
+        if (kind !== 'view') groups.push(byProduct.get(product));
+        for (const item of groups) item.add(kind, who, Number(size));
+      }
+      if (batch.cursor && cursor === batch.cursor) throw new Error('invalid paging');
+      cursor = batch.cursor;
+    } while (cursor);
+  }
+  await Promise.all(Array.from(prefixes, list));
+  return {
+    from, to, version, source, hourly, since, generated: stamp.slice(0, 19), total: total.result(),
+    timeline: rows(byTime), products: rows(byProduct), sources: rows(bySource).sort((a,b) => b.visitors - a.visitors),
+    releases: rows(byVersion).sort((a,b) => b.key.localeCompare(a.key, 'en', { numeric: true })),
+    versions: Array.from(versions).sort((a,b) => b.localeCompare(a, 'en', { numeric: true }))
+  };
+}
+
+// The only write outside the event log during setup is a server-side diagnostic.
+// It exercises the exact production list path under an isolated, disposable prefix.
+async function checkStorage(store, now, mac, current) {
+  const root = 'checks/' + randomBytes(12).toString('hex') + '/';
+  const sample = { visitor: randomBytes(16).toString('hex'), id: randomBytes(16).toString('hex'),
+    source: 'direct', product: 'installer', version: current.version, kind: 'verified' };
+  const day = chinaTime(now).slice(0, 10);
+  const key = root + eventKey(sample, now, mac, current);
+  await store.set(key, '1', privateWrite);
+  try {
+    const data = await report(store, { from: day, to: day }, now, day, root);
+    if (data.total.verified !== 1 || data.total.bytes !== current.installer) throw new Error('storage check');
+  } finally { await store.delete(key); }
+}
+
+// The route below is also exercised with an injected clock and isolated storage in QA.
+export function createHandler(openStore, getDigest, current, clock = Date.now) {
+  let enabledSince;
+  return async function handle({ request }) {
+    try {
+      const now = clock(), day = chinaTime(now).slice(0, 10);
+      const digest = getDigest();
+      const configured = /^[a-f0-9]{64}$/.test(digest || '');
+      if (request.method === 'GET') return json({ build, version: current.version, day, configured });
+      if (request.method !== 'POST') return error('method', 405);
+      if (request.headers.get('origin') !== origin || new URL(request.url).hostname !== new URL(origin).hostname ||
+          ['cross-site','same-site'].includes(request.headers.get('sec-fetch-site'))) return error('origin', 403);
+      const body = await readBody(request);
+      if (!body) return error('input');
+      if (!configured) return error('setup', 503);
+      const mac = text => createHmac('sha256', digest).update(text).digest('hex');
+      const token = (request.headers.get('cookie') || '').split(/;\s*/).find(s => s.startsWith(cookie + '='))?.slice(cookie.length + 1);
+      const session = /^[a-f0-9]{64}$/.test(token || '') ? 'sessions/' + mac('session/' + token) : null;
+      const store = openStore();
+      if (body.op === 'event') {
+        // No automatic QA, privacy opt-outs, bots or administrator activity in public totals.
+        if (session || request.headers.get('dnt') === '1' || request.headers.get('sec-gpc') === '1' ||
+            /bot\b|crawler|spider|headless|lighthouse|yolohelper\//i.test(request.headers.get('user-agent') || ''))
+          return new Response(null, { status: 204 });
+        const key = eventKey(body, now, mac, current);
+        if (!key) return error('input');
+        enabledSince ||= await store.get('config/since', strong);
+        if (!enabledSince) return error('paused', 503);
+        await store.set('events/' + key, '1', privateWrite);
+        return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      }
+      if (body.op === 'login') {
+        const secret = typeof body.key === 'string' ? body.key : '';
+        const hash = createHash('sha256').update(secret).digest();
+        if (!timingSafeEqual(hash, Buffer.from(digest, 'hex'))) return error('login', 401);
+        const id = randomBytes(32).toString('hex');
+        await store.set('sessions/' + mac('session/' + id), String(now + sessionAge * 1000), privateWrite);
+        return json({ day }, 200, sessionCookie(id));
+      }
+      if (body.op === 'logout') {
+        if (session) await store.delete(session);
+        return json({ ok: true }, 200, sessionCookie(''));
+      }
+      if (!session) return error('login', 401);
+      const expires = Number(await store.get(session, strong));
+      if (!Number.isFinite(expires) || expires <= now) return json({ error: 'login' }, 401, sessionCookie(''));
+      if (body.op === 'check' || body.op === 'activate') {
+        await checkStorage(store, now, mac, current);
+        enabledSince = await store.get('config/since', strong);
+        if (body.op === 'activate' && !enabledSince) {
+          const value = chinaTime(now).slice(0, 19);
+          await store.set('config/since', value, privateWrite);
+          enabledSince = await store.get('config/since', strong);
+          if (!enabledSince) throw new Error('setup');
+        }
+        return json({ ok: true, since: enabledSince });
+      }
+      if (body.op !== 'report') return error('input');
+      enabledSince ||= await store.get('config/since', strong);
+      const result = await report(store, body, now, enabledSince);
+      return result ? json(result) : error('range');
+    } catch (e) {
+      if (e instanceof RangeError && e.message === 'volume') return error('volume', 422);
+      if (e?.code === 'QUOTA_EXCEEDED') return error('quota', 503);
+      if (e?.code === 'RATE_LIMITED') return error('busy', 429);
+      return error('unavailable', 503);
+    }
+  };
+}
+
+export const onRequest = createHandler(
+  () => getStore('yolohelper-stats-v1'),
+  () => process.env.YH_STATS_ADMIN_SHA256,
+  release
+);

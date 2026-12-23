@@ -1,0 +1,382 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+const sources = { direct:'直接访问', bilibili:'哔哩哔哩', github:'GitHub', search:'搜索引擎', wechat:'微信', qq:'QQ', other:'其他来源' };
+const products = { installer:'安装包', portable:'便携版' };
+const labels = { view:'浏览次数', visitors:'独立访客', start:'开始下载', verified:'完成次数',
+  downloaders:'下载人数', failed:'失败', cancelled:'取消', bytes:'已校验流量' };
+const colors = { view:'var(--blue)', visitors:'var(--accent)', downloaders:'var(--violet)', bytes:'var(--accent)', verified:'var(--accent)' };
+const num = n => n.toLocaleString('zh-CN');
+const percent = (part, whole) => whole ? Number((part * 100 / whole).toFixed(1)) + '%' : '—';
+const units = ['B','KiB','MiB','GiB','TiB'];
+const bytes = (n, precision = 1) => {
+  const power = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log2(n || 1) / 10)));
+  return Number((n / 1024 ** power).toFixed(precision)) + ' ' + units[power];
+};
+const icon = id => '<svg aria-hidden="true"><use href="#i-' + id + '"/></svg>';
+const marker = (name, color) => '<span class="marker" style="--series:' + color + '">' + name + '</span>';
+const shift = (d, n) => new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
+const system = matchMedia('(prefers-color-scheme: dark)');
+let today, offset = 0, report, preset = 'today', mode = 'visits', split = 'products', seq = 0;
+let plotInfo, hover = -1;
+function setTheme(value) {
+  root.dataset.mode = value || (system.matches ? 'dark' : 'light');
+  const dark = root.dataset.mode === 'dark';
+  $('theme').innerHTML = icon(dark ? 'sun' : 'moon');
+  $('theme').title = dark ? '切换到浅色模式' : '切换到深色模式';
+}
+function loadTheme() {
+  let value;
+  try { value = localStorage.getItem('yh-theme'); } catch {}
+  setTheme(value);
+}
+loadTheme();
+system.addEventListener('change', loadTheme);
+$('theme').onclick = () => {
+  setTheme(root.dataset.mode === 'dark' ? 'light' : 'dark');
+  try { localStorage.setItem('yh-theme', root.dataset.mode); } catch {}
+};
+function select(container, dataKey, value) {
+  for (const button of $(container).querySelectorAll('button'))
+    button.setAttribute('aria-pressed', String(button.dataset[dataKey] === value));
+}
+function options(id, values) {
+  const elm = $(id), before = elm.value;
+  elm.replaceChildren(elm.options[0]);
+  for (const [key, name] of values) elm.add(new Option(name, key));
+  elm.value = before;
+  if (elm.selectedIndex < 0) elm.selectedIndex = 0;
+}
+options('source', Object.entries(sources));
+
+function spark(key) {
+  const items = report.timeline.filter(item => !future(item.key)).map(row => row[key]);
+  const top = Math.max(...items);
+  if (!top || items.length < 2 || String(report.total[key]).length > 6) return '';
+  const points = items.map((n,i) => [+(i*100/(items.length-1)).toFixed(2), +(30-27*n/top).toFixed(2)].join(','));
+  return '<svg class="spark" aria-hidden="true" viewBox="0 0 100 32" preserveAspectRatio="none">' +
+    '<path d="M0,32 L' + points.join(' ') + ' L100,32Z" stroke="none" fill="var(--series)" opacity=".08"/>' +
+    '<polyline points="' + points.join(' ') + '" vector-effect="non-scaling-stroke"/></svg>';
+}
+
+function cards() {
+  const t = report.total;
+  const values = [
+    ['visitors','people','按浏览器去重'],
+    ['view','eye','人均浏览 ' + (t.visitors ? (t.view / t.visitors).toFixed(1) + ' 次' : '—')],
+    ['downloaders','user','转化率 ' + percent(t.downloaders, t.visitors)],
+    ['verified','shield','开始下载 ' + num(t.start) + ' 次']
+  ];
+  $('overview').innerHTML = values.map(([key,symbol,note]) =>
+    '<article class="card metric" style="--series:' + colors[key] + '"><div class="metric-title">' + icon(symbol) + labels[key] +
+    '</div><strong>' + num(t[key]) + '</strong><span>' + note + '</span>' + spark(key) + '</article>').join('');
+  const list = report.products;
+  $('breakdown').innerHTML = '<div class="volume">' + bytes(t.bytes) + '</div><p>已校验流量 · 按完整文件大小累计</p>' +
+    '<div class="stack">' + list.map((x,i) => x.bytes ? '<i style="--series:' + (i ? 'var(--blue)' : 'var(--accent)') + ';flex:' + x.bytes + '"></i>' : '').join('') + '</div>' +
+    list.map((x,i) => '<div class="data-row">' + marker(products[x.key], i ? 'var(--blue)' : 'var(--accent)') +
+      '<div><strong>' + bytes(x.bytes) + '</strong><span class="sub">' + num(x.verified) + ' 次</span></div></div>').join('') +
+    ['failed','cancelled'].map(key => '<div class="data-row"><span>' + (key === 'failed' ? '下载或校验失败' : '主动取消') + '</span><strong>' + num(t[key]) + ' 次</strong></div>').join('');
+  const high = Math.max(...report.sources.map(item => item.visitors),1);
+  $('channels').innerHTML = report.sources.map(x => '<div><div class="data-row"><span>' + sources[x.key] +
+    '</span><strong>' + num(x.visitors) + ' / ' + num(x.downloaders) + '</strong></div><div class="bar"><i style="width:' +
+    (x.visitors / high * 100) + '%"></i></div></div>').join('') || '<p class="empty">暂无来源记录</p>';
+}
+
+const fileKeys = ['start','verified','downloaders','failed','cancelled','bytes'];
+const allKeys = ['visitors','view',...fileKeys];
+const future = key => report.hourly && report.to === report.generated.slice(0,10) && key > report.generated.slice(11,16);
+function table(caption, items, keys, time = false) {
+  if (!items.length) return '<p class="empty">当前条件下暂无记录</p>';
+  return '<table aria-label="' + caption + '明细"><thead><tr><th scope="col">' + caption + '</th>' +
+    keys.map(key => '<th scope="col">' + labels[key] + '</th>').join('') + '</tr></thead><tbody>' +
+    items.map(item => {
+      let name = products[item.key] || item.key;
+      if (time && !report.hourly) name = '<button data-day="' + item.key + '">' + name + '</button>';
+      return '<tr><td>' + name + '</td>' + keys.map(key => '<td>' +
+        (key === 'bytes' ? bytes(item[key]) : num(item[key])) + '</td>').join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+}
+function fileTable() {
+  $('files').innerHTML = table(split === 'products' ? '文件' : '版本', report[split], fileKeys);
+}
+function render() {
+  const versions = new Set([report.version, ...report.versions].filter(Boolean));
+  options('version', Array.from(versions, v => [v,v]));
+  cards();
+  fileTable();
+  $('chart-title').textContent = report.hourly ? '分时趋势' : '每日趋势';
+  $('table-title').textContent = report.hourly ? '时段明细' : '每日明细';
+  $('drill').textContent = report.hourly ? report.from + ' · 北京时间' : '点击日期查看小时明细';
+  $('times').innerHTML = table(report.hourly ? '时间' : '日期', report.timeline.filter(row => !future(row.key)).reverse(), allKeys, true);
+  $('times').scrollTop = 0;
+  $('since').textContent = report.since ? '开始统计于 ' + report.since.replace('T',' ') + '（北京时间）' : '统计尚未启用';
+  $('results').hidden = false;
+  draw();
+}
+
+function draw() {
+  closeTip();
+  if (!report || $('results').hidden || $('app').hidden) return;
+  const span = report.from === report.to ? report.to : report.from + ' — ' + report.to;
+  const keys = mode === 'visits' ? ['visitors','view','downloaders'] : ['bytes'];
+  $('legend').innerHTML = keys.map(k => marker(labels[k], colors[k])).join('') + '<b>' + span + '</b>';
+  const svg = $('chart'), data = report.timeline;
+  const w = svg.clientWidth, h = svg.clientHeight;
+  if (!w) return;
+  const max = Math.max(...data.flatMap(item => keys.map(key => item[key])));
+  const scale = max > 4 ? 10 ** Math.max(0, Math.floor(Math.log10(max / 4))) : 1;
+  const delta = Math.max(1, Math.ceil(max / 4 / scale)) * scale;
+  const left = mode === 'traffic' ? 65 : 39, right = 18, top = 14, bottom = h - 27;
+  const step = (w - left - right) / (data.length-1);
+  const x = i => Math.round((left + i * step) * 10) / 10;
+  const y = n => Math.round((bottom - (bottom-top) * n / (4 * delta)) * 10) / 10;
+  const tick = Math.max(1, Math.ceil(55 / step));
+  svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  let html = '<defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".15"/>' +
+    '<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>';
+  for (let i = 0; i <= 4; i++) {
+    const n = delta * i;
+    const value = !max && i ? '' : mode === 'traffic' ? bytes(n) : n >= 10000 ? n / 10000 + '万' : num(n);
+    html += '<path class="grid" d="M' + left + ' ' + y(n) + 'H' + (w-right) + '"/><text text-anchor="end" x="' +
+      (left-9) + '" y="' + (y(n)+4) + '">' + value + '</text>';
+  }
+  data.forEach((item, i) => {
+    if (i !== data.length-1 && (i % tick || data.length-1-i < tick)) return;
+    html += '<text x="' + x(i) + '" y="' + (h-4) + '" text-anchor="middle">' +
+      (report.hourly ? item.key : item.key.slice(5).replace('-','/')) + '</text>';
+  });
+  const active = data.filter(item => !future(item.key));
+  if (max) for (const key of keys) {
+    if (!report.total[key]) continue;
+    const points = active.map((item,i) => x(i) + ',' + y(item[key]));
+    if (key === keys[0]) html += '<path d="M' + left + ',' + bottom + ' L' + points.join(' ') + ' L' + x(points.length-1) +
+      ',' + bottom + ' Z" fill="url(#fill)"/>';
+    html += '<polyline points="' + points.join(' ') + '" stroke="' + colors[key] + '" stroke-width="2.3" fill="none"/>';
+    for (let i = 0; i < points.length; i++) {
+      if (!active[i][key] || (points.length > 31 && i !== points.length - 1)) continue;
+      html += '<circle cx="' + x(i) + '" cy="' + y(active[i][key]) + '" r="3.5" fill="' + colors[key] + '" stroke="var(--panel)" stroke-width="1.5"/>';
+    }
+  }
+  svg.innerHTML = html;
+  $('no-trend').hidden = !!max;
+  plotInfo = { active, left, step, x, keys, w };
+}
+function showTip(index) {
+  if (!plotInfo || !report) return;
+  const { active, x, keys, w } = plotInfo;
+  hover = Math.max(0, Math.min(active.length-1,index));
+  const item = active[hover];
+  if (!item) return;
+  const tip = $('tip');
+  tip.innerHTML = '<b>' + (report.hourly ? report.to + ' ' : '') + item.key + '</b>' +
+    keys.map(key => '<div class="data-row">' + marker(labels[key], colors[key]) +
+      '<b>' + (key === 'bytes' ? bytes(item[key]) : num(item[key])) + '</b></div>').join('');
+  tip.hidden = $('cursor').hidden = false;
+  const pos = x(hover);
+  $('cursor').style.left = pos + 'px';
+  tip.style.left = Math.max(0, Math.min(w-tip.offsetWidth, pos > w/2 ? pos-tip.offsetWidth-10 : pos+10)) + 'px';
+}
+function closeTip() { $('tip').hidden = $('cursor').hidden = true; hover = -1; }
+function point(event) {
+  if (!plotInfo) return;
+  showTip(Math.round((event.clientX - $('plot').getBoundingClientRect().left - plotInfo.left) / plotInfo.step));
+}
+$('plot').onpointermove = point;
+$('plot').onpointerdown = point;
+$('plot').onpointerleave = event => { if (event.pointerType !== 'touch') closeTip(); };
+$('plot').onblur = closeTip;
+$('plot').onkeydown = e => {
+  if (e.key === 'Escape') closeTip();
+  if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  showTip(hover + (e.key === 'ArrowRight' ? 1 : -1));
+};
+new ResizeObserver(draw).observe($('plot'));
+$('mode').onclick = event => {
+  if (!event.target.dataset.mode) return;
+  mode = event.target.dataset.mode;
+  select('mode','mode',mode);
+  draw();
+};
+$('split').onclick = event => {
+  if (!event.target.dataset.split) return;
+  split = event.target.dataset.split;
+  select('split','split',split);
+  if (report) fileTable();
+};
+
+function exportReport() {
+  if (!report) return;
+  const data = [['YoloHelper', '起始日期', '结束日期', '版本筛选', '来源筛选', '导出数据截至（北京时间）'],
+    ['网页统计', report.from, report.to, report.version || '全部', sources[report.source] || '全部', report.generated.replace('T',' ')]];
+  for (const [name,rows,keys] of [
+    ['汇总',[{key:'合计',...report.total}],allKeys], [report.hourly ? '小时' : '日期',report.timeline.filter(x => !future(x.key)),allKeys],
+    ['文件',report.products,fileKeys], ['版本',report.releases,allKeys], ['来源',report.sources,allKeys]
+  ]) {
+    data.push([], [name,...keys.map(k => k === 'bytes' ? '已校验字节数' : labels[k])]);
+    for (const row of rows) data.push([products[row.key] || sources[row.key] || row.key,...keys.map(k => row[k])]);
+  }
+  const csv = data.map(row => row.map(value => '"' + String(value).replaceAll('"','""') + '"').join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff', csv], {type:'text/csv;charset=utf-8'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'YoloHelper-stats-' + report.from + '_' + report.to + '.csv';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+$('export').onclick = exportReport;
+
+const messages = {
+  setup: '后台尚未配置管理员密钥。', range: '请选择有效日期，单次最多查询 90 天，结束日期不能晚于北京时间今天。',
+  volume: '该时间段的数据量较大，请缩短日期范围后重试。', origin: '请通过正式下载中心的网址打开后台。',
+  quota: '统计存储的免费额度已用完，请查看 EdgeOne 用量。', busy: '统计服务繁忙，请稍后重试。',
+  unavailable: '统计服务暂时不可用，请稍后重试。', network: '无法连接统计服务，请检查网络后重试。',
+  login: '密钥不正确，请重新输入。'
+};
+async function api(body) {
+  const ctrl = new AbortController(), timeout = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const resp = await fetch('/api/stats', { cache:'no-store', redirect:'error', credentials:'same-origin',
+      signal:ctrl.signal, ...(body ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) } : {}) });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'unavailable');
+    return data;
+  } catch (e) { if (e instanceof TypeError || e.name === 'AbortError') throw new Error('network'); throw e; }
+  finally { clearTimeout(timeout); }
+}
+const explanation = e => messages[e.message] || messages.unavailable;
+function notice(id, message) { $(id).textContent = message; $(id).hidden = !message; }
+function status(message, state = '') { $('status').textContent = message; $('status').dataset.state = state; }
+function reveal(yes) {
+  $('key').type = yes ? 'text' : 'password';
+  $('reveal').setAttribute('aria-pressed',String(yes));
+  $('reveal').title = yes ? '隐藏密钥' : '显示密钥';
+  $('reveal').setAttribute('aria-label',$('reveal').title);
+}
+$('reveal').onclick = () => reveal($('key').type === 'password');
+function signIn(message = '') {
+  seq++;
+  $('app').hidden = $('logout').hidden = $('results').hidden = $('waiting').hidden = true;
+  report = plotInfo = null;
+  for (const id of ['overview','breakdown','channels','files','times','chart','legend','tip','since','checked']) $(id).replaceChildren();
+  $('login').hidden = false;
+  $('key').value = '';
+  reveal(false);
+  $('enter').disabled = false;
+  notice('login-error',message);
+  $('key').focus({ preventScroll:true });
+}
+function syncDay(day) {
+  if (day) offset = Date.parse(day) - Date.parse(new Date(Date.now()+8*3600000).toISOString().slice(0,10));
+  today = new Date(Date.now()+offset+8*3600000).toISOString().slice(0,10);
+  $('from').max = $('to').max = today;
+}
+function setPeriod(name) {
+  syncDay();
+  preset = name;
+  const custom = name === 'custom';
+  $('dates').hidden = !custom;
+  select('period','preset',name);
+  document.querySelector('[data-preset="custom"]').setAttribute('aria-expanded', String(custom));
+  if (custom) return;
+  $('from').value = shift(today, name === 'today' ? 0 : name === 'yesterday' ? -1 : 1 - Number(name));
+  $('to').value = name === 'yesterday' ? shift(today,-1) : today;
+}
+async function load(initial = false) {
+  const request = ++seq;
+  setPeriod(preset);
+  const from = $('from').value, to = $('to').value;
+  $('export').disabled = true;
+  $('app').setAttribute('aria-busy','true');
+  notice('error','');
+  status('正在读取数据…','loading');
+  try {
+    if (!from || !to || from > to || to > today || shift(from,89) < to) throw new Error('range');
+    const data = await api({op:'report', from, to, version:$('version').value, source:$('source').value});
+    if (request !== seq) return;
+    report = data;
+    $('login').hidden = $('waiting').hidden = true;
+    $('app').hidden = $('logout').hidden = false;
+    render();
+    $('export').disabled = false;
+    status('更新于 ' + report.generated.slice(11));
+    if (!report.since) notice('error','采集尚未开启，请先使用部署脚本验证存储并启用。');
+  } catch (e) {
+    if (request !== seq) return;
+    if (e.message === 'login') return signIn(initial ? '' : '登录已过期，请重新登录。');
+    if ($('app').hidden) return signIn(explanation(e));
+    report = null;
+    $('results').hidden = true;
+    status('读取失败','failed');
+    notice('error',explanation(e));
+  } finally { if (request === seq) $('app').setAttribute('aria-busy','false'); }
+}
+$('access').onsubmit = async event => {
+  event.preventDefault();
+  if ($('enter').disabled) return;
+  $('enter').disabled = true;
+  notice('login-error','');
+  try {
+    const pending = api({op:'login',key:$('key').value.trim()});
+    $('key').value = '';
+    reveal(false);
+    syncDay((await pending).day);
+    preset = 'today';
+    $('version').value = $('source').value = '';
+    await load();
+  } catch (e) { signIn(explanation(e)); }
+  finally { $('enter').disabled = false; }
+};
+$('logout').onclick = async () => {
+  $('logout').disabled = true;
+  seq++;
+  $('results').hidden = true;
+  try { await api({op:'logout'}); signIn(); }
+  catch {
+    $('app').setAttribute('aria-busy','false');
+    notice('error','未能确认退出，请检查网络并重新点击退出。');
+  } finally { $('logout').disabled = false; }
+};
+$('refresh').onclick = () => load();
+$('period').onclick = event => {
+  const name = event.target.dataset.preset;
+  if (!name) return;
+  setPeriod(name);
+  if (name === 'custom') $('from').focus();
+  else load();
+};
+$('dates').onsubmit = event => { event.preventDefault(); load(); };
+$('version').onchange = $('source').onchange = () => load();
+$('times').onclick = event => {
+  const day = event.target.dataset.day;
+  if (!day) return;
+  setPeriod('custom');
+  $('from').value = $('to').value = day;
+  load();
+  window.scrollTo({top:0});
+};
+$('check').onclick = async () => {
+  $('check').disabled = true;
+  $('checked').textContent = '正在验证读写…';
+  const turn = seq;
+  try {
+    const result = await api({op:'check'});
+    if (turn === seq) $('checked').textContent = result.since ? '读写和汇总正常，测试记录已清理。' : '读写正常，统计尚未启用。';
+  } catch (e) {
+    if (turn === seq && e.message === 'login') signIn('登录已过期，请重新登录。');
+    else if (turn === seq) $('checked').textContent = explanation(e);
+  } finally { $('check').disabled = false; }
+};
+
+async function init() {
+  try {
+    const info = await api();
+    if (!info.configured) throw new Error('setup');
+    syncDay(info.day);
+    await load(true);
+  } catch (e) { signIn(explanation(e)); }
+}
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+init();

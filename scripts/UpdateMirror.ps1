@@ -20,6 +20,33 @@ function Resolve-UpdateSiteCli([string]$Path) {
     return $cli
 }
 
+# Use the same SDK for preview, QA and production. Never copy a development
+# node_modules tree, local .env or CLI project metadata into the upload.
+function Add-StatsDependency([string]$Site, [string]$EdgeOneCli) {
+    $expected = (Get-Content -LiteralPath (Join-Path $Site 'package.json') -Raw | ConvertFrom-Json).dependencies.'@edgeone/pages-blob'
+    $candidates = @(
+        (Join-Path $PSScriptRoot 'update-site/node_modules/@edgeone/pages-blob')
+        (Join-Path (Split-Path (Split-Path $EdgeOneCli)) '@edgeone/pages-blob')
+        (Join-Path (Split-Path $EdgeOneCli) 'node_modules/edgeone/node_modules/@edgeone/pages-blob')
+    )
+    foreach ($candidate in $candidates) {
+        $package = Join-Path $candidate 'package.json'
+        if (![IO.File]::Exists($package)) { continue }
+        $meta = Get-Content -LiteralPath $package -Raw | ConvertFrom-Json
+        if ($meta.name -ne '@edgeone/pages-blob' -or $meta.version -ne $expected) { continue }
+        $js = Join-Path $candidate 'dist/index.js'
+        if ((Get-FileHash -LiteralPath $js).Hash -ne '12110137B24DDEE43EBC2701A376E1E6E7986E3EC66274FE63B1CB02579AD0D9') {
+            throw 'Unexpected EdgeOne Blob SDK digest.'
+        }
+        $target = Join-Path $Site 'node_modules/@edgeone/pages-blob'
+        [void][IO.Directory]::CreateDirectory((Join-Path $target 'dist'))
+        [IO.File]::Copy($js, (Join-Path $target 'dist/index.js'))
+        [IO.File]::Copy($package, (Join-Path $target 'package.json'))
+        return
+    }
+    throw "Install @edgeone/pages-blob@$expected in scripts/update-site before publishing."
+}
+
 function Write-UpdateReceipt([string]$Path, $Value) {
     $temporary = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
     try {
@@ -161,9 +188,29 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
         }
         $mediaVersion = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
             [Text.Encoding]::UTF8.GetBytes(($mediaHashes -join '|')))).Substring(0,12)
-        $html = $html.Replace('__MEDIA_VERSION__', $mediaVersion)
-        [IO.File]::WriteAllText((Join-Path $OutputDirectory 'index.html'), $html.Replace('__PUBLIC_KEY__', $publicKeyText))
-        [IO.File]::Copy((Join-Path $PSScriptRoot 'update-site/edgeone.json'), (Join-Path $OutputDirectory 'edgeone.json'))
+        # Allowlist every file that can enter the site. Include the function and host config
+        # in the revision, so changing just the dashboard also triggers a deployment.
+        $source = Join-Path $PSScriptRoot 'update-site'
+        $siteFiles = 'edgeone.json','package.json','usage.js','admin/index.html','admin/admin.css','admin/admin.js','cloud-functions/api/stats.js'
+        $hashes = @($Tag, $mediaVersion, $full.sha256, $payload.setup.sha256)
+        foreach ($name in $siteFiles) {
+            $item = Get-Item -LiteralPath (Join-Path $source $name)
+            if ($item.Length -le 0 -or $item.Length -gt 128KB -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Unexpected site resource: $name"
+            }
+            $hashes += "$name/$((Get-FileHash -LiteralPath $item.FullName).Hash)"
+        }
+        $revision = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes(($hashes -join '|')))).Substring(0,16)
+        foreach ($name in $siteFiles + 'index.html') {
+            $targetFile = Join-Path $OutputDirectory $name
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $targetFile))
+            $content = if ($name -eq 'index.html') { $html } else { [IO.File]::ReadAllText((Join-Path $source $name)) }
+            $content = $content.Replace('__MEDIA_VERSION__',$mediaVersion).Replace('__STATS_REVISION__',$revision).
+                Replace('__PUBLIC_KEY__',$publicKeyText).Replace('__RELEASE_TAG__',$Tag).
+                Replace('__SETUP_SIZE__',[string]$payload.setup.size).Replace('__ZIP_SIZE__',[string]$full.size)
+            [IO.File]::WriteAllText($targetFile, $content)
+        }
     }
     @{ size = (Get-Item -LiteralPath $path).Length; sha256 = (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() }
 }

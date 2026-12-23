@@ -181,6 +181,9 @@ dialog .top{margin-bottom:19px}
 .close:hover{color:var(--accent)}
 dialog p{font-size:14px;color:var(--muted)}
 dialog a{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+#privacy p{margin-top:12px;line-height:1.8}
+#privacy label{display:flex;gap:8px;align-items:center;margin-top:20px;font-weight:700}
+#privacy input{width:18px;height:18px;margin:0;accent-color:#00795e}
 #checks strong{display:block;margin-top:18px;font-size:14px}
 code{font:14px/1.6 var(--mono);display:block;overflow-wrap:anywhere;margin:8px 0 0;background:var(--surface);border-radius:9px;padding:12px}
 #lightbox{width:fit-content;padding:12px;background:#10161d;border-color:#ffffff2b;color:white}
@@ -468,8 +471,18 @@ try {
     <a id="source" href="https://github.com/laoda-zhui/YoloHelper" data-en="Source code">对应源码</a>
     <a href="https://github.com/laoda-zhui/YoloHelper/blob/main/LICENSE">AGPL-3.0</a>
     <button id="credit-link" aria-haspopup="dialog" data-en="Credits">素材说明</button>
+    <button id="privacy-link" aria-haspopup="dialog" data-en="Privacy">隐私与统计</button>
   </div>
 </footer>
+<dialog id="privacy" aria-labelledby="privacy-title">
+  <div class="flex top"><h3 id="privacy-title" data-en="Privacy and analytics">隐私与统计</h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <p data-en="This site measures views, referral categories, release versions, and download starts, verifications, errors and cancellations. It cannot tell if you installed the app.">本站统计网页浏览、来源分类、软件版本和下载过程中的开始、校验通过、失败与取消，无法得知你是否完成安装。</p>
+  <p data-en="To estimate unique visitors we use a random browser ID for 30 days. Our analytics store only a keyed digest, not raw IP addresses, fingerprints or referring URLs. EdgeOne processes requests to serve the site.">本站用有效期 30 天的随机浏览器标识估算访客数，统计库只保存标识的加密摘要，不记录原始 IP、设备指纹或完整来源网址。EdgeOne 会处理提供网站服务所需的网络请求。</p>
+  <label><input type="checkbox" id="usage-choice"><span data-en="Allow anonymous website analytics">允许匿名网站统计</span></label>
+  <p data-en="Turning this off clears the current identifier and stops future reporting in this browser. Downloads and updates still work.">关闭会清除当前浏览器的统计标识并停止后续上报，不影响软件下载和热更新。</p>
+  <p id="privacy-signal" hidden data-en="Disabled by your browser’s privacy settings.">浏览器的隐私设置已停用统计。</p>
+</dialog>
+<script defer src="/usage.js?v=__STATS_REVISION__"></script>
 <dialog id="checks" aria-labelledby="check-title">
   <div class="flex top"><h3 id="check-title" data-en="SHA-256 checksums">SHA-256 校验值</h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <p data-en="Your browser checks every part and the complete file before saving. You can also compare the file hashes below.">浏览器会在保存前校验每个分块和完整文件，也可用以下摘要手动核对。</p>
@@ -533,6 +546,7 @@ for(const dialog of document.querySelectorAll('dialog')){
 }
 $('checksum').onclick=()=>$('checks').showModal();
 $('credit-link').onclick=()=>$('credits').showModal();
+$('privacy-link').onclick=()=>$('privacy').showModal();
 const scenes={
   eagle:{alt:['展翅飞行的白头海雕','A bald eagle in flight'],objects:[['bird',.9364,.085906,.242801,.873369,.728543]]},
   car:{alt:['公路上的汽车','A car on the highway'],objects:[['car',.9591,.117848,.31306,.896469,.78231]]},
@@ -709,8 +723,11 @@ async function download(setup) {
   controller = new AbortController();
   const signal = controller.signal;
   const file = setup ? feed.setup : feed;
+  const product = setup ? 'installer' : 'portable';
+  const report = kind => { try { window.yhReport?.(kind, product, feed.version); } catch {} };
+  report('start');
   const name = 'YoloHelper-' + feed.version.slice(1) + '-win-x64' + (setup ? '-setup.exe' : '.zip');
-  const data = new Uint8Array(file.size);
+  let data;
   const progress = $('progress');
   $('cancel').hidden = progress.hidden = false;
   progress.value = 0;
@@ -741,6 +758,7 @@ async function download(setup) {
     }
   }
   try {
+    data = new Uint8Array(file.size);
     await Promise.all([worker(),worker(),worker()]);
     if (signal.aborted || await sha(data) !== file.sha256 || signal.aborted) throw Error('incomplete');
     const url = URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
@@ -752,9 +770,10 @@ async function download(setup) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url),60000);
     display('校验通过，请在浏览器下载列表中查看文件。','Verified. Check your browser’s Downloads list.');
+    report('verified');
   } catch {
-    if (signal.aborted) display('下载已取消。','Download canceled.');
-    else { $('fallback').hidden=false; display('下载或校验失败，文件未保存。请重试。','Download or verification failed. Please retry.'); }
+    if (signal.aborted) { display('下载已取消。','Download canceled.'); report('cancelled'); }
+    else { $('fallback').hidden=false; display('下载或校验失败，文件未保存。请重试。','Download or verification failed. Please retry.'); report('failed'); }
   } finally {
     controller.abort();
     controller = null;

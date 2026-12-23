@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>数据后台 · YoloHelper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230c2229'/%3E%3Cpath fill='%2362f4c7' d='M6 9h7l7 10 7-10h7L23 24v8h-6v-8Z'/%3E%3C/svg%3E">
+<link rel="preload" href="/media/manrope-latin.woff2?v=__MEDIA_VERSION__" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/admin/admin.css?v=__STATS_REVISION__">
+<script src="/admin/admin.js?v=__STATS_REVISION__" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M8.5 3H5.4A2.4 2.4 0 0 0 3 5.4v3.1M3 15.5v3.1A2.4 2.4 0 0 0 5.4 21h3.1M15.5 3h3.1A2.4 2.4 0 0 1 21 5.4v3.1M21 15.5v3.1a2.4 2.4 0 0 1-2.4 2.4h-3.1" stroke-width="2.1"/><path d="M7.3 7.5 12 13l4.7-5.5M12 13v4.5" stroke-width="2.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.6 13A9 9 0 0 1 11 3.4 9 9 0 1 0 20.6 13Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-site" viewBox="0 0 24 24"><path d="M14 4h6v6m-9 3 9-9M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m6-13 5 5-5 5m5-5H9"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6m-5 5a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m5-5-5 5-5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-16a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 5 3m4-7v8m-3-3 3 3 3-3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11c0 4 2.5 8 8.5 11 6-3 8.5-7 8.5-11V5.5ZM8 12l3 3 5-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+</svg>
+<header>
+  <div class="wrap row">
+    <a href="/" class="brand"><svg><use href="#i-logo"/></svg>YoloHelper</a>
+    <span class="divider"></span><span class="subtitle">数据后台</span>
+    <nav>
+      <a href="/" target="_blank" rel="noopener">下载中心<svg><use href="#i-site"/></svg></a>
+      <button class="icon" id="theme" aria-label="切换主题" title="切换主题"><svg><use href="#i-moon"/></svg></button>
+      <button id="logout" hidden><svg><use href="#i-exit"/></svg>退出</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>请启用 JavaScript 以访问统计后台。</noscript>
+  <div id="waiting" role="status">正在连接统计服务…</div>
+  <section class="access" id="login" hidden>
+    <div class="card gateway">
+      <div class="art" aria-hidden="true">
+        <div class="eyebrow"><span></span> YoloHelper Analytics</div>
+        <h1>下载中心<br>数据后台</h1>
+        <svg viewBox="0 0 440 170" preserveAspectRatio="none">
+          <defs><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#63f4c7" stop-opacity=".26"/><stop offset="1" stop-color="#63f4c7" stop-opacity="0"/></linearGradient>
+          <path id="curve" d="M-8 145C50 144 69 61 123 86S193 162 250 82 301 22 342 44 414 80 451 5"/></defs>
+          <path stroke="none" fill="url(#sea)" d="M-8 145C50 144 69 61 123 86S193 162 250 82 301 22 342 44 414 80 451 5V180H-8Z"/>
+          <path d="M-8 114Q40 84 82 125T190 125 274 100 345 101 445 83" stroke="#73a6f3" opacity=".65"/>
+          <use href="#curve" stroke="#67efc6" stroke-width="2.5"/>
+          <circle cx="250" cy="82" r="14" fill="#64f6cc" opacity=".15" stroke="none"/><circle cx="250" cy="82" r="5" fill="#64f6cc" stroke="#0b2427"/>
+        </svg>
+      </div>
+      <form id="access" method="post" action="/api/stats">
+        <div class="badge"><svg><use href="#i-lock"/></svg></div>
+        <h2>管理员登录</h2>
+        <label for="key">后台访问密钥</label>
+        <input type="text" autocomplete="username" value="YoloHelper" hidden>
+        <div class="field"><input id="key" type="password" autocomplete="current-password" spellcheck="false" placeholder="输入或粘贴密钥" maxlength="96" required>
+          <button type="button" class="icon" id="reveal" aria-label="显示密钥" aria-pressed="false" title="显示密钥"><svg><use href="#i-eye"/></svg></button>
+        </div>
+        <button class="primary" id="enter" type="submit">进入后台 <svg><use href="#i-arrow"/></svg></button>
+        <p id="login-error" role="alert" class="error" hidden></p>
+        <p class="quiet"><svg><use href="#i-shield"/></svg>登录有效期 8 小时，离开时请退出。</p>
+      </form>
+    </div>
+  </section>
+  <section id="app" hidden>
+    <div class="row heading">
+      <div><h1>访问与下载</h1><div class="meta"><span id="status" role="status">正在读取数据…</span><span>北京时间</span></div></div>
+      <div class="actions">
+        <button id="refresh" class="outline"><svg><use href="#i-refresh"/></svg>刷新</button>
+        <button id="export" class="primary" disabled><svg><use href="#i-export"/></svg>导出 CSV</button>
+      </div>
+    </div>
+    <div class="row controls">
+      <div class="segments" id="period" role="group" aria-label="选择时间范围">
+        <button data-preset="today" aria-pressed="true">今天</button><button data-preset="yesterday">昨天</button><button data-preset="7">近 7 天</button><button data-preset="30">近 30 天</button><button data-preset="custom" aria-expanded="false" aria-controls="dates">自定义</button>
+      </div>
+      <div class="filters">
+        <select id="version" aria-label="软件版本"><option value="">全部版本</option></select>
+        <select id="source" aria-label="访问来源"><option value="">全部来源</option></select>
+      </div>
+    </div>
+    <form class="row" id="dates" hidden>
+      <label>从 <input type="date" id="from" required></label>
+      <label>至 <input type="date" id="to" required></label>
+      <button type="submit" class="outline">查询</button><span>最多 90 天</span>
+    </form>
+    <div id="error" class="error" role="alert" hidden></div>
+    <div id="results" hidden>
+      <div class="metrics" id="overview"></div>
+      <div class="panes">
+        <section class="card trend">
+          <div class="row"><h2 id="chart-title">分时趋势</h2>
+            <div class="segments small" id="mode"><button data-mode="visits" aria-pressed="true">访问与下载</button><button data-mode="traffic">已校验流量</button></div>
+          </div>
+          <div id="legend" class="row"></div>
+          <div id="plot" tabindex="0" role="group" aria-label="趋势图，可用左右键查看各时段数据">
+            <svg id="chart" aria-hidden="true"></svg>
+            <span id="cursor" hidden></span><div id="tip" role="status" hidden></div>
+            <div class="empty" id="no-trend" hidden>这段时间还没有数据</div>
+          </div>
+        </section>
+        <section class="card outcomes">
+          <div class="row"><h2>下载概况</h2><span class="tag">网页下载</span></div>
+          <div id="breakdown"></div>
+        </section>
+      </div>
+      <div class="panes">
+        <section class="card">
+          <div class="row"><h2>下载明细</h2>
+            <div class="segments small" id="split"><button data-split="products" aria-pressed="true">按文件</button><button data-split="releases">按版本</button></div>
+          </div>
+          <div id="files" class="table"></div>
+        </section>
+        <section class="card"><div class="row"><h2>访客来源</h2><span class="sub">访客 / 下载人数</span></div><div id="channels"></div></section>
+      </div>
+      <section class="card detail">
+        <div class="row"><h2 id="table-title">时段明细</h2><span id="drill" class="sub"></span></div>
+        <div id="times" class="table"></div>
+      </section>
+      <details class="card" id="notes"><summary><svg><use href="#i-info"/></svg>统计口径与数据范围</summary>
+        <ul>
+          <li>访客数按所选时段内有访问或下载记录的浏览器去重。随机标识每 30 天更新，换浏览器或清除缓存可能重复计数。不同时间段和来源的独立人数不能直接相加。</li>
+          <li>完成一次下载指完整文件通过 SHA-256 校验并交给浏览器保存，无法确认是否写入磁盘或安装。下载人数按已完成下载的浏览器去重，转化率为下载人数占访客数的比例。</li>
+          <li>流量按已完成文件的大小累计。分片重试、未完成的文件、页面资源和客户端热更新不计入，实际出站流量以 EdgeOne 控制台为准。</li>
+          <li>只统计下载中心，排除已登录管理员、常见爬虫和自动测试。隐私设置、网络中断或直接关闭网页可能导致漏报，开始、完成及取消分别计入发生的时段。</li>
+          <li>推广链接支持 utm_source，未提供或无法识别来源的访问可能归入直接访问或其他来源。</li>
+        </ul>
+        <div class="row"><span id="since"></span><button id="check" class="outline">检查统计服务</button></div>
+        <p id="checked" role="status"></p>
+      </details>
+    </div>
+  </section>
+</main>
+</body>
+</html>

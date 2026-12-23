@@ -1,0 +1,6 @@
+{
+  "name": "yolohelper-download-center",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@edgeone/pages-blob": "0.0.20" }
+}
