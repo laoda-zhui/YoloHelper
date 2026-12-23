@@ -239,7 +239,7 @@ async function api(body) {
   const ctrl = new AbortController(), timeout = setTimeout(() => ctrl.abort(), 30000);
   try {
     const resp = await fetch('/api/stats', { cache:'no-store', redirect:'error', credentials:'same-origin',
-      signal:ctrl.signal, ...(body ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) } : {}) });
+      signal:ctrl.signal, ...(body ? { method:'POST', headers:{'Content-Type':'application/json','X-YH-Stats':'1'}, body:JSON.stringify(body) } : {}) });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || 'unavailable');
     return data;

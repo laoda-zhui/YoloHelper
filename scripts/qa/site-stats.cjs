@@ -32,7 +32,7 @@ const store = {
 };
 function call(body, headers = {}) {
   return handler({ request:new Request(host+'/api/stats',{method:'POST',
-    headers:{origin:host,'content-type':'application/json',...headers},body:JSON.stringify(body)}) });
+    headers:{origin:host,'content-type':'application/json','x-yh-stats':'1',...headers},body:JSON.stringify(body)}) });
 }
 async function admin(body) {
   const response = await call(body,{cookie});
@@ -56,6 +56,12 @@ async function apiChecks(createHandler) {
   assert.equal((await call(record(day))).status,401);
   assert.equal((await call({op:'login',key:id()})).status,401);
   assert.equal((await call(event(),{origin:'https://example.org'})).status,403);
+  assert.equal((await call(event(),{'x-yh-stats':''})).status,403);
+  assert.equal((await call(event(),{'sec-fetch-site':'cross-site'})).status,403);
+  const viaEdge = await handler({request:new Request('https://internal.invalid/api/stats',{method:'POST',
+    headers:{origin:host,'sec-fetch-site':'same-origin','content-type':'application/json','x-yh-stats':'1'},
+    body:JSON.stringify(record(day))})});
+  assert.equal(viaEdge.status,401);
   assert.equal((await call(event())).status,503);
   assert.equal((await call({...event(),source:'url?private=fields'})).status,400);
   assert.equal((await call({...event(),version:'unknown'})).status,400);

@@ -39,7 +39,7 @@
       if (!id) return;
       if (kind !== 'view') pending = kind === 'start' ? id : null;
       const body = JSON.stringify({ op: 'event', kind, id, visitor: identity(), product, version, source: source() });
-      fetch('/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+      fetch('/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-YH-Stats':'1' }, body,
         cache: 'no-store', referrerPolicy: 'no-referrer', keepalive: true, redirect: 'error' }).catch(() => {});
     } catch { /* Analytics must never break a download. */ }
   }

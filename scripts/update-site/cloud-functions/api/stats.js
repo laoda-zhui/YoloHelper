@@ -164,8 +164,11 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
       const configured = /^[a-f0-9]{64}$/.test(digest || '');
       if (request.method === 'GET') return json({ build, version: current.version, day, configured });
       if (request.method !== 'POST') return error('method', 405);
-      if (request.headers.get('origin') !== origin || new URL(request.url).hostname !== new URL(origin).hostname ||
-          ['cross-site','same-site'].includes(request.headers.get('sec-fetch-site'))) return error('origin', 403);
+      // A Cloud Function can see a provider URL instead of the external domain.
+      // Verify the browser origin and a non-simple header. Never enable CORS here.
+      const from = request.headers.get('origin'), site = request.headers.get('sec-fetch-site');
+      if ((from !== null && from !== origin) || (site && site !== 'same-origin') ||
+          request.headers.get('x-yh-stats') !== '1') return error('origin', 403);
       const body = await readBody(request);
       if (!body) return error('input');
       if (!configured) return error('setup', 503);

@@ -57,7 +57,7 @@ $session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
 function Send-StatsRequest($Fields, [int]$Expected = 200) {
     $body = $Fields | ConvertTo-Json -Compress
     try {
-        $r = Invoke-WebRequest -Uri "$mirrorRoot/api/stats" -Method Post -ContentType 'application/json' -Headers @{Origin=$mirrorRoot} -Body $body -MaximumRedirection 0 -WebSession $session -TimeoutSec 35 -SkipHttpErrorCheck
+        $r = Invoke-WebRequest -Uri "$mirrorRoot/api/stats" -Method Post -ContentType 'application/json' -Headers @{Origin=$mirrorRoot; 'X-YH-Stats'='1'} -Body $body -MaximumRedirection 0 -WebSession $session -TimeoutSec 35 -SkipHttpErrorCheck
     } catch { throw "Stats request failed for $($Fields.op). Check the connection." }
     if ($r.StatusCode -ne $Expected -or $r.Headers['Content-Type'] -notmatch 'application/json') {
         $reason = if ($r.Content -match '"error":"([a-z_]+)"') { $Matches[1] } else { 'response' }
