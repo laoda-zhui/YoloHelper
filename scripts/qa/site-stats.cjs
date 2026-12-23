@@ -166,7 +166,8 @@ async function browserChecks() {
     page.setDefaultTimeout(9000);
     const errors = [],events = [];
     page.on('pageerror',e=>errors.push(String(e)));
-    let broken = false, corrupt = false, lastEventStatus;
+    let broken = false, corrupt = false, lastEventStatus, resumeTransfer;
+    const holdSetup = new Promise(resolve=>{ resumeTransfer=resolve; });
     await ctx.route('**/*',async route=>{
       if (new URL(route.request().url()).origin !== host) return route.abort();
       const request = route.request(),name = new URL(request.url()).pathname;
@@ -183,9 +184,13 @@ async function browserChecks() {
         return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
       }
       const src=file(name.endsWith('/') ? name+'index.html' : name);
-      if (name.endsWith('setup.exe.part000')) {
-        if (corrupt) return route.fulfill({body:Buffer.from('broken')});
-        await new Promise(ok=>setTimeout(ok,900));
+      if (name.includes('-setup.exe.part')) {
+        if (corrupt && name.endsWith('.part000')) return route.fulfill({body:Buffer.from('broken')});
+        if (!corrupt) {
+          // Keep every parallel request pending until the real cancel click.
+          await holdSetup;
+          return route.abort('aborted').catch(()=>{});
+        }
       }
       if(!fs.existsSync(src)) return route.fulfill({status:404});
       const headers={};
@@ -290,7 +295,8 @@ async function browserChecks() {
     assert(!JSON.stringify(events[0]).includes('private'));
     broken=true;
     await page.click('#setup');
-    await page.click('#cancel');
+    try { await page.click('#cancel'); }
+    finally { resumeTransfer(); }
     await page.waitForSelector('#zip:enabled');
     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('取消'));
     const [zip]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.click('#zip')]);
