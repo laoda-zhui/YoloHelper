@@ -95,7 +95,7 @@ function Assert-UpdateSite([string]$Site) {
     $client.DefaultRequestHeaders.UserAgent.ParseAdd("YoloHelper/$($tagName.Substring(1))")
     try {
         $files = Get-ChildItem -LiteralPath $Site -File -Recurse | Where-Object {
-            [IO.Path]::GetRelativePath($Site, $_.FullName).Replace('\','/') -cmatch '^(index\.html|YoloHelper-(stable|update)\.json|usage\.js|transfer\.js|(admin|media|releases)/.+)$'
+            [IO.Path]::GetRelativePath($Site, $_.FullName).Replace('\','/') -cmatch '^(index\.html|YoloHelper-(stable|update)\.json|usage\.js|(admin|media|releases)/.+)$'
         } |
             Sort-Object { if ($_.Name -eq $feedName) { 0 } else { 1 } }, FullName
         foreach ($f in $files) {

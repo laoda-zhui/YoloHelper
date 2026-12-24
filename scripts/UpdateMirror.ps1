@@ -191,7 +191,7 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
         # Allowlist every file that can enter the site. Include the function and host config
         # in the revision, so changing just the dashboard also triggers a deployment.
         $source = Join-Path $PSScriptRoot 'update-site'
-        $siteFiles = 'edgeone.json','package.json','usage.js','transfer.js','admin/index.html','admin/admin.css','admin/admin.js','cloud-functions/api/stats.js'
+        $siteFiles = 'edgeone.json','package.json','usage.js','admin/index.html','admin/admin.css','admin/admin.js','cloud-functions/api/stats.js'
         $hashes = @($Tag, $mediaVersion, $full.sha256, $payload.setup.sha256)
         foreach ($name in $siteFiles) {
             $item = Get-Item -LiteralPath (Join-Path $source $name)
@@ -202,16 +202,12 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
         }
         $revision = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
             [Text.Encoding]::UTF8.GetBytes(($hashes -join '|')))).Substring(0,16)
-        $downloadFiles = [ordered]@{
-            "YoloHelper-$v-win-x64-setup.exe" = $payload.setup
-            "YoloHelper-$v-win-x64.zip" = $full
-        } | ConvertTo-Json -Compress -Depth 5
         foreach ($name in $siteFiles + 'index.html') {
             $targetFile = Join-Path $OutputDirectory $name
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $targetFile))
             $content = if ($name -eq 'index.html') { $html } else { [IO.File]::ReadAllText((Join-Path $source $name)) }
             $content = $content.Replace('__MEDIA_VERSION__',$mediaVersion).Replace('__STATS_REVISION__',$revision).
-                Replace('__PUBLIC_KEY__',$publicKeyText).Replace('__RELEASE_TAG__',$Tag).Replace('__DOWNLOAD_FILES__',$downloadFiles).
+                Replace('__PUBLIC_KEY__',$publicKeyText).Replace('__RELEASE_TAG__',$Tag).
                 Replace('__SETUP_SIZE__',[string]$payload.setup.size).Replace('__ZIP_SIZE__',[string]$full.size)
             [IO.File]::WriteAllText($targetFile, $content)
         }
