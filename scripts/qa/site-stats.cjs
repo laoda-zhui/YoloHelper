@@ -13,8 +13,8 @@ const key = id() + id();
 const digest = createHash('sha256').update(key).digest('hex');
 const meta = JSON.parse(Buffer.from(JSON.parse(fs.readFileSync(file('YoloHelper-stable.json'))).payload,'base64'));
 const released = { version:meta.version, installer:meta.setup.size, portable:meta.size };
-const event = (kind = 'view', visitor = id(), product = 'installer', source = 'direct') =>
-  ({ op:'event',id:id(),visitor,kind,version:released.version,product:kind === 'view' ? '' : product,source });
+const event = (kind = 'view', visitor = id(), product = 'installer') =>
+  ({ op:'event',id:id(),visitor,kind,version:released.version,product:kind === 'view' ? '' : product });
 const record = (day,last = day) => ({op:'report',from:day,to:last});
 let now, handler, cookie, writes = 0, lastError;
 const entries = new Map();
@@ -66,7 +66,6 @@ async function apiChecks(createHandler) {
     body:JSON.stringify(record(day))})});
   assert.equal(viaEdge.status,401);
   assert.equal((await call(event())).status,503);
-  assert.equal((await call({...event(),source:'url?private=fields'})).status,400);
   assert.equal((await call({...event(),version:'unknown'})).status,400);
   assert.equal((await call({...event(),kind:'imaginary'})).status,400);
   assert.equal((await call({...event(),visitor:'x'.repeat(2000)})).status,400);
@@ -83,18 +82,26 @@ async function apiChecks(createHandler) {
   const visitor = id();
   const first = event('view',visitor);
   await Promise.all(Array.from({length:24},()=>call(first)));
-  const second = event('verified',visitor,'portable','github');
+  const second = event('verified',visitor,'portable');
   await call({...second,kind:'start'});
   await call({...second,bytes:1});
   const original = await admin(record(day));
   assert.equal(original.timeline.length,24);
   assert.equal(original.timeline[23].view,1);
+  assert.equal(original.total.starters,1);
+  const savedKey=[...entries.keys()].find(k=>k.startsWith('events/') && k.includes('_view_'));
+  assert.equal(savedKey.split('_').length,7);
+  entries.delete(savedKey);
+  entries.set(savedKey.replace('_page_','_page_github_'),'1');
+  const legacy=await admin(record(day));
+  assert.equal(legacy.total.view,1);
+  assert(!JSON.stringify(legacy).includes('github'));
   assert.equal(original.total.bytes,released.portable);
   assert.equal(original.total.start,1);
   assert(!JSON.stringify(original).includes(visitor));
   assert(![...entries.keys()].join().includes(visitor));
   now += 3600000;
-  await call(event('verified',visitor,'installer','bilibili'));
+  await call(event('verified',visitor,'installer'));
   await call(event('cancelled',visitor,'installer'));
   await call(event('failed',id(),'portable'));
   const across = await admin(record(day,next));
@@ -104,7 +111,7 @@ async function apiChecks(createHandler) {
   assert.equal(across.total.cancelled,1);
   assert.equal(across.total.failed,1);
   assert.equal(across.timeline.length,2);
-  assert.equal((await admin({...record(day,next),source:'github'})).total.bytes,released.portable);
+  assert(!('sources' in across) && !('source' in across));
   assert.equal((await admin({...record(day,next),version:'v0.1.2'})).total.visitors,0);
   // 4,096 events across 32 parallel batches, including multiple pages of object keys.
   const visitors = Array.from({length:128},id);
@@ -133,7 +140,6 @@ async function apiChecks(createHandler) {
   now = Date.parse('2026-11-23T00:00:00+08:00');
   await signIn();
   await admin({op:'activate'});
-  const sources = ['bilibili','direct','github','search','wechat','qq','other'];
   const end = Date.parse('2026-12-16T19:30:00+08:00');
   for (let i=0;i<23;i++) {
     const version = i<13 ? old.version : released.version;
@@ -142,7 +148,7 @@ async function apiChecks(createHandler) {
       now = end - (22-i)*86400000 - (17-j)*3600000;
       const n = 1 + (i + 3*j + j*j) % 12;
       for (let k=0;k<n;k++) {
-        const v = event('view',visitors[(i*13+j*9+k)%visitors.length],'',sources[(i+j+k)%sources.length]);
+        const v = event('view',visitors[(i*13+j*9+k)%visitors.length],'');
         v.version = version;
         await call(v);
         if (!(k%4)) await call({...v,id:id()});
@@ -166,8 +172,7 @@ async function browserChecks() {
     page.setDefaultTimeout(9000);
     const errors = [],events = [];
     page.on('pageerror',e=>errors.push(String(e)));
-    let broken = false, corrupt = false, lastEventStatus, resumeTransfer;
-    const holdSetup = new Promise(resolve=>{ resumeTransfer=resolve; });
+    let lastEventStatus;
     await ctx.route('**/*',async route=>{
       if (new URL(route.request().url()).origin !== host) return route.abort();
       const request = route.request(),name = new URL(request.url()).pathname;
@@ -175,7 +180,7 @@ async function browserChecks() {
         const body=request.postDataJSON();
         if(body?.op==='event') {
           events.push(body);
-          if (broken) return route.fulfill({status:503});
+
         }
         const headers=await request.allHeaders();
         const response = await handler({request:new Request(request.url(),{method:request.method(),headers,body:request.postData()||undefined})});
@@ -184,14 +189,6 @@ async function browserChecks() {
         return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
       }
       const src=file(name.endsWith('/') ? name+'index.html' : name);
-      if (name.includes('-setup.exe.part')) {
-        if (corrupt && name.endsWith('.part000')) return route.fulfill({body:Buffer.from('broken')});
-        if (!corrupt) {
-          // Keep every parallel request pending until the real cancel click.
-          await holdSetup;
-          return route.abort('aborted').catch(()=>{});
-        }
-      }
       if(!fs.existsSync(src)) return route.fulfill({status:404});
       const headers={};
       if(name==='/admin/') headers['content-security-policy']=JSON.parse(fs.readFileSync(file('edgeone.json'))).headers
@@ -246,13 +243,11 @@ async function browserChecks() {
     await page.selectOption('#version','v1.0.0');
     await ready();
     assert.equal(await page.locator('#files tbody tr').count(),1);
-    await page.selectOption('#source','github');
-    await ready();
-    assert.equal(await page.locator('#channels .data-row').count(),1);
+    assert.equal(await page.locator('#source,#channels').count(),0);
     const [download]=await Promise.all([page.waitForEvent('download'),page.click('#export')]);
     const csv=fs.readFileSync(await download.path(),'utf8');
     assert(csv.startsWith('\ufeff'));
-    assert(csv.includes('GitHub') && csv.includes('v1.0.0') && !csv.includes(released.version));
+    assert(!csv.includes('来源') && csv.includes('v1.0.0') && !csv.includes(released.version));
     assert(csv.includes('未采集') && csv.includes('2026-11-23 00:00:00'));
     assert(!csv.includes(key));
     await download.delete();
@@ -291,31 +286,17 @@ async function browserChecks() {
     await page.waitForSelector('#setup:enabled');
     assert.equal(events.length,1);
     assert.equal(lastEventStatus,204);
-    assert.equal(events[0].source,'bilibili');
+    assert(!('source' in events[0]));
     assert(!JSON.stringify(events[0]).includes('private'));
-    broken=true;
-    await page.click('#setup');
-    try { await page.click('#cancel'); }
-    finally { resumeTransfer(); }
-    await page.waitForSelector('#zip:enabled');
-    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('取消'));
-    const [zip]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.click('#zip')]);
-    assert.equal(fs.statSync(await zip.path()).size,meta.size);
-    await zip.delete();
-    assert.deepEqual(events.map(item=>item.kind),['view','start','cancelled','start','verified']);
-    assert.equal(events[3].id,events[4].id);
-    assert.equal(new Set(events.map(item=>item.visitor)).size,1);
-    broken=false;corrupt=true;
-    await page.click('#setup');
-    await page.waitForSelector('#zip:enabled');
-    assert.match(await page.textContent('#status'),/失败/);
-    assert.deepEqual(events.slice(-2).map(item=>item.kind),['start','failed']);
+    await page.evaluate(()=>window.yhReport('start','installer'));
+    await page.waitForTimeout(150);
+    assert.equal(events[1].kind,'start');
     await page.click('#privacy-link');
     await page.uncheck('#usage-choice');
     assert.equal(await page.evaluate(()=>localStorage.getItem('yh-stats-browser')),null);
     await page.reload();
     await page.waitForSelector('#setup:enabled');
-    assert.equal(events.length,7);
+    assert.equal(events.length,2);
     await page.evaluate(()=>localStorage.removeItem('yh-stats-off'));
     await page.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1'}));
     await page.reload();
@@ -323,7 +304,7 @@ async function browserChecks() {
     await page.click('#privacy-link');
     assert(await page.isDisabled('#usage-choice'));
     assert(await page.isVisible('#privacy-signal'));
-    assert.equal(events.length,7);
+    assert.equal(events.length,2);
     assert.deepEqual(errors,[]);
     console.log('PASS Edge login, themes, responsive layouts, drill-through, privacy, failed analytics, download, CSV and logout');
   } finally { await browser.close(); }

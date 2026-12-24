@@ -31,6 +31,9 @@
     { "source": "/api/*", "headers": [
       { "key": "Cache-Control", "value": "private, no-store, max-age=0" }
     ] },
+    { "source": "/transfer.js", "headers": [
+      { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+    ] },
     { "source": "/usage.js", "headers": [
       { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
     ] }

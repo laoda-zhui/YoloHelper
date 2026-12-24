@@ -88,7 +88,6 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
       <div class="filters">
         <select id="version" aria-label="软件版本"><option value="">全部版本</option></select>
-        <select id="source" aria-label="访问来源"><option value="">全部来源</option></select>
       </div>
     </div>
     <form class="row" id="dates" hidden>
@@ -117,14 +116,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <div id="breakdown"></div>
         </section>
       </div>
-      <div class="panes">
+      <div class="detail">
         <section>
           <div class="row"><h2>下载明细</h2>
             <div class="segments small" id="split"><button data-split="products" aria-pressed="true">按文件</button><button data-split="releases">按版本</button></div>
           </div>
           <div id="files" class="table"></div>
         </section>
-        <section><div class="row"><h2>访客来源</h2><span class="sub">访客 / 下载人数</span></div><div id="channels"></div></section>
       </div>
       <section class="detail">
         <div class="row"><h2 id="table-title">时段明细</h2><span id="drill" class="sub"></span></div>
@@ -132,11 +130,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </section>
       <details id="notes"><summary><svg><use href="#i-info"/></svg>统计口径与数据范围<svg><use href="#i-expand"/></svg></summary>
         <ul>
-          <li>访客数按所选时段内有访问或下载记录的浏览器去重。随机标识每 30 天更新，换浏览器或清除缓存可能重复计数。不同时间段和来源的独立人数不能直接相加。</li>
-          <li>完成一次下载指完整文件通过 SHA-256 校验并交给浏览器保存，无法确认是否写入磁盘或安装。下载人数按已完成下载的浏览器去重，转化率为下载人数占访客数的比例。</li>
-          <li>流量按已完成文件的大小累计。分片重试、未完成的文件、页面资源和客户端热更新不计入，实际出站流量以 EdgeOne 控制台为准。</li>
+          <li>访客数按所选时段内有访问或下载记录的浏览器去重。随机标识每 30 天更新，换浏览器或清除缓存可能重复计数。不同时间段的独立人数不能直接相加。</li>
+          <li>发起人数按点击下载的浏览器去重。校验通过表示所有分片均与签名清单一致，无法确认是否保存或安装。GitHub 直连只记录发起，浏览器取消或关闭页面可能没有结束记录。发起率为发起人数占独立访客的比例。</li>
+          <li>流量按已校验文件的大小累计。分片重试、未完成的文件、页面资源和客户端热更新不计入，实际出站流量以 EdgeOne 控制台为准。</li>
           <li>只统计下载中心，排除已登录管理员、常见爬虫和自动测试。隐私设置、网络中断或直接关闭网页可能导致漏报，开始、完成及取消分别计入发生的时段。</li>
-          <li>来源按推广链接标记或引荐网站归类，缺少来源信息时计入直接访问。</li>
         </ul>
         <div class="row"><span id="since"></span><button id="check" class="outline"><svg><use href="#i-shield"/></svg>检查统计服务</button></div>
         <p id="checked" role="status"></p>

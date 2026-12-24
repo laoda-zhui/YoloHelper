@@ -80,14 +80,9 @@ h1{font-size:clamp(72px,7.4vw,113px);letter-spacing:-.06em;margin:12px 0 22px -.
 .feedback{font-size:13px;color:#a8bac2;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:18px;max-width:95%;min-height:24px}
 .feedback>svg{color:var(--mint);width:16px;height:16px}
 #status{max-width:91%}
-#cancel,.text-link{text-decoration:underline;text-underline-offset:4px;color:var(--accent)}
-#cancel{padding:3px 10px}
+.text-link{text-decoration:underline;text-underline-offset:4px;color:var(--accent)}
 #checksum{font-size:12px;border-bottom:1px solid #cdd7d666;line-height:1.5;color:#c7d5da}
 #checksum:hover{color:var(--mint)}
-progress{display:block;width:min(435px,94%);height:5px;appearance:none;border:0;border-radius:6px;margin-top:14px;accent-color:var(--mint);overflow:hidden}
-progress::-webkit-progress-bar{background:#ffffff26}
-progress::-webkit-progress-value{background:var(--mint);border-radius:6px}
-progress::-moz-progress-bar{background:var(--mint)}
 .showcase{position:absolute;inset:0 0 0 48%;display:flex;align-items:center;justify-content:center}
 .frame{position:absolute;width:121%;aspect-ratio:5/4;transform:translate(2%,-2%);pointer-events:none}
 .frame:before{content:"";inset:-22% -25%;position:absolute;background:radial-gradient(ellipse 48% 48% at 50% 50%,#21535b6b,transparent)}
@@ -388,11 +383,9 @@ try {
     <div class="feedback">
       <svg id="trust" hidden aria-hidden="true"><use href="#i-shield"/></svg>
       <span role="status" id="status">正在验证版本信息…</span>
-      <button id="cancel" hidden data-en="Cancel">取消</button>
       <button id="checksum" hidden aria-haspopup="dialog" data-en="SHA-256">查看校验值</button>
       <a class="text-link" id="fallback" hidden href="https://github.com/laoda-zhui/YoloHelper/releases/latest" data-en="Download on GitHub">GitHub 备用下载</a>
     </div>
-    <progress hidden id="progress" max="100" value="0" aria-label="下载进度 / Download"></progress>
     <noscript>请启用 JavaScript 或<a class="text-link" href="https://github.com/laoda-zhui/YoloHelper/releases/latest">前往 GitHub 下载 / Download on GitHub</a>。</noscript>
   </div>
   <figure class="showcase" aria-label="模型检测示例 / Detection examples">
@@ -437,7 +430,7 @@ try {
     </div>
     <div>
       <button id="open-preview" aria-haspopup="dialog" aria-label="放大预览 / Enlarge preview">
-        <img id="screenshot" width="1280" height="780" loading="lazy" alt="数据标注">
+        <img id="screenshot" width="1280" height="780" loading="eager" alt="数据标注">
         <span class="zoom"><svg aria-hidden="true"><use href="#i-expand"/></svg></span>
       </button>
       <p id="caption" class="faint"></p>
@@ -476,7 +469,7 @@ try {
 </footer>
 <dialog id="privacy" aria-labelledby="privacy-title">
   <div class="flex top"><h3 id="privacy-title" data-en="Privacy and analytics">隐私与统计</h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
-  <p data-en="This site measures views, referral categories, release versions, and download starts, verifications, errors and cancellations. It cannot tell if you installed the app.">本站统计网页浏览、来源分类、软件版本和下载过程中的开始、校验通过、失败与取消，无法得知你是否完成安装。</p>
+  <p data-en="This site measures views, release versions, and download starts, verifications, errors and cancellations. It cannot tell if you installed the app.">本站统计网页浏览、软件版本和下载过程中的开始、校验通过、失败与取消，无法得知你是否完成安装。</p>
   <p data-en="To estimate unique visitors we use a random browser ID for 30 days. Our analytics store only a keyed digest, not raw IP addresses, fingerprints or referring URLs. EdgeOne processes requests to serve the site.">本站用有效期 30 天的随机浏览器标识估算访客数，统计库只保存标识的加密摘要，不记录原始 IP、设备指纹或完整来源网址。EdgeOne 会处理提供网站服务所需的网络请求。</p>
   <label><input type="checkbox" id="usage-choice"><span data-en="Allow anonymous website analytics">允许匿名网站统计</span></label>
   <p data-en="Turning this off clears the current identifier and stops future reporting in this browser. Downloads and updates still work.">关闭会清除当前浏览器的统计标识并停止后续上报，不影响软件下载和热更新。</p>
@@ -485,7 +478,7 @@ try {
 <script defer src="/usage.js?v=__STATS_REVISION__"></script>
 <dialog id="checks" aria-labelledby="check-title">
   <div class="flex top"><h3 id="check-title" data-en="SHA-256 checksums">SHA-256 校验值</h3><button type="button" class="close" aria-label="关闭 / Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
-  <p data-en="Your browser checks every part and the complete file before saving. You can also compare the file hashes below.">浏览器会在保存前校验每个分块和完整文件，也可用以下摘要手动核对。</p>
+  <p data-en="The site checks signed chunks when streaming. Compare these SHA-256 hashes after saving, especially with GitHub downloads.">本站流式下载会逐块校验，GitHub 直连请在保存后自行核对下方 SHA-256。</p>
   <strong id="exe-name"></strong><code id="exe-hash"></code>
   <strong id="zip-name"></strong><code id="zip-hash"></code>
 </dialog>
@@ -508,7 +501,7 @@ const media = key => '/media/' + key + '.webp?v=__MEDIA_VERSION__';
 let english = !navigator.language.toLowerCase().startsWith('zh');
 const t = (zh, en) => english ? en : zh;
 const labels = Array.from(document.querySelectorAll('[data-en]'), e => [e, e.textContent]);
-let feed, controller, statusText = ['正在验证版本信息…','Verifying the release…'];
+let feed, statusText = ['正在验证版本信息…','Verifying the release…'];
 const colorMode = matchMedia('(prefers-color-scheme:dark)');
 const root = document.documentElement;
 function setMode(mode) {
@@ -602,6 +595,18 @@ for(const b of document.querySelectorAll('[data-scene]')){
 }
 const choices=Array.from(document.querySelectorAll('[data-preview]'));
 let selected=choices[1];
+const previews = new Map();
+function warmPreviews() {
+  for (const item of [selected,...choices]) {
+    const url = media(item.dataset.preview+t('-zh','-en'));
+    if (previews.has(url)) continue;
+    const img = new Image();
+    previews.set(url,img);
+    img.onerror = () => previews.delete(url);
+    img.src = url;
+    img.decode().catch(()=>{});
+  }
+}
 function preview(button) {
   selected=button;
   for (const item of choices) item.setAttribute('aria-pressed',String(item===button));
@@ -650,6 +655,7 @@ function render(){
   for(const [e,zh] of labels) e.textContent=t(zh,e.dataset.en);
   setMode(root.dataset.mode || (colorMode.matches?'dark':'light'));
   sceneLabels();
+  warmPreviews();
   preview(selected);
   display(...statusText);
   if(!feed) return;
@@ -666,16 +672,12 @@ function render(){
   downloadState();
 }
 function downloadState(){
-  $('checksum').hidden=!!controller;
+  $('checksum').hidden=false;
   for(const id of ['setup','zip']){
     const file=id==='setup'?feed.setup:feed;
     $(id).querySelector('small').textContent=(file.size / 1048576).toFixed(1) + ' MiB';
-    $(id).disabled=!!controller;
+    $(id).disabled=false;
   }
-}
-async function sha(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256',bytes);
-  return Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2,'0')).join('');
 }
 async function get(path, limit, signal, seconds) {
   const local = new AbortController();
@@ -696,7 +698,7 @@ async function get(path, limit, signal, seconds) {
 }
 async function init() {
   render();
-  if (location.protocol !== 'https:') { $('fallback').hidden=false; display('请通过 HTTPS 访问本站。','Please use HTTPS.'); return; }
+  if (location.protocol !== 'https:' && location.hostname !== '127.0.0.1') { $('fallback').hidden=false; display('请通过 HTTPS 访问本站。','Please use HTTPS.'); return; }
   try {
     const decode = data => JSON.parse(new TextDecoder().decode(data));
     const env = decode(await get('/YoloHelper-stable.json',524288,null,12));
@@ -710,7 +712,7 @@ async function init() {
           item.parts.length !== Math.ceil(item.size/partBytes)) throw Error('metadata');
     }
     feed = release;
-    display('清单签名已验证，下载后自动校验','Signed manifest · Automatic file checks');
+    display('清单签名已验证 · 使用浏览器下载','Signed manifest · Browser downloads');
     render();
   } catch {
     $('fallback').hidden=false;
@@ -718,73 +720,58 @@ async function init() {
     display('未能验证版本，请刷新重试。','Unable to verify this release. Please reload.');
   }
 }
-async function download(setup) {
-  if (!feed || controller) return;
-  controller = new AbortController();
-  const signal = controller.signal;
-  const file = setup ? feed.setup : feed;
-  const product = setup ? 'installer' : 'portable';
-  const report = kind => { try { window.yhReport?.(kind, product, feed.version); } catch {} };
-  report('start');
-  const name = 'YoloHelper-' + feed.version.slice(1) + '-win-x64' + (setup ? '-setup.exe' : '.zip');
-  let data;
-  const progress = $('progress');
-  $('cancel').hidden = progress.hidden = false;
-  progress.value = 0;
-  $('fallback').hidden=true;
-  downloadState();
-  display('正在准备下载…','Starting download…');
-  let next = 0, finished = 0;
-  async function worker() {
-    while (next < file.parts.length && !signal.aborted) {
-      const i = next++;
-      const suffix = file.parts.length > 1 ? '.part' + String(i).padStart(3,'0') : '';
-      const limit = Math.min(partBytes,file.size - i*partBytes);
-      for (let attempt=0; ; attempt++) {
-        try {
-          const bytes = await get('/releases/'+feed.version+'/'+name+suffix,limit,signal,90);
-          if (bytes.length !== limit || await sha(bytes) !== file.parts[i]) throw Error('part');
-          if (signal.aborted) return;
-          data.set(bytes, i*partBytes);
-          finished += bytes.length;
-          progress.value = Math.floor(100*finished/file.size);
-          display('正在下载并校验 · '+progress.value+'%','Downloading and verifying · '+progress.value+'%');
-          break;
-        } catch (error) {
-          if (signal.aborted || attempt > 0) throw error;
-          display('正在重试未完成的分块…','Retrying a part…');
-        }
-      }
-    }
-  }
+// An attachment navigation lets the browser own the transfer from byte one.
+const streamReady = (async () => {
+  if (!('serviceWorker' in navigator)) return false;
   try {
-    data = new Uint8Array(file.size);
-    await Promise.all([worker(),worker(),worker()]);
-    if (signal.aborted || await sha(data) !== file.sha256 || signal.aborted) throw Error('incomplete');
-    const url = URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url),60000);
-    display('校验通过，请在浏览器下载列表中查看文件。','Verified. Check your browser’s Downloads list.');
-    report('verified');
-  } catch {
-    if (signal.aborted) { display('下载已取消。','Download canceled.'); report('cancelled'); }
-    else { $('fallback').hidden=false; display('下载或校验失败，文件未保存。请重试。','Download or verification failed. Please retry.'); report('failed'); }
-  } finally {
-    controller.abort();
-    controller = null;
-    $('cancel').hidden = progress.hidden = true;
-    downloadState();
+    await navigator.serviceWorker.register('/transfer.js?v=__STATS_REVISION__',{scope:'/get/',updateViaCache:'none'});
+    const registration = await navigator.serviceWorker.getRegistration('/get/');
+    if (!registration) return false;
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (!worker) return false;
+    if (worker.state !== 'activated') await new Promise(resolve=>{
+      const done=()=>{ if (['redundant','activated'].includes(worker.state)) resolve(); };
+      worker.addEventListener('statechange',done);
+      done();
+    });
+    return worker.state === 'activated' && worker.scriptURL.endsWith('?v=__STATS_REVISION__');
+  } catch { return false; }
+})();
+const transfers = new Map();
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',event=>{
+  const {id,kind} = event.data || {};
+  const task = transfers.get(id);
+  if (!task || !['verified','failed','cancelled'].includes(kind)) return;
+  transfers.delete(id);
+  window.yhReport?.(kind,task.product,feed.version);
+  if (kind === 'failed') {
+    $('fallback').hidden=false;
+    display('下载中断或校验失败，请重试。','Download interrupted or verification failed. Retry.');
   }
+});
+async function download(setup) {
+  if (!feed) return;
+  const product = setup ? 'installer' : 'portable';
+  const name = 'YoloHelper-' + feed.version.slice(1) + '-win-x64' + (setup ? '-setup.exe' : '.zip');
+  try { window.yhReport?.('start',product,feed.version); } catch {}
+  const ready = await Promise.race([streamReady,new Promise(resolve=>setTimeout(()=>resolve(false),2000))]);
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16)).join('');
+  if (ready) transfers.set(id,{product});
+  const frame=document.createElement('iframe');
+  frame.hidden=true;
+  frame.title=name;
+  if (ready) {
+    frame.src='/get/'+name+'?id='+id;
+    document.body.append(frame);
+  } else {
+    location.assign('https://github.com/laoda-zhui/YoloHelper/releases/download/'+feed.version+'/'+name);
+  }
+  setTimeout(()=>{frame.remove();transfers.delete(id)},3600000);
+  display(ready?'请在浏览器下载列表中查看进度。':'已使用 GitHub 直连，请在浏览器中查看。',ready?'See progress in your browser’s downloads.':'Using GitHub. Check browser downloads.');
 }
 $('language').onclick = () => {english = !english;render()};
 $('setup').onclick = () => download(true);
 $('zip').onclick = () => download(false);
-$('cancel').onclick = () => controller?.abort();
 showScene('eagle');
 init();
 </script>

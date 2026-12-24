@@ -11,7 +11,6 @@ const dayMs = 86400000;
 const privateWrite = { cacheControl: 'private, no-store' };
 const strong = { consistency: 'strong' };
 const kinds = ['view', 'start', 'verified', 'failed', 'cancelled'];
-const sources = ['direct', 'bilibili', 'github', 'search', 'wechat', 'qq', 'other'];
 const products = ['installer', 'portable'];
 const versionPattern = /^v\d{1,5}\.\d{1,5}\.\d{1,5}$/;
 const idPattern = /^[0-9a-f]{32}$/;
@@ -47,28 +46,29 @@ async function readBody(request) {
 // Immutable keys avoid lost increments under concurrency. One list operation reads
 // up to 1,000 events, without a separate GET per visitor or returning IDs to the UI.
 function eventKey(body, now, mac, current) {
-  const { id, visitor, kind, source, product, version } = body;
+  const { id, visitor, kind, product, version } = body;
   if (![id, visitor].every(x => typeof x === 'string' && idPattern.test(x)) ||
-      !sources.includes(source) || !kinds.includes(kind) ||
+      !kinds.includes(kind) ||
       (kind === 'view' ? product !== '' : !products.includes(product)) ||
       version !== current.version) return null;
   const at = chinaTime(now);
   const who = mac('visitor/' + visitor).slice(0, 24);
   const event = mac('event/' + visitor + '/' + id).slice(0, 24);
   const bytes = kind === 'verified' ? current[product] : 0;
-  return at.slice(0, 10) + '/' + [at.slice(11, 13), kind, who, event, version, product || 'page', source, bytes].join('_');
+  return at.slice(0, 10) + '/' + [at.slice(11, 13), kind, who, event, version, product || 'page', bytes].join('_');
 }
 
 function group() {
-  const visitors = new Set(), downloaders = new Set();
+  const visitors = new Set(), downloaders = new Set(), starters = new Set();
   const totals = { view: 0, start: 0, verified: 0, failed: 0, cancelled: 0, bytes: 0 };
   return {
     add(kind, who, bytes) {
       visitors.add(who);
       totals[kind]++;
+      if (kind === 'start') starters.add(who);
       if (kind === 'verified') { downloaders.add(who); totals.bytes += bytes; }
     },
-    result() { return { ...totals, visitors: visitors.size, downloaders: downloaders.size }; }
+    result() { return { ...totals, starters: starters.size, visitors: visitors.size, downloaders: downloaders.size }; }
   };
 }
 
@@ -79,13 +79,12 @@ function getGroup(groups, key) {
 const rows = groups => Array.from(groups, ([key, value]) => ({ key, ...value.result() }));
 
 async function report(store, params, now, since, root = 'events/') {
-  const { from, to, version = '', source = '' } = params;
+  const { from, to, version = '' } = params;
   const stamp = chinaTime(now);
   if (!validDate(from) || !validDate(to) || from > to || to > stamp.slice(0, 10) ||
-      to > shiftDay(from, 89) || typeof version !== 'string' || (version && !versionPattern.test(version)) ||
-      (source !== '' && !sources.includes(source))) return null;
+      to > shiftDay(from, 89) || typeof version !== 'string' || (version && !versionPattern.test(version))) return null;
   const hourly = from === to;
-  const total = group(), byTime = new Map(), byVersion = new Map(), bySource = new Map(), byProduct = new Map();
+  const total = group(), byTime = new Map(), byVersion = new Map(), byProduct = new Map();
   const versions = new Set(), seen = new Set(), prefixes = new Set();
   for (const product of products) getGroup(byProduct, product);
   for (let day = from; day <= to; day = shiftDay(day, 1)) {
@@ -105,18 +104,22 @@ async function report(store, params, now, since, root = 'events/') {
         if (!entry.key.startsWith(prefix)) continue;
         const [day, tail] = entry.key.slice(root.length).split('/');
         if (day < from || day > to || !tail) continue;
-        const [hour, kind, who, id, tag, product, channel, size] = tail.split('_');
-        if (!kinds.includes(kind) || !versionPattern.test(tag) || !sources.includes(channel) ||
+        // Ignore the obsolete penultimate field in legacy eight-field records.
+        const parts = tail.split('_');
+        if (parts.length !== 7 && parts.length !== 8) continue;
+        const [hour, kind, who, id, tag, product] = parts;
+        const size = parts[parts.length - 1];
+        if (!kinds.includes(kind) || !versionPattern.test(tag) ||
             !/^(?:[01]\d|2[0-3])$/.test(hour) || !/^\d{1,9}$/.test(size) ||
             (kind === 'view' ? product !== 'page' : !products.includes(product))) continue;
         versions.add(tag);
-        if ((source && source !== channel) || (version && version !== tag)) continue;
+        if (version && version !== tag) continue;
         const unique = kind + '/' + id;
         if (seen.has(unique)) continue;
         seen.add(unique);
         const bucket = byTime.get(hourly ? hour + ':00' : day);
         if (!bucket) continue;
-        const groups = [total, bucket, getGroup(bySource, channel), getGroup(byVersion, tag)];
+        const groups = [total, bucket, getGroup(byVersion, tag)];
         if (kind !== 'view') groups.push(byProduct.get(product));
         for (const item of groups) item.add(kind, who, Number(size));
       }
@@ -126,8 +129,8 @@ async function report(store, params, now, since, root = 'events/') {
   }
   await Promise.all(Array.from(prefixes, list));
   return {
-    from, to, version, source, hourly, since, generated: stamp.slice(0, 19), total: total.result(),
-    timeline: rows(byTime), products: rows(byProduct), sources: rows(bySource).sort((a,b) => b.visitors - a.visitors),
+    from, to, version, hourly, since, generated: stamp.slice(0, 19), total: total.result(),
+    timeline: rows(byTime), products: rows(byProduct),
     releases: rows(byVersion).sort((a,b) => b.key.localeCompare(a.key, 'en', { numeric: true })),
     versions: Array.from(versions).sort((a,b) => b.localeCompare(a, 'en', { numeric: true }))
   };
@@ -137,7 +140,7 @@ async function report(store, params, now, since, root = 'events/') {
 async function checkStorage(store, now, mac, current) {
   const root = 'checks/' + randomBytes(12).toString('hex') + '/';
   const sample = { visitor: randomBytes(16).toString('hex'), id: randomBytes(16).toString('hex'),
-    source: 'direct', product: 'installer', version: current.version, kind: 'verified' };
+    product: 'installer', version: current.version, kind: 'verified' };
   const day = chinaTime(now).slice(0, 10);
   const keys = [
     { ...sample, kind: 'view', product: '', id: randomBytes(16).toString('hex') },

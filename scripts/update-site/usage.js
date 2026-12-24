@@ -6,22 +6,8 @@
   const blocked = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   const automatic = navigator.webdriver || /bot\b|crawler|spider|headless|lighthouse/i.test(navigator.userAgent);
   const random = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-  let visitor, pending, viewed = false;
+  let visitor, viewed = false;
 
-  function source() {
-    const tag = new URLSearchParams(location.search).get('utm_source')?.toLowerCase();
-    if (['bilibili', 'github', 'search', 'wechat', 'qq'].includes(tag)) return tag;
-    if (!document.referrer) return 'direct';
-    const host = new URL(document.referrer).hostname.toLowerCase();
-    const match = domain => host === domain || host.endsWith('.' + domain);
-    if (host === location.hostname) return 'direct';
-    if (match('bilibili.com') || match('b23.tv')) return 'bilibili';
-    if (match('github.com')) return 'github';
-    if (match('weixin.qq.com') || match('wechat.com')) return 'wechat';
-    if (match('qq.com')) return 'qq';
-    if (['baidu.com','bing.com','google.com','so.com','sogou.com','duckduckgo.com'].some(match)) return 'search';
-    return 'other';
-  }
   function identity() {
     if (visitor) return visitor;
     try {
@@ -35,10 +21,8 @@
   function send(kind, product = '', version = '__RELEASE_TAG__') {
     try {
       if (!choice.checked || blocked || automatic || location.origin !== 'https://update.huchengrui.me') return;
-      const id = kind === 'start' || kind === 'view' ? random() : pending;
-      if (!id) return;
-      if (kind !== 'view') pending = kind === 'start' ? id : null;
-      const body = JSON.stringify({ op: 'event', kind, id, visitor: identity(), product, version, source: source() });
+      const id = random();
+      const body = JSON.stringify({ op: 'event', kind, id, visitor: identity(), product, version });
       fetch('/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-YH-Stats':'1' }, body,
         cache: 'no-store', referrerPolicy: 'no-referrer', keepalive: true, redirect: 'error' }).catch(() => {});
     } catch { /* Analytics must never break a download. */ }
@@ -52,7 +36,7 @@
   function update(enabled) {
     choice.checked = enabled && !blocked;
     if (!choice.checked) {
-      visitor = pending = null;
+      visitor = null;
       try { localStorage.removeItem(storageKey); } catch {}
     } else onVisible();
   }

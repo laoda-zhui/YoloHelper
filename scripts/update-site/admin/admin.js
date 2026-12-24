@@ -1,11 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
-const sources = { direct:'直接访问', bilibili:'哔哩哔哩', github:'GitHub', search:'搜索引擎', wechat:'微信', qq:'QQ', other:'其他来源' };
 const products = { installer:'安装包', portable:'便携版' };
-const labels = { view:'浏览次数', visitors:'独立访客', start:'开始下载', verified:'完成次数',
-  downloaders:'下载人数', failed:'失败', cancelled:'取消', bytes:'已校验流量' };
-const colors = { view:'var(--blue)', visitors:'var(--accent)', downloaders:'var(--violet)', bytes:'var(--accent)', verified:'var(--accent)' };
+const labels = { view:'浏览次数', visitors:'独立访客', start:'开始下载', verified:'校验通过',
+  starters:'发起人数', downloaders:'校验人数', failed:'失败', cancelled:'取消', bytes:'已校验流量' };
+const colors = { view:'var(--blue)', visitors:'var(--accent)', starters:'var(--violet)', downloaders:'var(--violet)', bytes:'var(--accent)', verified:'var(--accent)' };
 const num = n => n.toLocaleString('zh-CN');
 const percent = (part, whole) => whole ? Number((part * 100 / whole).toFixed(1)) + '%' : '—';
 const units = ['B','KiB','MiB','GiB','TiB'];
@@ -49,7 +48,6 @@ function options(id, values) {
   elm.value = before;
   if (elm.selectedIndex < 0) elm.selectedIndex = 0;
 }
-options('source', Object.entries(sources));
 
 function spark(key) {
   const items = report.timeline.filter(item => !future(item.key) && collected(item.key)).map(row => row[key]);
@@ -66,7 +64,7 @@ function cards() {
   const values = [
     ['visitors','people','按浏览器去重'],
     ['view','eye','人均浏览 ' + (t.visitors ? (t.view / t.visitors).toFixed(1) + ' 次' : '—')],
-    ['downloaders','user','转化率 ' + percent(t.downloaders, t.visitors)],
+    ['starters','user','发起率 ' + percent(t.starters, t.visitors)],
     ['verified','shield','开始下载 ' + num(t.start) + ' 次']
   ];
   $('overview').innerHTML = values.map(([key,symbol,note]) =>
@@ -78,13 +76,10 @@ function cards() {
     list.map((x,i) => '<div class="data-row">' + marker(products[x.key], i ? 'var(--blue)' : 'var(--accent)') +
       '<div><strong>' + bytes(x.bytes) + '</strong><span class="sub">' + num(x.verified) + ' 次</span></div></div>').join('') +
     ['failed','cancelled'].map(key => '<div class="data-row"><span>' + (key === 'failed' ? '下载或校验失败' : '主动取消') + '</span><strong>' + num(t[key]) + ' 次</strong></div>').join('');
-  const high = Math.max(...report.sources.map(item => item.visitors),1);
-  $('channels').innerHTML = report.sources.map(x => '<div><div class="data-row"><span>' + sources[x.key] +
-    '</span><strong>' + num(x.visitors) + ' / ' + num(x.downloaders) + '</strong></div><div class="bar"><i style="width:' +
-    (x.visitors / high * 100) + '%"></i></div></div>').join('') || '<p class="empty">暂无来源记录</p>';
+
 }
 
-const fileKeys = ['start','verified','downloaders','failed','cancelled','bytes'];
+const fileKeys = ['start','starters','verified','downloaders','failed','cancelled','bytes'];
 const allKeys = ['visitors','view',...fileKeys];
 const future = key => report.hourly && report.to === report.generated.slice(0,10) && key > report.generated.slice(11,16);
 const collected = key => !!report.since && (report.hourly ? report.from + 'T' + key.slice(0,2) >= report.since.slice(0,13)
@@ -128,7 +123,7 @@ function draw() {
   closeTip();
   if (!report || $('results').hidden || $('app').hidden) return;
   const span = report.from === report.to ? report.to : report.from + ' — ' + report.to;
-  const keys = mode === 'visits' ? ['visitors','view','downloaders'] : ['bytes'];
+  const keys = mode === 'visits' ? ['visitors','view','starters'] : ['bytes'];
   $('legend').innerHTML = keys.map(k => marker(labels[k], colors[k])).join('') + '<b>' + span + '</b>';
   const svg = $('chart'), data = report.timeline;
   const w = svg.clientWidth, h = svg.clientHeight;
@@ -220,16 +215,16 @@ $('split').onclick = event => {
 
 function exportReport() {
   if (!report) return;
-  const data = [['YoloHelper', '起始日期', '结束日期', '版本筛选', '来源筛选', '导出数据截至（北京时间）', '开始采集（北京时间）'],
-    ['网页统计', report.from, report.to, report.version || '全部', sources[report.source] || '全部', report.generated.replace('T',' '), report.since?.replace('T',' ') || '未采集']];
+  const data = [['YoloHelper', '起始日期', '结束日期', '版本筛选', '导出数据截至（北京时间）', '开始采集（北京时间）'],
+    ['网页统计', report.from, report.to, report.version || '全部', report.generated.replace('T',' '), report.since?.replace('T',' ') || '未采集']];
   for (const [name,rows,keys] of [
     ['汇总',[{key:'合计',...report.total}],allKeys], [report.hourly ? '小时' : '日期',report.timeline.filter(x => !future(x.key)),allKeys],
-    ['文件',report.products,fileKeys], ['版本',report.releases,allKeys], ['来源',report.sources,allKeys]
+    ['文件',report.products,fileKeys], ['版本',report.releases,allKeys]
   ]) {
     data.push([], [name,...keys.map(k => k === 'bytes' ? '已校验字节数' : labels[k])]);
     for (const row of rows) {
       const missing = allMissing() || (['小时','日期'].includes(name) && !collected(row.key));
-      data.push([products[row.key] || sources[row.key] || row.key,...keys.map(k => missing ? '未采集' : row[k])]);
+      data.push([products[row.key] || row.key,...keys.map(k => missing ? '未采集' : row[k])]);
     }
   }
   const csv = data.map(row => row.map(value => '"' + String(value).replaceAll('"','""') + '"').join(',')).join('\r\n');
@@ -279,9 +274,8 @@ function signIn(message = '') {
   clearTimeout(lockTimer);
   $('app').hidden = $('logout').hidden = $('results').hidden = $('waiting').hidden = true;
   report = plotInfo = null;
-  for (const id of ['overview','breakdown','channels','files','times','chart','legend','tip','since','checked','coverage']) $(id).replaceChildren();
+  for (const id of ['overview','breakdown','files','times','chart','legend','tip','since','checked','coverage']) $(id).replaceChildren();
   options('version', []);
-  $('source').value = '';
   $('login').hidden = false;
   $('key').value = '';
   reveal(false);
@@ -315,7 +309,7 @@ async function load(initial = false) {
   status('正在读取数据…','loading');
   try {
     if (!from || !to || from > to || to > today || shift(from,89) < to) throw new Error('range');
-    const data = await api({op:'report', from, to, version:$('version').value, source:$('source').value});
+    const data = await api({op:'report', from, to, version:$('version').value});
     if (request !== seq) return;
     report = data;
     clearTimeout(lockTimer);
@@ -347,7 +341,7 @@ $('access').onsubmit = async event => {
     reveal(false);
     syncDay((await pending).day);
     preset = 'today';
-    $('version').value = $('source').value = '';
+    $('version').value = '';
     await load();
   } catch (e) { signIn(explanation(e)); }
   finally { $('enter').disabled = false; }
@@ -371,7 +365,7 @@ $('period').onclick = event => {
   else load();
 };
 $('dates').onsubmit = event => { event.preventDefault(); load(); };
-$('version').onchange = $('source').onchange = () => load();
+$('version').onchange = () => load();
 $('times').onclick = event => {
   const day = event.target.dataset.day;
   if (!day) return;
