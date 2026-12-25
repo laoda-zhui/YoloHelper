@@ -57,3 +57,9 @@ $release = Join-Path $env:LOCALAPPDATA 'YoloHelperRelease/v1.36.16'
 - [Manrope 拉丁字符可变字体](https://fonts.gstatic.com/s/manrope/v23/xn7gYHE41ni1AdIRggexSg.woff2) 由 Manrope 项目作者提供，依照 [SIL Open Font License 1.1](media/manrope-OFL.txt) 随站点分发。中文使用系统字体。
 - 后台操作图标来自 [Lucide](https://lucide.dev/)，版本 0.468.0，许可声明随 SVG 保留在后台 HTML 中。
 - 照片、字体各自遵循对应许可。网页代码遵循仓库的 [AGPL-3.0-only](../../LICENSE)。
+
+## 最近三个版本直接增量升级
+
+正式构建会按 GitHub 已公开的稳定版本选择最近三个基准版本，缺少的便携 ZIP 会自动下载并校验大小和 SHA-256。提前构建用于发布的包时使用 `./scripts/Publish-Release.ps1 -BuildOnly -SignFeed -RestoreBases`。单独使用 `-BuildOnly` 保留离线构建方式，只读本地收据。已有发布目录会复用原始签名和附件。三个补丁总计最多 32 MiB，超出预算或本地程序文件不匹配时仍支持完整更新。
+
+对于已经发布但缺少网站补丁的版本，先运行 `./scripts/New-SiteDeltas.ps1 -ReleaseDirectory $release`，再运行 `./scripts/Test-Updates.ps1 -ReleaseDirectory $release -PreviousClients -Web`。通过后用 `./scripts/Publish-UpdateSite.ps1 -ReleaseDirectory $release` 上线，最后给测试命令加 `-Online` 复测。网站使用单独签名的增量列表，保留 GitHub 上的原始签名、版本号、安装包和便携包。补丁位于发布目录内的 `site-deltas`，请保留供后续网站部署复用。早于 v1.36.14 的客户端不支持从网站检查更新。

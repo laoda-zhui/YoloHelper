@@ -33,3 +33,41 @@ function Get-UpdateDeltaAssets($Manifest, [string]$Version) {
         }
     }
 }
+
+# Fetch only public stable releases. The local cache is optional and never the authority for online builds.
+function Get-RecentDeltaTags([string]$Cli, [string]$Target) {
+    $list = & $Cli release list --repo laoda-zhui/YoloHelper --exclude-drafts --exclude-pre-releases --limit 30 --json tagName
+    if ($LASTEXITCODE) { throw 'Cannot determine recent GitHub versions.' }
+    ($list | ConvertFrom-Json).tagName | Where-Object {
+        $_ -cmatch "^v$deltaVersionPattern$" -and [version]$_.Substring(1) -ge [version]'1.20.0' -and
+        [version]$_.Substring(1) -lt [version]$Target.Substring(1)
+    } | Sort-Object { [version]$_.Substring(1) } -Descending -Unique | Select-Object -First $maxDeltaBases
+}
+
+function Restore-DeltaBase([string]$Cli, [string]$Root, [string]$Tag) {
+    if ($Tag -cnotmatch "^v$deltaVersionPattern$") { throw 'Invalid base tag.' }
+    $name = "YoloHelper-$($Tag.Substring(1))-win-x64.zip"
+    $data = & $Cli release view $Tag --repo laoda-zhui/YoloHelper --json tagName,isDraft,isPrerelease,assets
+    if ($LASTEXITCODE) { throw "Cannot read GitHub $Tag." }
+    $public = $data | ConvertFrom-Json
+    $file = @($public.assets | Where-Object name -CEQ $name)
+    if ($public.tagName -cne $Tag -or $public.isDraft -ne $false -or $public.isPrerelease -ne $false -or
+        $file.Count -ne 1 -or $file[0].state -cne 'uploaded' -or $file[0].size -le 0 -or $file[0].size -gt 256MB -or
+        $file[0].digest -cnotmatch '^sha256:[0-9a-f]{64}$') { throw "Invalid public base ZIP for $Tag." }
+    $asset = @{ size = $file[0].size; sha256 = $file[0].digest.Substring(7) }
+    $folder = [IO.Directory]::CreateDirectory((Join-Path $Root $Tag)).FullName
+    $path = Join-Path $folder $name
+    if (![IO.File]::Exists($path)) {
+        Write-Host "Restoring $name from GitHub"
+        $temp = "$path.$([guid]::NewGuid().ToString('N')).partial"
+        try {
+            & $Cli release download $Tag --repo laoda-zhui/YoloHelper --pattern $name --output $temp
+            if ($LASTEXITCODE -or (Get-Item -LiteralPath $temp).Length -ne $asset.size -or
+                (Get-FileHash -LiteralPath $temp).Hash -ine $asset.sha256) { throw "Download failed verification for $Tag." }
+            [IO.File]::Move($temp,$path)
+        } finally { [IO.File]::Delete($temp) }
+    } elseif ((Get-Item -LiteralPath $path).Length -ne $asset.size -or (Get-FileHash -LiteralPath $path).Hash -ine $asset.sha256) {
+        throw "Local ZIP differs from GitHub for $Tag. Preserving it without using it."
+    }
+    $asset
+}

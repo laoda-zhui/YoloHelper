@@ -90,7 +90,7 @@ function Get-UpdateFileInfo([string]$Path, [string]$OutputDirectory) {
     }
 }
 
-function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [string]$OutputDirectory) {
+function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [string]$OutputDirectory, [string]$SignSupplement) {
     if ($Tag -cnotmatch "^v$deltaVersionPattern$") { throw 'Invalid version.' }
     $manifestFile = Join-Path $Directory 'YoloHelper-update.json'
     $legacy = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json -AsHashtable
@@ -122,9 +122,28 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
         $payload.delta[$patch.BaseVersion] = Get-VerifiedUpdateFile $patch.Name $patch
     }
 
+    # A published GitHub feed stays immutable. An optional separately signed site feed
+    # may only extend its delta map, never change the release or the full downloads.
+    $path = Join-Path $Directory $feedName
+    $original = $null
+    $extra = if ($SignSupplement) { $SignSupplement } else { Join-Path $Directory 'site-deltas' }
+    if ($SignSupplement -or ($OutputDirectory -and [IO.Directory]::Exists($extra))) {
+        if (![IO.File]::Exists($path)) { throw 'Missing original signed feed.' }
+        $original = New-SignedUpdateFeed $Directory $Tag $Expected
+        if ($original.sha256 -cne $Expected[$feedName].sha256) { throw 'Original feed changed.' }
+        $supplement = Get-Content -LiteralPath (Join-Path $extra 'bases.json') -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($baseTag in $supplement.Keys) {
+            if ($baseTag -cnotmatch "^v$deltaVersionPattern$" -or $payload.delta.Contains($baseTag)) { throw 'Invalid supplemental base.' }
+            $name = Get-DeltaPackageName $Tag $baseTag
+            $payload.delta[$baseTag] = Get-UpdateFileInfo (Join-Path $extra $name) $target
+        }
+        Get-UpdateDeltaAssets $payload $Tag | Out-Null
+        $path = Join-Path $extra $feedName
+        if (!$SignSupplement -and ![IO.File]::Exists($path)) { throw 'Missing signed site feed.' }
+    }
+
     $data = [Text.Encoding]::UTF8.GetBytes(($payload | ConvertTo-Json -Depth 8 -Compress))
     $encoded = [Convert]::ToBase64String($data)
-    $path = Join-Path $Directory $feedName
     $existing = Test-Path -LiteralPath $path -PathType Leaf
     $sha = [Security.Cryptography.HashAlgorithmName]::SHA256
     if ($existing) {
@@ -212,5 +231,6 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
             [IO.File]::WriteAllText($targetFile, $content)
         }
     }
+    if ($original) { return $original } # GitHub verification always compares the original.
     @{ size = (Get-Item -LiteralPath $path).Length; sha256 = (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() }
 }

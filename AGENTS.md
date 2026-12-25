@@ -1,6 +1,6 @@
 # YoloHelper 发布规则
 
-- 每个新软件版本都在 `YOLOStudio.csproj` 更新版本号，并在 `scripts/release-history.json` 新增同版本的中英文日志。提交后，从 `main` 运行 PowerShell 7.4+ 的 `./scripts/Publish-Release.ps1`。仅准备本地包时加 `-BuildOnly`。
+- 每个新软件版本都在 `YOLOStudio.csproj` 更新版本号，并在 `scripts/release-history.json` 新增同版本的中英文日志。提交后，从 `main` 运行 PowerShell 7.4+ 的 `./scripts/Publish-Release.ps1`。仅准备本地包时加 `-BuildOnly`。发布前如先打包测试，请用 `-BuildOnly -SignFeed -RestoreBases`，确保旧版本缓存缺失时仍可生成最近三个版本的增量包。
 - 脚本生成 Windows x64 安装包、便携 ZIP、旧版累计清单和签名清单。有合适的基准版本时，也生成增量 ZIP。推送源码和标签并发布 GitHub Latest 后，校验每个公开下载附件的大小和 SHA-256。随后脚本自动部署到 EdgeOne Makers 的原有免费项目，校验更新站全部文件。应用优先使用 https://update.huchengrui.me/，GitHub 备用。
 - 发布签名使用 Windows 当前用户 CNG 密钥 `YoloHelper.Release.v1`。只提交公钥。不要在更换电脑后直接创建同名密钥。仅恢复更新站时运行 `./scripts/Publish-UpdateSite.ps1 -ReleaseDirectory <已发布版本产物目录>`，只读核验可加 `-VerifyOnly`。详见 [双线路更新](docs/plans/PLAN-1.36.14.md)。
 - 保留 `%LOCALAPPDATA%\YoloHelperRelease` 中近期版本的完整 ZIP 和发布记录 `release-receipt.json`。脚本使用最多三个 v1.20.0 或更新的近期版本作为增量基准，发布时核对这些 ZIP 的 GitHub 摘要。增量包合计限制为 32 MiB，完整 ZIP 始终可用。

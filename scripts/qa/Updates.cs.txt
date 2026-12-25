@@ -36,7 +36,7 @@ static class Tests
         site = args[0]; release = args[1]; bases = args[2]; tag = args[3]; images = args[4];
         target = Version.Parse(tag[1..]);
         root = Path.GetDirectoryName(site)!;
-        feed = File.ReadAllBytes(Path.Combine(release, Manifest));
+        feed = File.ReadAllBytes(Path.Combine(site, Manifest));
         using var envelope = JsonDocument.Parse(feed);
         using var json = JsonDocument.Parse(envelope.RootElement.GetProperty("payload").GetBytesFromBase64());
         baseTags = json.RootElement.GetProperty("delta").EnumerateObject().Select(x => x.Name)

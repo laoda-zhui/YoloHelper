@@ -25,14 +25,19 @@ if ($Screenshots) { $Screenshots = [IO.Directory]::CreateDirectory($Screenshots)
     New-SignedUpdateFeed $directory $receipt.version $receipt.assets $site | Out-Null
     if ($PreviousClients) {
         # These assemblies execute in the test process. Use only the exact archives recorded at build time.
-        if (!$receipt.deltaBases) { throw 'No previous client recorded for this build.' }
+        if (!$receipt.deltaBases -and !(Test-Path (Join-Path $directory 'site-deltas/bases.json'))) { throw 'No previous client recorded for this build.' }
         $legacy = Get-Content -LiteralPath (Join-Path $directory 'YoloHelper-update.json') -Raw | ConvertFrom-Json -AsHashtable
         $patches = @(Get-UpdateDeltaAssets $legacy $receipt.version)
-        if ($patches.Count -ne $receipt.deltaBases.Count) { throw 'The update bases differ from the receipt.' }
-        foreach ($patch in $patches) {
-            $tag = $patch.BaseVersion
+        if ($patches.Count -ne ($receipt.deltaBases ?? @{}).Count) { throw 'The update bases differ from the receipt.' }
+        $basesToVerify = ($receipt.deltaBases ?? @{}).Clone()
+        $extra = Join-Path $directory 'site-deltas/bases.json'
+        if (Test-Path -LiteralPath $extra) {
+            $supplement = Get-Content -LiteralPath $extra -Raw | ConvertFrom-Json -AsHashtable
+            foreach ($tag in $supplement.Keys) { $basesToVerify.Add($tag,$supplement[$tag]) }
+        }
+        foreach ($tag in $basesToVerify.Keys) {
             $zip = Join-Path $BaseDirectory "$tag/YoloHelper-$($tag.Substring(1))-win-x64.zip"
-            $record = $receipt.deltaBases[$tag]
+            $record = $basesToVerify[$tag]
             if ((Get-Item -LiteralPath $zip).Length -ne $record.size -or
                 (Get-FileHash -LiteralPath $zip).Hash -ine $record.sha256) {
                 throw "Archived client does not match release receipt: $tag."
@@ -67,8 +72,8 @@ if ($Screenshots) { $Screenshots = [IO.Directory]::CreateDirectory($Screenshots)
 </Project>
 "@)
     [IO.File]::Copy((Join-Path $PSScriptRoot 'qa/Updates.cs.txt'), (Join-Path $scratch 'Program.cs'))
-    $from = if ($receipt.deltaBases) {
-        ($receipt.deltaBases.Keys | ForEach-Object { [version]$_.Substring(1) } | Sort-Object -Descending | Select-Object -First 1).ToString()
+    $from = if ($PreviousClients -or $receipt.deltaBases) {
+        ($(if ($PreviousClients) { $basesToVerify.Keys } else { $receipt.deltaBases.Keys }) | ForEach-Object { [version]$_.Substring(1) } | Sort-Object -Descending | Select-Object -First 1).ToString()
     } else { '1.0.0' }
     & $Dotnet build $testProject -c Release --disable-build-servers "-p:Version=$from" "-p:DirectoryBuildTargetsPath=$targets" -o (Join-Path $scratch 'bin')
     if ($LASTEXITCODE) { throw 'Updater test build failed.' }

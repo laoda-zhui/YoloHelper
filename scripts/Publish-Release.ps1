@@ -8,6 +8,7 @@ param(
     [string]$GitHubCli,
     [string]$EdgeOneCli,
     [string]$InnoSetupCompiler,
+    [switch]$RestoreBases,
     [switch]$FullOnly,
     [switch]$SignFeed,
     [switch]$BuildOnly
@@ -129,28 +130,33 @@ function Assert-PublicDeltaBase([string]$BaseTag, $Asset) {
 }
 
 function New-ReleaseDeltas([string]$TargetZip, [System.Collections.IDictionary]$BaseReceipts) {
-    if ([version]$projectVersion -le [version]'1.20.0' -or !(Test-Path -LiteralPath $base -PathType Container)) { return }
+    if ([version]$projectVersion -le [version]'1.20.0' -or ($BuildOnly -and !$RestoreBases -and !(Test-Path -LiteralPath $base -PathType Container))) { return }
     $remaining = $deltaBudget
-    $candidates = Get-ChildItem -LiteralPath $base -Directory |
-        Where-Object { $_.Name -cmatch "^v$deltaVersionPattern$" -and
-            [version]$_.Name.Substring(1) -ge [version]'1.20.0' -and [version]$_.Name.Substring(1) -lt [version]$projectVersion } |
-        Sort-Object { [version]$_.Name.Substring(1) } -Descending |
-        Select-Object -First $maxDeltaBases
-    foreach ($candidate in $candidates) {
-        $baseTag = $candidate.Name
+    if ($BuildOnly -and !$RestoreBases) {
+        $tags = Get-ChildItem -LiteralPath $base -Directory | Where-Object {
+            $_.Name -cmatch "^v$deltaVersionPattern$" -and [version]$_.Name.Substring(1) -ge [version]'1.20.0' -and
+            [version]$_.Name.Substring(1) -lt [version]$projectVersion -and
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'release-receipt.json'))
+        } | Sort-Object { [version]$_.Name.Substring(1) } -Descending | Select-Object -First $maxDeltaBases -ExpandProperty Name
+    } else {
+        $tags = Get-RecentDeltaTags $gh $version
+    }
+    foreach ($baseTag in $tags) {
         $baseName = "YoloHelper-$($baseTag.Substring(1))-win-x64.zip"
-        $baseReceipt = Join-Path $candidate.FullName 'release-receipt.json'
-        $baseZip = Join-Path $candidate.FullName $baseName
-        try {
-            if (!(Test-Path -LiteralPath $baseReceipt -PathType Leaf) -or !(Test-Path -LiteralPath $baseZip -PathType Leaf)) { continue }
-            $record = Get-Content -LiteralPath $baseReceipt -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+        $baseZip = Join-Path $base "$baseTag/$baseName"
+        if ($BuildOnly -and !$RestoreBases) {
+            $record = Get-Content -LiteralPath (Join-Path $base "$baseTag/release-receipt.json") -Raw | ConvertFrom-Json -AsHashtable
             $asset = $record.assets[$baseName]
             if ($record.version -cne $baseTag -or $asset.sha256 -cnotmatch '^[0-9a-f]{64}$' -or
-                $asset.size -ne (Get-Item -LiteralPath $baseZip).Length -or
-                (Get-FileHash -LiteralPath $baseZip -Algorithm SHA256).Hash -ine $asset.sha256) {
-                throw 'Local full ZIP does not match its release receipt.'
+                !(Test-Path -LiteralPath $baseZip -PathType Leaf) -or $asset.size -ne (Get-Item -LiteralPath $baseZip).Length -or
+                (Get-FileHash -LiteralPath $baseZip).Hash -ine $asset.sha256) {
+                Write-Warning "Skipping missing or invalid local base $baseTag."
+                continue
             }
-            if (!$BuildOnly) { Assert-PublicDeltaBase $baseTag $asset }
+        } else {
+            $asset = Restore-DeltaBase $gh $base $baseTag
+        }
+        try {
             $deltaPath = & (Join-Path $PSScriptRoot 'New-DeltaPackage.ps1') -BaseZipPath $baseZip -ZipPath $TargetZip
             $length = (Get-Item -LiteralPath $deltaPath).Length
             if ($length -gt $remaining -or $length -ge (Get-Item -LiteralPath $TargetZip).Length) {
@@ -163,6 +169,7 @@ function New-ReleaseDeltas([string]$TargetZip, [System.Collections.IDictionary]$
             Write-Host "Built incremental update from $baseTag ($length bytes)"
             $deltaPath
         } catch {
+            if (!$BuildOnly -or $RestoreBases) { throw }
             Write-Warning "Skipping incremental update from $baseTag. $($_.Exception.Message)"
         }
     }
@@ -201,6 +208,10 @@ if (!$ReleaseDirectory) { $ReleaseDirectory = Join-Path $base $version }
 $directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReleaseDirectory)
 $receiptPath = Join-Path $directory 'release-receipt.json'
 
+if ($BuildOnly -and $RestoreBases) {
+    $gh = $GitHubCli
+    if (!$gh) { $gh = if (Test-Path "$base/tools/gh/gh.exe") { "$base/tools/gh/gh.exe" } else { 'gh' } }
+}
 if (!$BuildOnly) {
     if ((Invoke-Git branch --show-current) -cne 'main') { throw 'Run publication from the main branch.' }
     $origin = Invoke-Git config --get remote.origin.url
