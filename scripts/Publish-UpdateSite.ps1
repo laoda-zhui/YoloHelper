@@ -138,6 +138,9 @@ function Assert-UpdateSite([string]$Site) {
     param($scratch)
     $site = Join-Path $scratch 'site'
     if (!(Test-Path -LiteralPath (Join-Path $directory $feedName) -PathType Leaf)) { throw 'Missing signed GitHub feed.' }
+    if (!$VerifyOnly -and !$receipt.fullOnly -and [version]$tagName.Substring(1) -gt $firstSiteVersion) {
+        & (Join-Path $PSScriptRoot 'New-SiteDeltas.ps1') -ReleaseDirectory $directory -GitHubCli $GitHubCli | Out-Host
+    }
     $feed = New-SignedUpdateFeed $directory $tagName $receipt.assets $site
     if (!$VerifyOnly) {
         Push-Location -LiteralPath $scratch

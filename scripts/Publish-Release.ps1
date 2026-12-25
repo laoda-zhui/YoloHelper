@@ -349,6 +349,7 @@ if (Test-Path -LiteralPath $directory) {
         $assets = Get-AssetMetadata $stage
         $receipt = [ordered]@{ version = $version; commit = $commit; assets = $assets }
         if ($baseReceipts.Count) { $receipt['deltaBases'] = $baseReceipts }
+        if ($FullOnly) { $receipt['fullOnly'] = $true }
         [IO.File]::WriteAllText((Join-Path $stage 'release-receipt.json'), ($receipt | ConvertTo-Json -Depth 5), $utf8)
         if ((Invoke-Git rev-parse HEAD) -cne $commit -or (Invoke-Git status --porcelain)) {
             throw 'The checkout changed during packaging. Run the build again from the intended commit.'

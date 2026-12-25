@@ -15,7 +15,6 @@ $receipt = Get-Content -LiteralPath (Join-Path $dir 'release-receipt.json') -Raw
 $tag = $receipt.version
 if ($tag -cnotmatch "^v$deltaVersionPattern$" -or [version]$tag.Substring(1) -lt [version]'1.36.15') { throw 'Unsupported target.' }
 $destination = Join-Path $dir 'site-deltas'
-if (Test-Path -LiteralPath $destination) { throw 'Site supplement already exists. Reuse it when publishing.' }
 $published = & $GitHubCli release view --repo laoda-zhui/YoloHelper --json tagName,assets | ConvertFrom-Json
 $source = @($published.assets | Where-Object name -CEQ $feedName)
 if ($LASTEXITCODE -or $published.tagName -cne $tag -or $source.Count -ne 1 -or
@@ -24,10 +23,17 @@ if ($LASTEXITCODE -or $published.tagName -cne $tag -or $source.Count -ne 1 -or
     throw 'Expected the original GitHub Latest feed.'
 }
 New-SignedUpdateFeed $dir $tag $receipt.assets | Out-Null
-$tags = @(Get-RecentDeltaTags $GitHubCli $tag | Where-Object {
-    [version]$_.Substring(1) -ge [version]'1.36.14' -and (!$receipt.deltaBases -or !$receipt.deltaBases[$_])
+$tags = @(Get-SiteDeltaTags $GitHubCli $tag | Where-Object {
+    !$receipt.deltaBases -or !$receipt.deltaBases[$_]
 })
-if (!$tags.Count) { Write-Host 'All recent versions already covered.'; return }
+if (!$tags.Count) { Write-Host 'All supported website versions already covered.'; return }
+if (Test-Path -LiteralPath $destination) {
+    $existing = Get-Content -LiteralPath (Join-Path $destination 'bases.json') -Raw | ConvertFrom-Json -AsHashtable
+    $missing = @($tags | Where-Object { !$existing.Contains($_) })
+    if ($missing.Count) { throw "Existing site supplement is incomplete ($missing). Preserve it outside the release folder and regenerate." }
+    Write-Host "Reusing website supplement for $tags"
+    return
+}
 $stage = [IO.Directory]::CreateDirectory((Join-Path $dir ('.extra-' + [guid]::NewGuid().ToString('N')))).FullName
 try {
     $zip = "YoloHelper-$($tag.Substring(1))-win-x64.zip"

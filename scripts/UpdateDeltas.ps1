@@ -1,15 +1,16 @@
 $deltaVersionPattern = '(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
 $deltaBudget = 32MB
 $maxDeltaBases = 3
+$firstSiteVersion = [version]'1.36.14'
 
 function Get-DeltaPackageName([string]$Version, [string]$BaseVersion) {
     "YoloHelper-$($Version.Substring(1))-from-$($BaseVersion.Substring(1))-win-x64-update.zip"
 }
 
-function Get-UpdateDeltaAssets($Manifest, [string]$Version) {
+function Get-UpdateDeltaAssets($Manifest, [string]$Version, [switch]$Site) {
     if (!$Manifest.Contains('delta')) { return }
     $delta = $Manifest.delta
-    if ($delta -isnot [System.Collections.IDictionary] -or $delta.Count -gt $maxDeltaBases) {
+    if ($delta -isnot [System.Collections.IDictionary] -or (!$Site -and $delta.Count -gt $maxDeltaBases)) {
         throw 'Invalid incremental update list in the manifest.'
     }
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -24,7 +25,7 @@ function Get-UpdateDeltaAssets($Manifest, [string]$Version) {
             throw "Invalid incremental update metadata for $tag."
         }
         $totalSize += $patch.size
-        if ($totalSize -gt $deltaBudget) { throw 'Incremental update files exceed the release size budget.' }
+        if (!$Site -and $totalSize -gt $deltaBudget) { throw 'Incremental update files exceed the release size budget.' }
         @{
             Name = Get-DeltaPackageName $Version $tag
             BaseVersion = $tag
@@ -37,8 +38,7 @@ function Get-UpdateDeltaAssets($Manifest, [string]$Version) {
 function Invoke-DeltaRead([string]$Cli, [string[]]$Arguments) {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $result = & $Cli @Arguments 2>&1
-        if ($LASTEXITCODE -eq 0) { return ($result -join "
-") }
+        if ($LASTEXITCODE -eq 0) { return ($result -join "`n") }
         if ($attempt -lt 3) { Start-Sleep -Seconds (2 * $attempt) }
     }
     throw "GitHub release $($Arguments[1]) failed after three attempts."
@@ -51,6 +51,21 @@ function Get-RecentDeltaTags([string]$Cli, [string]$Target) {
         $_ -cmatch "^v$deltaVersionPattern$" -and [version]$_.Substring(1) -ge [version]'1.20.0' -and
         [version]$_.Substring(1) -lt [version]$Target.Substring(1)
     } | Sort-Object { [version]$_.Substring(1) } -Descending -Unique | Select-Object -First $maxDeltaBases
+}
+
+# The site spans all compatible stable clients, independently of the rolling GitHub attachment list.
+function Get-SiteDeltaTags([string]$Cli, [string]$Target) {
+    if ($Target -cnotmatch "^v$deltaVersionPattern$") { throw 'Invalid target version.' }
+    $published = Invoke-DeltaRead $Cli @('api','--paginate','repos/laoda-zhui/YoloHelper/releases?per_page=100',
+        '--jq','.[] | select(.draft==false and .prerelease==false) | .tag_name')
+    $tags = $published -split '\r?\n' | Where-Object {
+        $_ -cmatch "^v$deltaVersionPattern$" -and [version]$_.Substring(1) -ge $firstSiteVersion -and
+        [version]$_.Substring(1) -lt [version]$Target.Substring(1)
+    } | Sort-Object { [version]$_.Substring(1) } -Descending -Unique
+    if ([version]$Target.Substring(1) -gt $firstSiteVersion -and "v$firstSiteVersion" -notin $tags) {
+        throw "GitHub did not return the first compatible release v$firstSiteVersion."
+    }
+    $tags
 }
 
 function Restore-DeltaBase([string]$Cli, [string]$Root, [string]$Tag) {

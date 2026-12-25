@@ -133,11 +133,11 @@ function New-SignedUpdateFeed([string]$Directory, [string]$Tag, $Expected, [stri
         if ($original.sha256 -cne $Expected[$feedName].sha256) { throw 'Original feed changed.' }
         $supplement = Get-Content -LiteralPath (Join-Path $extra 'bases.json') -Raw | ConvertFrom-Json -AsHashtable
         foreach ($baseTag in $supplement.Keys) {
-            if ($baseTag -cnotmatch "^v$deltaVersionPattern$" -or $payload.delta.Contains($baseTag)) { throw 'Invalid supplemental base.' }
+            if ($baseTag -cnotmatch "^v$deltaVersionPattern$" -or [version]$baseTag.Substring(1) -lt $firstSiteVersion -or $payload.delta.Contains($baseTag)) { throw 'Invalid supplemental base.' }
             $name = Get-DeltaPackageName $Tag $baseTag
             $payload.delta[$baseTag] = Get-UpdateFileInfo (Join-Path $extra $name) $target
         }
-        Get-UpdateDeltaAssets $payload $Tag | Out-Null
+        Get-UpdateDeltaAssets $payload $Tag -Site | Out-Null
         $path = Join-Path $extra $feedName
         if (!$SignSupplement -and ![IO.File]::Exists($path)) { throw 'Missing signed site feed.' }
     }

@@ -62,8 +62,10 @@ $release = Join-Path $env:LOCALAPPDATA 'YoloHelperRelease/v1.36.16'
 - 后台操作图标来自 [Lucide](https://lucide.dev/)，版本 0.468.0，许可声明随 SVG 保留在后台 HTML 中。
 - 照片、字体各自遵循对应许可。网页代码遵循仓库的 [AGPL-3.0-only](../../LICENSE)。
 
-## 最近三个版本直接增量升级
+## 从 v1.36.14 起直接增量升级
 
-正式构建会按 GitHub 已公开的稳定版本选择最近三个基准版本，缺少的便携 ZIP 会自动下载并校验大小和 SHA-256。提前构建用于发布的包时使用 `./scripts/Publish-Release.ps1 -BuildOnly -SignFeed -RestoreBases`。单独使用 `-BuildOnly` 保留离线构建方式，只读本地收据。已有发布目录会复用原始签名和附件。三个补丁总计最多 32 MiB，超出预算或本地程序文件不匹配时仍支持完整更新。
+GitHub 发布附件会按已公开的稳定版本选择最近三个基准版本，缺少的便携 ZIP 会自动下载并校验大小和 SHA-256。提前构建用于发布的包时使用 `./scripts/Publish-Release.ps1 -BuildOnly -SignFeed -RestoreBases`。单独使用 `-BuildOnly` 保留离线构建方式，只读本地收据。已有发布目录会复用原始签名和附件。三个补丁总计最多 32 MiB，超出预算或本地程序文件不匹配时仍支持完整更新。
 
-对于已经发布但缺少网站补丁的版本，先运行 `./scripts/New-SiteDeltas.ps1 -ReleaseDirectory $release`，再运行 `./scripts/Test-Updates.ps1 -ReleaseDirectory $release -PreviousClients -Web`。通过后用 `./scripts/Publish-UpdateSite.ps1 -ReleaseDirectory $release` 上线，最后给测试命令加 `-Online` 复测。网站使用单独签名的增量列表，保留 GitHub 上的原始签名、版本号、安装包和便携包。补丁位于发布目录内的 `site-deltas`，请保留供后续网站部署复用。早于 v1.36.14 的客户端不支持从网站检查更新。
+更新站单独覆盖从 v1.36.14 起至最新版之前的所有公开稳定版。正常发布时，`Publish-UpdateSite.ps1` 自动查找 GitHub 主清单未覆盖的基准版本，为每个版本生成直达最新版的差异包，补入网站签名清单。每个补丁仍须小于完整 ZIP，按 8 MiB 分片，最终签名清单上限为 512 KiB。仅校验模式不生成补丁，显式 `-FullOnly` 的新构建也不自动补包。
+
+对于已经发布但缺少网站补丁的版本，可先运行 `./scripts/New-SiteDeltas.ps1 -ReleaseDirectory $release`，再运行 `./scripts/Test-Updates.ps1 -ReleaseDirectory $release -PreviousClients -Web`。通过后用 `./scripts/Publish-UpdateSite.ps1 -ReleaseDirectory $release` 上线，最后给测试命令加 `-Online` 复测。网站使用单独签名的增量列表，保留 GitHub 上的原始签名、版本号、安装包和便携包。补丁位于发布目录内的 `site-deltas`，请保留供后续网站部署复用。早于 v1.36.14 的客户端不支持从网站检查更新。
