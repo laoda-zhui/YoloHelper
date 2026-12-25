@@ -1,8 +1,8 @@
 [
   {
     "version": "v1.36.17",
-    "notes": "热更新成功并启动新版后，可自愿分享匿名更新结果，帮助确认更新是否顺利。仅发送新版版本号和本次更新的随机编号，可在「设置 → 更新」中随时关闭。",
-    "notes_en": "After a successful in-app update, you can opt in to share the new version and a random ID unique to that update. You can turn this off at any time in Settings → Updates."
+    "notes": "热更新成功并启动新版后，默认匿名统计更新完成次数，不弹窗。仅发送新版版本号和本次更新的随机编号，可在「设置 → 更新」中随时关闭。",
+    "notes_en": "Successful in-app updates are counted silently after the new version launches. By default, only the new version and a random ID unique to that update are sent. You can turn this off at any time in Settings → Updates."
   },
   {
     "version": "v1.36.16",

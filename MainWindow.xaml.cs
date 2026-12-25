@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         trainingOutput = new(TrainLog);
         InitializeModelChoices();
         InitializePredictionOptions();
-        ShareUpdates.IsChecked = settings.ShareUpdateSuccess == true;
+        ShareUpdates.IsChecked = settings.ShareUpdateSuccess;
         ThemeChoice.SelectedIndex = Math.Clamp(settings.Theme, 0, 2);
         ThemeChoice.SelectionChanged += (_, _) =>
         {

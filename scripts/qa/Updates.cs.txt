@@ -215,13 +215,7 @@ static class Tests
                 pos.X >= end.X && pos.Y+button.ActualHeight <= size.Height - 23, "download address and button fit");
             SaveImage(page, $"download-settings-{lang}-{theme}-{size.Width}");
         }
-        var preferences = (StudioSettings)typeof(MainWindow).GetField("settings",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
-        preferences.ShareUpdateSuccess = false;
-        window.UpdateCompleted(Guid.NewGuid().ToString("N"));
-        Assert(window.UpdateConsent.Visibility == Visibility.Collapsed, "declined sharing stays silent");
-        preferences.ShareUpdateSuccess = null;
-        window.UpdateCompleted(Guid.NewGuid().ToString("N"));
-        Assert(window.UpdateConsent.Visibility == Visibility.Visible, "first update offers consent");
+        Assert(window.ShareUpdates.IsVisible || window.ShareUpdates.ActualHeight > 0, "update privacy setting");
         window.Close();
     }
 

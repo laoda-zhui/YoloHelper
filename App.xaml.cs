@@ -128,7 +128,7 @@ public partial class App : Application
                 if (MainWindow is not YoloStudio.MainWindow { IsLoaded: true } window) return;
                 var id = await Task.Run(() => UpdateInstaller.CompletedUpdateId(job, result, Environment.ProcessPath));
                 _ = Task.Run(() => UpdateInstaller.CleanCompletedJobAsync(job));
-                if (id != null && window.IsLoaded) window.UpdateCompleted(id);
+                if (id != null && window.IsLoaded) await window.UpdateCompletedAsync(id);
             }, DispatcherPriority.ApplicationIdle);
         }
 
