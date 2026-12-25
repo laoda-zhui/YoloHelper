@@ -16,6 +16,9 @@ const icon = id => '<svg aria-hidden="true"><use href="#i-' + id + '"/></svg>';
 const marker = (name, color) => '<span class="marker" style="--series:' + color + '">' + name + '</span>';
 const shift = (d, n) => new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
 const system = matchMedia('(prefers-color-scheme: dark)');
+let updates = false;
+const palette = ['var(--accent)','var(--blue)','var(--violet)'];
+let versionColors = {};
 let today, offset = 0, report, preset = 'today', mode = 'visits', split = 'products', seq = 0;
 let plotInfo, hover = -1, lockTimer;
 const tabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('yh-stats-admin') : null;
@@ -65,8 +68,7 @@ function cards() {
     ['visitors','people','按浏览器去重'],
     ['view','eye','人均浏览 ' + (t.visitors ? (t.view / t.visitors).toFixed(1) + ' 次' : '—')],
     ['starters','user','发起率 ' + percent(t.starters, t.visitors)],
-    ['verified','shield','开始下载 ' + num(t.start) + ' 次'],
-    ['updated','refresh','新版启动次数']
+    ['verified','shield','开始下载 ' + num(t.start) + ' 次']
   ];
   $('overview').innerHTML = values.map(([key,symbol,note]) =>
     '<article class="metric" style="--series:' + colors[key] + '"><div class="metric-title">' + icon(symbol) + labels[key] +
@@ -81,7 +83,8 @@ function cards() {
 }
 
 const fileKeys = ['start','starters','verified','downloaders','failed','cancelled','bytes'];
-const allKeys = ['visitors','view',...fileKeys,'updated'];
+const webKeys = ['visitors','view',...fileKeys];
+const allKeys = [...webKeys,'updated'];
 const future = key => report.hourly && report.to === report.generated.slice(0,10) && key > report.generated.slice(11,16);
 const collected = key => !!report.since && (report.hourly ? report.from + 'T' + key.slice(0,2) >= report.since.slice(0,13)
   : key >= report.since.slice(0,10));
@@ -89,31 +92,69 @@ const allMissing = () => !report.since || report.to < report.since.slice(0,10);
 function table(caption, items, keys, time = false) {
   if (!items.length) return '<p class="empty">当前条件下暂无记录</p>';
   return '<table aria-label="' + caption + '明细"><thead><tr><th scope="col">' + caption + '</th>' +
-    keys.map(key => '<th scope="col">' + labels[key] + '</th>').join('') + '</tr></thead><tbody>' +
+    keys.map(key => '<th scope="col">' + (key === 'updated' ? '合计' : labels[key] || key) + '</th>').join('') + '</tr></thead><tbody>' +
     items.map(item => {
       let name = products[item.key] || item.key;
       if (time && !collected(item.key)) return '<tr><td>' + name + '</td><td class="missing" colspan="' + keys.length + '">未采集</td></tr>';
       if (time && !report.hourly) name = '<button data-day="' + item.key + '">' + name + '</button>';
       return '<tr><td>' + name + '</td>' + keys.map(key => '<td>' +
-        (key === 'bytes' ? bytes(item[key]) : num(item[key])) + '</td>').join('') + '</tr>';
+        (key === 'bytes' ? bytes(item[key]) : num(item[key] ?? 0)) + '</td>').join('') + '</tr>';
     }).join('') + '</tbody></table>';
 }
 function fileTable() {
-  $('files').innerHTML = table(split === 'products' ? '文件' : '版本', allMissing() ? [] : report[split], split === 'products' ? fileKeys : ['updated',...fileKeys]);
+  const items = split === 'products' ? report.products : report.releases.filter(row => row.visitors);
+  $('files').innerHTML = table(split === 'products' ? '文件' : '版本', allMissing() ? [] : items, fileKeys);
+}
+function updateRows() {
+  const target = $('target').value;
+  return report.timeline.map(row => ({
+    key: row.key,
+    updated: target ? row.updates?.[target] || 0 : row.updated,
+    ...row.updates
+  }));
+}
+function updateVersions() {
+  const selected = $('target').value;
+  if (!selected) return report.releases.filter(row => row.updated);
+  return [{ key:selected, updated:report.releases.find(row => row.key === selected)?.updated || 0 }];
+}
+function showUpdates() {
+  const rows = report.releases.filter(row => row.updated);
+  const previous = $('target').value;
+  if (previous && !rows.some(row => row.key === previous)) rows.push({key:previous,updated:0});
+  versionColors = Object.fromEntries(rows.map((row,i) => [row.key,palette[i % palette.length]]));
+  options('target', rows.map(row => [row.key,row.key]));
+  const target = $('target').value;
+  const count = report.total.updated;
+  const button = (tag, value) => {
+    const share = percent(value,count);
+    return '<button class="release" style="--series:' + (versionColors[tag] || 'var(--accent)') + '" data-target="' + tag + '" aria-pressed="' + (tag === target) + '">' +
+      '<span>' + (tag || '全部版本') + '</span><strong>' + num(value) + '</strong>' +
+      (tag ? '<span class="sub">' + share + '</span><i><b style="width:' + share + '"></b></i>' : '<span class="sub">次</span>') +
+      '</button>';
+  };
+  $('versions').innerHTML = count ? button('', count) + rows.map(row => button(row.key,row.updated)).join('') :
+    '<p class="empty">' + (allMissing() ? '未采集' : '所选时段暂无更新记录') + '</p>';
+  $('update-scope').textContent = target || '全部版本';
 }
 function render() {
-  const versions = new Set([report.version, ...report.versions].filter(Boolean));
-  options('version', Array.from(versions, v => [v,v]));
-  cards();
-  fileTable();
-  $('chart-title').textContent = report.hourly ? '分时趋势' : '每日趋势';
+  if (!updates) {
+    const versions = new Set([report.version, ...report.versions].filter(Boolean));
+    options('version', Array.from(versions, v => [v,v]));
+  }
+  if (updates) showUpdates();
+  else { cards(); fileTable(); }
+  $('chart-title').textContent = updates ? '更新完成趋势' : report.hourly ? '分时趋势' : '每日趋势';
   $('table-title').textContent = report.hourly ? '时段明细' : '每日明细';
   $('drill').textContent = report.hourly ? report.from + ' · 北京时间' : report.from + ' 至 ' + report.to;
   const start = report.since?.replace('T',' ');
   $('coverage').hidden = !start || report.from > report.since.slice(0,10);
   $('coverage').textContent = start ? '采集始于 ' + start + '，此前的时段没有记录。' : '';
   $('no-trend').textContent = allMissing() ? '未采集' : '这段时间还没有数据';
-  $('times').innerHTML = table(report.hourly ? '时间' : '日期', report.timeline.filter(row => !future(row.key)).reverse(), allKeys, true);
+  const timeline = updates ? updateRows() : report.timeline;
+  const tags = updates ? updateVersions().map(row => row.key) : [];
+  const keys = updates ? (tags.length === 1 ? tags : ['updated',...tags]) : webKeys;
+  $('times').innerHTML = table(report.hourly ? '时间' : '日期', timeline.filter(row => !future(row.key)).reverse(), keys, true);
   $('times').scrollTop = 0;
   $('since').textContent = report.since ? '开始统计于 ' + report.since.replace('T',' ') + '（北京时间）' : '统计尚未启用';
   $('results').hidden = false;
@@ -124,15 +165,20 @@ function draw() {
   closeTip();
   if (!report || $('results').hidden || $('app').hidden) return;
   const span = report.from === report.to ? report.to : report.from + ' — ' + report.to;
-  const keys = mode === 'visits' ? ['visitors','view','starters'] : mode === 'updates' ? ['updated'] : ['bytes'];
-  $('legend').innerHTML = keys.map(k => marker(labels[k], colors[k])).join('') + '<b>' + span + '</b>';
-  const svg = $('chart'), data = report.timeline;
+  const traffic = !updates && mode === 'traffic';
+  const tags = updates ? updateVersions().map(row => row.key) : [];
+  const compare = tags.length > 1 && tags.length <= palette.length;
+  const keys = updates ? (compare ? tags : ['updated']) : traffic ? ['bytes'] : ['visitors','view','starters'];
+  const series = updates ? { ...versionColors, updated:versionColors[tags[0]] || 'var(--accent)' } : colors;
+  $('legend').innerHTML = keys.map(k => marker(labels[k] || k, series[k])).join('') + '<b>' + span + '</b>';
+  const svg = $('chart'), data = updates ? updateRows() : report.timeline;
+  if (compare) for (const row of data) for (const key of keys) row[key] ??= 0;
   const w = svg.clientWidth, h = svg.clientHeight;
   if (!w) return;
   const max = Math.max(...data.flatMap(item => keys.map(key => item[key])));
   const scale = max > 4 ? 10 ** Math.max(0, Math.floor(Math.log10(max / 4))) : 1;
   const delta = Math.max(1, Math.ceil(max / 4 / scale)) * scale;
-  const left = mode === 'traffic' ? 65 : 39, right = 18, top = 14, bottom = h - 27;
+  const left = traffic ? 65 : 39, right = 18, top = 14, bottom = h - 27;
   const step = (w - left - right) / (data.length-1);
   const x = i => Math.round((left + i * step) * 10) / 10;
   const y = n => Math.round((bottom - (bottom-top) * n / (4 * delta)) * 10) / 10;
@@ -142,7 +188,7 @@ function draw() {
     '<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>';
   for (let i = 0; i <= 4; i++) {
     const n = delta * i;
-    const value = !max && i ? '' : mode === 'traffic' ? bytes(n) : n >= 10000 ? n / 10000 + '万' : num(n);
+    const value = !max && i ? '' : traffic ? bytes(n) : n >= 10000 ? n / 10000 + '万' : num(n);
     html += '<path class="grid" d="M' + left + ' ' + y(n) + 'H' + (w-right) + '"/><text text-anchor="end" x="' +
       (left-9) + '" y="' + (y(n)+4) + '">' + value + '</text>';
   }
@@ -154,29 +200,29 @@ function draw() {
   const active = data.filter(item => !future(item.key));
   const first = active.findIndex(item => collected(item.key));
   if (max) for (const key of keys) {
-    if (!report.total[key]) continue;
+    if (!updates && !report.total[key]) continue;
     const points = active.slice(first).map((item,i) => x(first+i) + ',' + y(item[key]));
-    if (key === keys[0]) html += '<path d="M' + x(first) + ',' + bottom + ' L' + points.join(' ') + ' L' + x(active.length-1) +
+    if (!compare && key === keys[0]) html += '<path d="M' + x(first) + ',' + bottom + ' L' + points.join(' ') + ' L' + x(active.length-1) +
       ',' + bottom + ' Z" fill="url(#fill)"/>';
-    html += '<polyline points="' + points.join(' ') + '" stroke="' + colors[key] + '" stroke-width="2.3" fill="none"/>';
+    html += '<polyline points="' + points.join(' ') + '" stroke="' + series[key] + '" stroke-width="2.3" fill="none"/>';
     for (let i = first; i < active.length; i++) {
       if (!active[i][key] || (points.length > 31 && i !== active.length - 1)) continue;
-      html += '<circle cx="' + x(i) + '" cy="' + y(active[i][key]) + '" r="3.5" fill="' + colors[key] + '" stroke="var(--panel)" stroke-width="1.5"/>';
+      html += '<circle cx="' + x(i) + '" cy="' + y(active[i][key]) + '" r="3.5" fill="' + series[key] + '" stroke="var(--panel)" stroke-width="1.5"/>';
     }
   }
   svg.innerHTML = html;
   $('no-trend').hidden = !!max;
-  plotInfo = { active, left, step, x, keys, w };
+  plotInfo = { active, left, step, x, keys, series, w };
 }
 function showTip(index) {
   if (!plotInfo || !report) return;
-  const { active, x, keys, w } = plotInfo;
+  const { active, x, keys, series, w } = plotInfo;
   hover = Math.max(0, Math.min(active.length-1,index));
   const item = active[hover];
   if (!item) return;
   const tip = $('tip');
   tip.innerHTML = '<b>' + (report.hourly ? report.to + ' ' : '') + item.key + '</b>' +
-    (collected(item.key) ? keys.map(key => '<div class="data-row">' + marker(labels[key], colors[key]) +
+    (collected(item.key) ? keys.map(key => '<div class="data-row">' + marker(labels[key] || key, series[key]) +
       '<b>' + (key === 'bytes' ? bytes(item[key]) : num(item[key])) + '</b></div>').join('') : '<div>未采集</div>');
   tip.hidden = $('cursor').hidden = false;
   const pos = x(hover);
@@ -201,6 +247,28 @@ $('plot').onkeydown = e => {
   showTip(hover + (e.key === 'ArrowRight' ? 1 : -1));
 };
 new ResizeObserver(draw).observe($('plot'));
+function setSection(isUpdates) {
+  updates = isUpdates;
+  select('sections','section',updates ? 'updates' : 'web');
+  $('results').classList.toggle('updates',updates);
+  for (const id of ['version','overview','outcomes','download-detail','mode']) $(id).hidden = updates;
+  for (const id of ['target','target-label','distribution','update-scope']) $(id).hidden = !updates;
+}
+$('sections').onclick = event => {
+  const tab = event.target.closest('[data-section]');
+  if (!tab || updates === (tab.dataset.section === 'updates')) return;
+  setSection(tab.dataset.section === 'updates');
+  if (!report || report.version || $('version').value || $('app').getAttribute('aria-busy') === 'true') load();
+  else render();
+};
+$('versions').onclick = event => {
+  const button = event.target.closest('[data-target]');
+  if (!button) return;
+  $('target').value = button.dataset.target;
+  render();
+  $('versions').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+};
+$('target').onchange = () => { if (report) render(); };
 $('mode').onclick = event => {
   if (!event.target.dataset.mode) return;
   mode = event.target.dataset.mode;
@@ -217,8 +285,19 @@ $('split').onclick = event => {
 function exportReport() {
   if (!report) return;
   const data = [['YoloHelper', '起始日期', '结束日期', '版本筛选', '导出数据截至（北京时间）', '开始采集（北京时间）'],
-    ['网页与热更新统计', report.from, report.to, report.version || '全部', report.generated.replace('T',' '), report.since?.replace('T',' ') || '未采集']];
-  for (const [name,rows,keys] of [
+    [updates ? '热更新统计' : '网页与热更新统计', report.from, report.to, (updates ? $('target').value : report.version) || '全部', report.generated.replace('T',' '), report.since?.replace('T',' ') || '未采集']];
+  if (updates) {
+    const rows = updateVersions();
+    const total = rows.reduce((sum,row) => sum + row.updated,0);
+    data.push([],['目标版本','热更新完成','占全部版本比例']);
+    for (const row of rows) data.push([row.key,row.updated,percent(row.updated,report.total.updated)]);
+    data.push(['合计',allMissing() ? '未采集' : total,percent(total,report.total.updated)]);
+    const columns = rows.length === 1 ? [] : rows.map(r => r.key);
+    data.push([],[report.hourly ? '小时' : '日期','完成次数',...columns]);
+    for (const row of updateRows().filter(x => !future(x.key))) {
+      data.push([row.key,...['updated',...columns].map(k => collected(row.key) ? row[k] ?? 0 : '未采集')]);
+    }
+  } else for (const [name,rows,keys] of [
     ['汇总',[{key:'合计',...report.total}],allKeys], [report.hourly ? '小时' : '日期',report.timeline.filter(x => !future(x.key)),allKeys],
     ['文件',report.products,fileKeys], ['版本',report.releases,allKeys]
   ]) {
@@ -232,7 +311,7 @@ function exportReport() {
   const url = URL.createObjectURL(new Blob(['\ufeff', csv], {type:'text/csv;charset=utf-8'}));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'YoloHelper-stats-' + report.from + '_' + report.to + '.csv';
+  a.download = (updates ? 'YoloHelper-updates-' : 'YoloHelper-stats-') + report.from + '_' + report.to + '.csv';
   document.body.append(a);
   a.click();
   a.remove();
@@ -275,8 +354,11 @@ function signIn(message = '') {
   clearTimeout(lockTimer);
   $('app').hidden = $('logout').hidden = $('results').hidden = $('waiting').hidden = true;
   report = plotInfo = null;
-  for (const id of ['overview','breakdown','files','times','chart','legend','tip','since','checked','coverage']) $(id).replaceChildren();
+  versionColors = {};
+  for (const id of ['overview','breakdown','files','times','chart','legend','tip','since','checked','coverage','versions','update-scope']) $(id).replaceChildren();
   options('version', []);
+  options('target', []);
+  setSection(false);
   $('login').hidden = false;
   $('key').value = '';
   reveal(false);
@@ -310,7 +392,7 @@ async function load(initial = false) {
   status('正在读取数据…','loading');
   try {
     if (!from || !to || from > to || to > today || shift(from,89) < to) throw new Error('range');
-    const data = await api({op:'report', from, to, version:$('version').value});
+    const data = await api({op:'report', from, to, version:updates ? '' : $('version').value});
     if (request !== seq) return;
     report = data;
     clearTimeout(lockTimer);

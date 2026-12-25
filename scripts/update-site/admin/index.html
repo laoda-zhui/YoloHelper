@@ -76,17 +76,23 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   </section>
   <section id="app" hidden>
     <div class="row heading">
-      <div><h1>访问、下载与更新</h1><div class="meta"><span id="status" role="status">正在读取数据…</span><span>北京时间</span></div></div>
+      <div><h1>数据概览</h1><div class="meta"><span id="status" role="status">正在读取数据…</span><span>北京时间</span></div></div>
       <div class="actions">
         <button id="refresh" class="outline" aria-label="刷新数据" title="刷新数据"><svg><use href="#i-refresh"/></svg></button>
         <button id="export" class="primary" disabled><svg><use href="#i-export"/></svg>导出 CSV</button>
       </div>
+    </div>
+    <div id="sections" role="group" aria-label="统计内容">
+      <button data-section="web" aria-pressed="true"><svg><use href="#i-people"/></svg>访问与下载</button>
+      <button data-section="updates" aria-pressed="false"><svg><use href="#i-refresh"/></svg>热更新</button>
     </div>
     <div class="row controls">
       <div class="segments" id="period" role="group" aria-label="选择时间范围">
         <button data-preset="today" aria-pressed="true">今天</button><button data-preset="yesterday">昨天</button><button data-preset="7">近 7 天</button><button data-preset="30">近 30 天</button><button data-preset="custom" aria-expanded="false" aria-controls="dates">自定义</button>
       </div>
       <div class="filters">
+        <label for="target" hidden id="target-label">目标版本</label>
+        <select id="target" hidden><option value="">全部版本</option></select>
         <select id="version" aria-label="软件版本"><option value="">全部版本</option></select>
       </div>
     </div>
@@ -100,9 +106,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div id="coverage" hidden></div>
       <div class="metrics" id="overview"></div>
       <div class="panes">
+        <section id="distribution" hidden>
+          <div class="row"><h2>目标版本分布</h2><span class="sub">完成次数 · 占比</span></div>
+          <div id="versions"></div>
+        </section>
         <section class="trend">
           <div class="row"><h2 id="chart-title">分时趋势</h2>
-            <div class="segments small" id="mode"><button data-mode="visits" aria-pressed="true">访问与下载</button><button data-mode="updates">热更新</button><button data-mode="traffic">已校验流量</button></div>
+            <div class="segments small" id="mode"><button data-mode="visits" aria-pressed="true">人数与次数</button><button data-mode="traffic">校验流量</button></div>
+            <span id="update-scope" class="tag" hidden></span>
           </div>
           <div id="legend" class="row"></div>
           <div id="plot" tabindex="0" role="group" aria-label="趋势图，可用左右键查看各时段数据">
@@ -111,20 +122,20 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
             <div class="empty" id="no-trend" hidden>这段时间还没有数据</div>
           </div>
         </section>
-        <section class="outcomes">
+        <section class="outcomes" id="outcomes">
           <div class="row"><h2>下载概况</h2><span class="tag">网页下载</span></div>
           <div id="breakdown"></div>
         </section>
       </div>
-      <div class="detail">
+      <div class="detail" id="download-detail">
         <section>
-          <div class="row"><h2>下载与更新明细</h2>
+          <div class="row"><h2>下载明细</h2>
             <div class="segments small" id="split"><button data-split="products" aria-pressed="true">按文件</button><button data-split="releases">按版本</button></div>
           </div>
           <div id="files" class="table"></div>
         </section>
       </div>
-      <section class="detail">
+      <section class="detail" id="time-detail">
         <div class="row"><h2 id="table-title">时段明细</h2><span id="drill" class="sub"></span></div>
         <div id="times" class="table"></div>
       </section>
@@ -133,7 +144,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <li>访客数按所选时段内有访问或下载记录的浏览器去重。随机标识每 30 天更新，换浏览器或清除缓存可能重复计数。不同时间段的独立人数不能直接相加。</li>
           <li>发起人数按点击下载的浏览器去重。校验通过表示分片和完整文件均已验证并交给浏览器保存，无法确认是否保存到磁盘或安装。GitHub 备用下载不计入统计。发起率为发起人数占独立访客的比例。</li>
           <li>流量按已校验文件的大小累计。分片重试、未完成的文件、页面资源和客户端热更新不计入，实际出站流量以 EdgeOne 控制台为准。</li>
-          <li>热更新完成从 v1.36.17 起统计。仅含匿名统计开启时，应用内更新后新版成功启动的记录，按接收时间和目标版本汇总。同一任务在查询范围内去重，不代表独立人数。安装包升级、手动解压、失败和回滚不计入。离线可能漏报。</li>
+          <li>热更新完成从 v1.36.17 起统计。仅含匿名统计开启时，应用内更新后新版成功启动的记录，按接收时间和升级后的目标版本汇总。占比为该版本完成次数除以所选时段全部版本的完成次数。同一任务在查询范围内去重，不代表独立人数。安装包升级、手动解压、失败和回滚不计入。离线可能漏报。</li>
           <li>网页数据只统计下载中心，排除已登录管理员、常见爬虫和自动测试。隐私设置、网络中断或直接关闭网页可能导致漏报，开始、完成及取消分别计入发生的时段。</li>
         </ul>
         <div class="row"><span id="since"></span><button id="check" class="outline"><svg><use href="#i-shield"/></svg>检查统计服务</button></div>

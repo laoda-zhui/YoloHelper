@@ -95,6 +95,7 @@ async function report(store, params, now, since, root = 'events/') {
       to > shiftDay(from, 89) || typeof version !== 'string' || (version && !versionPattern.test(version))) return null;
   const hourly = from === to;
   const total = group(), byTime = new Map(), byVersion = new Map(), byProduct = new Map();
+  const updatesByTime = new Map();
   const versions = new Set(), seen = new Set(), prefixes = new Set();
   for (const product of products) getGroup(byProduct, product);
   for (let day = from; day <= to; day = shiftDay(day, 1)) {
@@ -128,8 +129,14 @@ async function report(store, params, now, since, root = 'events/') {
         const unique = kind + '/' + id;
         if (seen.has(unique)) continue;
         seen.add(unique);
-        const bucket = byTime.get(hourly ? hour + ':00' : day);
+        const time = hourly ? hour + ':00' : day;
+        const bucket = byTime.get(time);
         if (!bucket) continue;
+        if (desktop) {
+          if (!updatesByTime.has(time)) updatesByTime.set(time, {});
+          const counts = updatesByTime.get(time);
+          counts[tag] = (counts[tag] || 0) + 1;
+        }
         const groups = [total, bucket, getGroup(byVersion, tag)];
         if (!desktop && kind !== 'view') groups.push(byProduct.get(product));
         for (const item of groups) item.add(kind, who, Number(size));
@@ -141,7 +148,8 @@ async function report(store, params, now, since, root = 'events/') {
   await Promise.all(Array.from(prefixes, list));
   return {
     from, to, version, hourly, since, generated: stamp.slice(0, 19), total: total.result(),
-    timeline: rows(byTime), products: rows(byProduct),
+    timeline: rows(byTime).map(row => ({ ...row, updates: updatesByTime.get(row.key) || {} })),
+    products: rows(byProduct),
     releases: rows(byVersion).sort((a,b) => b.key.localeCompare(a.key, 'en', { numeric: true })),
     versions: Array.from(versions).sort((a,b) => b.localeCompare(a, 'en', { numeric: true }))
   };

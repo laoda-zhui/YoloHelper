@@ -95,6 +95,8 @@ async function apiChecks(createHandler) {
   assert.equal(isolated.total.bytes,0);
   assert.equal(isolated.releases[0].updated,1);
   assert.equal(isolated.timeline[23].updated,1);
+  assert.deepEqual(isolated.timeline[23].updates,{[released.version]:1});
+  assert.deepEqual(isolated.timeline[0].updates,{});
   assert(![...entries.keys()].some(k=>k.includes(update.id)));
   assert.equal((await admin({...record(day),version:'v0.1.2'})).total.updated,0);
   const visitor = id();
@@ -164,7 +166,7 @@ async function apiChecks(createHandler) {
     handler = create(store,i<13 ? old : released);
     for (let j=0;j<18;j++) {
       now = end - (22-i)*86400000 - (17-j)*3600000;
-      if (i>=13) await call({op:'updated',id:id(),version});
+      for (let k=0; k<1+(i+j)%3; k++) await call({op:'updated',id:id(),version});
       const n = 1 + (i + 3*j + j*j) % 12;
       for (let k=0;k<n;k++) {
         const v = event('view',visitors[(i*13+j*9+k)%visitors.length],'');
@@ -238,7 +240,7 @@ async function browserChecks() {
     await page.fill('#key',key);
     await page.press('#key','Enter');
     await ready();
-    assert.equal(await page.locator('.metric').count(),5);
+    assert.equal(await page.locator('.metric').count(),4);
     assert.equal(await page.locator('#times tbody tr').count(),20);
     await page.hover('#plot');
     assert(await page.isVisible('#tip'));
@@ -248,8 +250,12 @@ async function browserChecks() {
     await page.locator('#plot').blur();
     await page.mouse.move(0,0);
     await shot('overview');
-    assert.equal(await page.textContent('.metric:last-child strong'),'18');
-    await page.click('[data-mode="updates"]');
+    assert(!await page.isVisible('#distribution'));
+    assert(!/热更新/.test(await page.textContent('#times')));
+    await page.click('[data-section="updates"]');
+    assert(!await page.isVisible('#overview'));
+    assert(!await page.isVisible('#download-detail'));
+    assert.equal(await page.textContent('.release:first-child strong'),'36');
     assert.match(await page.textContent('#legend'),/热更新完成/);
     assert(await page.locator('#chart circle').count()>0);
     await page.click('[data-preset="30"]');
@@ -257,6 +263,38 @@ async function browserChecks() {
     assert.equal(await page.locator('#times tbody tr').count(),30);
     assert.equal(await page.locator('#times .missing').count(),6);
     assert(await page.isVisible('#coverage'));
+    assert.equal(await page.locator('.release').count(),3);
+    assert.equal(await page.textContent('.release:first-child strong'),'828');
+    assert.equal(await page.locator('#times th').count(),4);
+    assert.equal(await page.locator('#chart polyline').count(),2);
+    assert.match(await page.textContent('#legend'),/v1.0.0/);
+    assert.equal(await page.locator('#times tbody tr:first-child td:last-child').textContent(),'0');
+    await shot('updates');
+    await page.click('[data-target="v1.0.0"]');
+    assert.equal(await page.inputValue('#target'),'v1.0.0');
+    assert.equal(await page.locator('#times th').count(),2);
+    assert.equal(await page.textContent('#times th:last-child'),'v1.0.0');
+    const [updatesCsv]=await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+    const updated=fs.readFileSync(await updatesCsv.path(),'utf8');
+    assert(updated.includes('"v1.0.0","468","56.5%"') && !updated.includes(released.version));
+    await updatesCsv.delete();
+    await page.click('[data-preset="today"]');
+    await ready();
+    assert.equal(await page.inputValue('#target'),'v1.0.0');
+    assert(await page.isVisible('#no-trend'));
+    await page.selectOption('#target','');
+    assert(!await page.isVisible('#no-trend'));
+    await page.click('[data-preset="30"]');
+    await ready();
+    await page.click('#theme');
+    await shot('updates-dark');
+    for(const width of [1024,875,820,680,480,390,365,320]) {
+      await fit(width);
+      if(width===390) await shot('updates-mobile');
+    }
+    await fit(1320);
+    await page.click('#theme');
+    await page.click('[data-section="web"]');
     await page.click('[data-split="releases"]');
     assert.equal(await page.locator('#files tbody tr').count(),2);
     await page.click('[data-mode="traffic"]');
