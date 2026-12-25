@@ -34,10 +34,19 @@ function Get-UpdateDeltaAssets($Manifest, [string]$Version) {
     }
 }
 
+function Invoke-DeltaRead([string]$Cli, [string[]]$Arguments) {
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $result = & $Cli @Arguments 2>&1
+        if ($LASTEXITCODE -eq 0) { return ($result -join "
+") }
+        if ($attempt -lt 3) { Start-Sleep -Seconds (2 * $attempt) }
+    }
+    throw "GitHub release $($Arguments[1]) failed after three attempts."
+}
+
 # Fetch only public stable releases. The local cache is optional and never the authority for online builds.
 function Get-RecentDeltaTags([string]$Cli, [string]$Target) {
-    $list = & $Cli release list --repo laoda-zhui/YoloHelper --exclude-drafts --exclude-pre-releases --limit 30 --json tagName
-    if ($LASTEXITCODE) { throw 'Cannot determine recent GitHub versions.' }
+    $list = Invoke-DeltaRead $Cli @('release','list','--repo','laoda-zhui/YoloHelper','--exclude-drafts','--exclude-pre-releases','--limit','30','--json','tagName')
     ($list | ConvertFrom-Json).tagName | Where-Object {
         $_ -cmatch "^v$deltaVersionPattern$" -and [version]$_.Substring(1) -ge [version]'1.20.0' -and
         [version]$_.Substring(1) -lt [version]$Target.Substring(1)
@@ -47,8 +56,7 @@ function Get-RecentDeltaTags([string]$Cli, [string]$Target) {
 function Restore-DeltaBase([string]$Cli, [string]$Root, [string]$Tag) {
     if ($Tag -cnotmatch "^v$deltaVersionPattern$") { throw 'Invalid base tag.' }
     $name = "YoloHelper-$($Tag.Substring(1))-win-x64.zip"
-    $data = & $Cli release view $Tag --repo laoda-zhui/YoloHelper --json tagName,isDraft,isPrerelease,assets
-    if ($LASTEXITCODE) { throw "Cannot read GitHub $Tag." }
+    $data = Invoke-DeltaRead $Cli @('release','view',$Tag,'--repo','laoda-zhui/YoloHelper','--json','tagName,isDraft,isPrerelease,assets')
     $public = $data | ConvertFrom-Json
     $file = @($public.assets | Where-Object name -CEQ $name)
     if ($public.tagName -cne $Tag -or $public.isDraft -ne $false -or $public.isPrerelease -ne $false -or
@@ -61,8 +69,8 @@ function Restore-DeltaBase([string]$Cli, [string]$Root, [string]$Tag) {
         Write-Host "Restoring $name from GitHub"
         $temp = "$path.$([guid]::NewGuid().ToString('N')).partial"
         try {
-            & $Cli release download $Tag --repo laoda-zhui/YoloHelper --pattern $name --output $temp
-            if ($LASTEXITCODE -or (Get-Item -LiteralPath $temp).Length -ne $asset.size -or
+            Invoke-DeltaRead $Cli @('release','download',$Tag,'--repo','laoda-zhui/YoloHelper','--pattern',$name,'--output',$temp,'--clobber') | Out-Null
+            if ((Get-Item -LiteralPath $temp).Length -ne $asset.size -or
                 (Get-FileHash -LiteralPath $temp).Hash -ine $asset.sha256) { throw "Download failed verification for $Tag." }
             [IO.File]::Move($temp,$path)
         } finally { [IO.File]::Delete($temp) }
