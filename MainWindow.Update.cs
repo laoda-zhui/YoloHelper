@@ -10,6 +10,44 @@ namespace YoloStudio;
 public partial class MainWindow
 {
     private CancellationTokenSource? updateCheck;
+    private string? pendingUpdateId;
+    private CancellationTokenSource? statsRequest;
+
+    internal void UpdateCompleted(string id)
+    {
+        if (windowClosed || settings.ShareUpdateSuccess == false) return;
+        pendingUpdateId = id;
+        if (settings.ShareUpdateSuccess == true) SendUpdateSuccess();
+        else UpdateConsent.Visibility = Visibility.Visible;
+    }
+
+    private void DeclineUpdateStats(object sender, RoutedEventArgs e) => SetUpdateSharing(false);
+    private void AcceptUpdateStats(object sender, RoutedEventArgs e) => SetUpdateSharing(true);
+    private void ShareUpdates_Click(object sender, RoutedEventArgs e) => SetUpdateSharing(ShareUpdates.IsChecked == true);
+
+    private void SetUpdateSharing(bool enabled)
+    {
+        UpdateConsent.Visibility = Visibility.Collapsed;
+        ShareUpdates.IsChecked = settings.ShareUpdateSuccess = enabled;
+        SaveSettings();
+        if (enabled) SendUpdateSuccess();
+        else
+        {
+            pendingUpdateId = null;
+            statsRequest?.Cancel();
+        }
+    }
+
+    private async void SendUpdateSuccess()
+    {
+        if (pendingUpdateId is not { } id) return;
+        pendingUpdateId = null;
+        using var cancellation = new CancellationTokenSource();
+        statsRequest = cancellation;
+        try { await UpdateStats.SendAsync(id, cancellation.Token); }
+        finally { statsRequest = null; }
+    }
+
     private UpdateRelease? pendingUpdate;
     private bool updateDialogOpen;
     private bool windowClosed;

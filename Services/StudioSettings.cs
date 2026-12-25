@@ -14,6 +14,7 @@ internal sealed class StudioSettings
     public string? ExistingPython { get; set; }
     public Dictionary<string, int> HistoryRetention { get; set; } = [];
     internal int Days(string root) => HistoryRetention.GetValueOrDefault(root) switch { 7 => 7, 30 => 30, _ => 0 };
+    public bool? ShareUpdateSuccess { get; set; }
     public int Theme { get; set; }
     public bool Welcomed { get; set; } = true;
     public bool ForceCpu { get; set; }

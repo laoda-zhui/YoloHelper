@@ -349,6 +349,25 @@ internal static class UpdateInstaller
         Path.GetFileName(path) is { Length: > 32 } name && name.StartsWith(JobPrefix, StringComparison.Ordinal) &&
         Guid.TryParseExact(name[JobPrefix.Length..], "N", out _);
 
+    internal static string? CompletedUpdateId(string job, string result, string? executable)
+    {
+        try
+        {
+            if (result != "updated" || !IsJobDirectory(job) || executable is null ||
+                !File.Exists(Path.Combine(job, "completed"))) return null;
+            var plan = ReadPlan(job);
+            if (!string.Equals(executable, Path.Combine(plan.InstallDirectory, ProductFile), StringComparison.OrdinalIgnoreCase) ||
+                !Version.TryParse(plan.CurrentVersion, out var previous)) return null;
+            var version = ReadVersion(executable);
+            if (version <= previous || version.ToString(3) != UpdateService.CurrentVersion.ToString()) return null;
+            foreach (var name in new[] { ProductFile, "YoloHelper.dll" })
+                if (plan.Files.Single(f => f.Name == name).Sha256 != HashFile(Path.Combine(plan.InstallDirectory, name)))
+                    return null;
+            return Path.GetFileName(job)[JobPrefix.Length..].ToLowerInvariant();
+        }
+        catch (Exception) { return null; } // Statistics must never interfere with startup or cleanup.
+    }
+
     internal static async Task CleanCompletedJobAsync(string job)
     {
         if (!IsJobDirectory(job)) return;

@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.36.17",
+    "notes": "热更新成功并启动新版后，可自愿分享匿名更新结果，帮助确认更新是否顺利。仅发送新版版本号和本次更新的随机编号，可在「设置 → 更新」中随时关闭。",
+    "notes_en": "After a successful in-app update, you can opt in to share the new version and a random ID unique to that update. You can turn this off at any time in Settings → Updates."
+  },
+  {
     "version": "v1.36.16",
     "notes": "新建本地训练或读取模型类别时，如果 Python 在启动阶段无提示地以代码 5 退出，软件会自动重试一次。已开始的训练和断点续训不会重复启动。训练日志会记录进程退出码和最后执行阶段。窗口实时识别读取类别失败时，可直接点击「重新读取类别」。减少本地训练和实时识别启动时的联网检查。",
     "notes_en": "When starting a new local training run or reading model classes, YoloHelper retries once if Python exits silently with code 5 during startup. Training already in progress and resumed runs are never restarted automatically. Training logs now show the exit code and last reported stage on failure. In Live window, select Retry reading classes if loading fails. Local training and live prediction also perform fewer network checks at startup."

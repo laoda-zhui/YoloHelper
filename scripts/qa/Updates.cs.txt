@@ -52,6 +52,7 @@ static class Tests
             await StageTests();
             if (bool.Parse(args[7])) await PreviousClients(bool.Parse(args[5]),bool.Parse(args[6]));
             await Rollback();
+            if (baseTags.Length > 0) await UpdateReports();
             if (bool.Parse(args[5])) await NetworkTests(bool.Parse(args[6]));
         }).GetAwaiter().GetResult();
         Assert(!Directory.EnumerateDirectories(root, "YoloHelper-update-*").Any(), "staging cleanup");
@@ -214,6 +215,13 @@ static class Tests
                 pos.X >= end.X && pos.Y+button.ActualHeight <= size.Height - 23, "download address and button fit");
             SaveImage(page, $"download-settings-{lang}-{theme}-{size.Width}");
         }
+        var preferences = (StudioSettings)typeof(MainWindow).GetField("settings",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
+        preferences.ShareUpdateSuccess = false;
+        window.UpdateCompleted(Guid.NewGuid().ToString("N"));
+        Assert(window.UpdateConsent.Visibility == Visibility.Collapsed, "declined sharing stays silent");
+        preferences.ShareUpdateSuccess = null;
+        window.UpdateCompleted(Guid.NewGuid().ToString("N"));
+        Assert(window.UpdateConsent.Visibility == Visibility.Visible, "first update offers consent");
         window.Close();
     }
 
@@ -396,6 +404,53 @@ static class Tests
             await Reject<InvalidDataException>(()=>UpdateService.StageArchiveAsync(zip,root,target,None),"unsafe entry");
         }
         Console.WriteLine("Staging: full hash, retries, 12 cancellation races, invalid paths.");
+    }
+
+    sealed class CaptureUpdate : HttpMessageHandler
+    {
+        public string? Payload;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.Method == HttpMethod.Post && request.RequestUri?.AbsoluteUri == "https://update.huchengrui.me/api/stats" &&
+                request.Headers.GetValues("X-YH-Stats").Single() == "1")
+                Payload = await request.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(NoContent);
+        }
+    }
+
+    static async Task UpdateReports()
+    {
+        var install = Install(current);
+        var exe = Path.Combine(install,"YoloHelper.exe");
+        var id = Guid.NewGuid().ToString("N");
+        var job = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"YoloHelper-install-" + id)).FullName;
+        string[] names = ["YoloHelper.exe","YoloHelper.dll","YoloHelper.deps.json","coreclr.dll"];
+        var files = names.Select(name=>new {Name=name,Sha256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(install,name))))}).ToArray();
+        void Plan(string previous) => File.WriteAllText(Path.Combine(job,"plan.json"),JsonSerializer.Serialize(new {
+            InstallDirectory=install, ProcessId=1, ProcessStartUtc=0L, CurrentVersion=previous, Files=files }));
+        Plan("1.0.0.0");
+        Assert(UpdateInstaller.CompletedUpdateId(job,"updated",exe)==null,"no completion marker");
+        File.WriteAllText(Path.Combine(job,"completed"),"");
+        Assert(UpdateInstaller.CompletedUpdateId(job,"failed",exe)==null,"rollback not counted");
+        Assert(UpdateInstaller.CompletedUpdateId(job,"updated",exe)==id,"confirmed installed update");
+        Plan(current+".0");
+        Assert(UpdateInstaller.CompletedUpdateId(job,"updated",exe)==null,"same version not counted");
+        files[1]=new {Name=names[1],Sha256=new string('0',64)};
+        Plan("1.0.0.0");
+        Assert(UpdateInstaller.CompletedUpdateId(job,"updated",exe)==null,"wrong binary not counted");
+        await UpdateInstaller.CleanCompletedJobAsync(job);
+        Assert(!Directory.Exists(job),"job cleaned");
+        var capture = new CaptureUpdate();
+        await UpdateStats.SendAsync(id,None,capture);
+        using var json = JsonDocument.Parse(capture.Payload!);
+        var p = json.RootElement;
+        Assert(p.EnumerateObject().Count()==3 && p.GetProperty("id").GetString()==id &&
+            p.GetProperty("op").GetString()=="updated" && p.GetProperty("version").GetString()=="v"+current,"minimal payload");
+        var cancelled = new CaptureUpdate();
+        await UpdateStats.SendAsync(id,new CancellationToken(true),cancelled);
+        Assert(cancelled.Payload==null,"cancelled reporting");
+        await UpdateStats.SendAsync(id,None,new Route(_=>throw new HttpRequestException("offline")));
+        Console.WriteLine("Update completion, anonymous reporting, cancellation and offline startup verified.");
     }
 
     static async Task Rollback()

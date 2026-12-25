@@ -123,9 +123,12 @@ public partial class App : Application
         if (e.Args is [UpdateInstaller.RestartArgument, var job, var result])
         {
             SuppressAutomaticUpdateCheck = result == "failed";
-            _ = Dispatcher.InvokeAsync(() =>
+            _ = Dispatcher.InvokeAsync(async () =>
             {
-                if (MainWindow?.IsLoaded == true) _ = Task.Run(() => UpdateInstaller.CleanCompletedJobAsync(job));
+                if (MainWindow is not YoloStudio.MainWindow { IsLoaded: true } window) return;
+                var id = await Task.Run(() => UpdateInstaller.CompletedUpdateId(job, result, Environment.ProcessPath));
+                _ = Task.Run(() => UpdateInstaller.CleanCompletedJobAsync(job));
+                if (id != null && window.IsLoaded) window.UpdateCompleted(id);
             }, DispatcherPriority.ApplicationIdle);
         }
 

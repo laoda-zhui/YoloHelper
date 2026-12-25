@@ -2,9 +2,9 @@
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 const products = { installer:'安装包', portable:'便携版' };
-const labels = { view:'浏览次数', visitors:'独立访客', start:'开始下载', verified:'校验通过',
+const labels = { updated:'热更新完成', view:'浏览次数', visitors:'独立访客', start:'开始下载', verified:'校验通过',
   starters:'发起人数', downloaders:'校验人数', failed:'失败', cancelled:'取消', bytes:'已校验流量' };
-const colors = { view:'var(--blue)', visitors:'var(--accent)', starters:'var(--violet)', downloaders:'var(--violet)', bytes:'var(--accent)', verified:'var(--accent)' };
+const colors = { updated:'var(--blue)', view:'var(--blue)', visitors:'var(--accent)', starters:'var(--violet)', downloaders:'var(--violet)', bytes:'var(--accent)', verified:'var(--accent)' };
 const num = n => n.toLocaleString('zh-CN');
 const percent = (part, whole) => whole ? Number((part * 100 / whole).toFixed(1)) + '%' : '—';
 const units = ['B','KiB','MiB','GiB','TiB'];
@@ -65,7 +65,8 @@ function cards() {
     ['visitors','people','按浏览器去重'],
     ['view','eye','人均浏览 ' + (t.visitors ? (t.view / t.visitors).toFixed(1) + ' 次' : '—')],
     ['starters','user','发起率 ' + percent(t.starters, t.visitors)],
-    ['verified','shield','开始下载 ' + num(t.start) + ' 次']
+    ['verified','shield','开始下载 ' + num(t.start) + ' 次'],
+    ['updated','refresh','新版启动次数']
   ];
   $('overview').innerHTML = values.map(([key,symbol,note]) =>
     '<article class="metric" style="--series:' + colors[key] + '"><div class="metric-title">' + icon(symbol) + labels[key] +
@@ -80,7 +81,7 @@ function cards() {
 }
 
 const fileKeys = ['start','starters','verified','downloaders','failed','cancelled','bytes'];
-const allKeys = ['visitors','view',...fileKeys];
+const allKeys = ['visitors','view',...fileKeys,'updated'];
 const future = key => report.hourly && report.to === report.generated.slice(0,10) && key > report.generated.slice(11,16);
 const collected = key => !!report.since && (report.hourly ? report.from + 'T' + key.slice(0,2) >= report.since.slice(0,13)
   : key >= report.since.slice(0,10));
@@ -98,7 +99,7 @@ function table(caption, items, keys, time = false) {
     }).join('') + '</tbody></table>';
 }
 function fileTable() {
-  $('files').innerHTML = table(split === 'products' ? '文件' : '版本', allMissing() ? [] : report[split], fileKeys);
+  $('files').innerHTML = table(split === 'products' ? '文件' : '版本', allMissing() ? [] : report[split], split === 'products' ? fileKeys : ['updated',...fileKeys]);
 }
 function render() {
   const versions = new Set([report.version, ...report.versions].filter(Boolean));
@@ -123,7 +124,7 @@ function draw() {
   closeTip();
   if (!report || $('results').hidden || $('app').hidden) return;
   const span = report.from === report.to ? report.to : report.from + ' — ' + report.to;
-  const keys = mode === 'visits' ? ['visitors','view','starters'] : ['bytes'];
+  const keys = mode === 'visits' ? ['visitors','view','starters'] : mode === 'updates' ? ['updated'] : ['bytes'];
   $('legend').innerHTML = keys.map(k => marker(labels[k], colors[k])).join('') + '<b>' + span + '</b>';
   const svg = $('chart'), data = report.timeline;
   const w = svg.clientWidth, h = svg.clientHeight;
@@ -216,7 +217,7 @@ $('split').onclick = event => {
 function exportReport() {
   if (!report) return;
   const data = [['YoloHelper', '起始日期', '结束日期', '版本筛选', '导出数据截至（北京时间）', '开始采集（北京时间）'],
-    ['网页统计', report.from, report.to, report.version || '全部', report.generated.replace('T',' '), report.since?.replace('T',' ') || '未采集']];
+    ['网页与热更新统计', report.from, report.to, report.version || '全部', report.generated.replace('T',' '), report.since?.replace('T',' ') || '未采集']];
   for (const [name,rows,keys] of [
     ['汇总',[{key:'合计',...report.total}],allKeys], [report.hourly ? '小时' : '日期',report.timeline.filter(x => !future(x.key)),allKeys],
     ['文件',report.products,fileKeys], ['版本',report.releases,allKeys]

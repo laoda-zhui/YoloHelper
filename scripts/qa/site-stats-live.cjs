@@ -43,7 +43,7 @@ let step = 'start';
     const cookies = await ctx.cookies(origin);
     const c = cookies.find(x=>x.name==='__Host-yh-stats');
     assert(c?.secure && c?.httpOnly && c?.sameSite==='Strict');
-    assert.equal(await page.locator('.metric').count(),4);
+    assert.equal(await page.locator('.metric').count(),5);
     assert(!await page.evaluate(()=>Object.keys(sessionStorage).some(k=>k.includes('token'))));
     if(shots) await page.screenshot({path:path.join(shots,'live-admin.png'),fullPage:true});
     const ready=()=>page.waitForSelector('#app[aria-busy=false] #results:visible');

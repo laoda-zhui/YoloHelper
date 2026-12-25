@@ -91,7 +91,7 @@ nav a svg{width:15px;height:15px}
 .panes>section,.detail{padding:24px 0}
 .panes>section+section{padding-left:28px;border-left:1px solid var(--line)}
 
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:21px 0}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:21px 0}
 .metric{padding:0 22px;position:relative;overflow:hidden}
 .metric:first-child{padding-left:0}
 .metric+.metric{border-left:1px solid var(--line)}
@@ -162,6 +162,7 @@ details[open] summary svg:last-child{transform:rotate(90deg)}
 }
 @media(max-width:865px){
   .wrap{width:92%}.panes{grid-template-columns:minmax(0,1fr);gap:0}.metrics{grid-template-columns:1fr 1fr;row-gap:22px}
+  .metric:last-child{grid-column:1/-1}.metric:last-child .spark{width:24%}
   .metric:nth-child(odd){padding-left:0;border-left:none}
   .panes>section+section{border-left:none;padding-left:0;border-top:1px solid var(--line)}
   #breakdown .data-row{min-height:30px}
@@ -198,7 +199,7 @@ details[open] summary svg:last-child{transform:rotate(90deg)}
   .metric{padding-inline:11px}
   .wrap{width:93%}
   .metric .spark{display:none}.small button{font-size:11px;padding:6px}
-  .trend .row{gap:6px}.row{gap:8px}
+  .trend .row{gap:6px;flex-wrap:wrap}.row{gap:8px}
   #period button{font-size:11.5px}.subtitle,.divider{display:none}
   .meta{flex-wrap:wrap}.meta span+span:before{margin-right:5px}
   .meta span{white-space:nowrap}

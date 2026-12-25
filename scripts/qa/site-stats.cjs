@@ -79,6 +79,24 @@ async function apiChecks(createHandler) {
   for (const headers of [{cookie},{dnt:'1'},{'sec-gpc':'1'},{'user-agent':'HeadlessChrome'}])
     assert.equal((await call(event(),headers)).status,204);
   assert.equal((await admin(record(day))).total.visitors,0);
+  const update = {op:'updated',id:id(),version:released.version};
+  const desktop = {'user-agent':'YoloHelper/1.36.17'};
+  assert.equal((await call({...update,version:'v0.1.2'},desktop)).status,409);
+  assert.equal((await call({...update,visitor:id()},desktop)).status,400);
+  assert.equal((await call({...update,id:'bad'},desktop)).status,400);
+  assert.equal((await call({...event(),kind:'updated'})).status,400);
+  await call(update,{dnt:'1'});
+  assert.equal((await admin(record(day))).total.updated,0);
+  const resultsDesktop = await Promise.all(Array.from({length:64},()=>call(update,desktop)));
+  assert(resultsDesktop.every(r=>r.status===204));
+  const isolated = await admin(record(day));
+  assert.equal(isolated.total.updated,1);
+  assert.equal(isolated.total.visitors,0);
+  assert.equal(isolated.total.bytes,0);
+  assert.equal(isolated.releases[0].updated,1);
+  assert.equal(isolated.timeline[23].updated,1);
+  assert(![...entries.keys()].some(k=>k.includes(update.id)));
+  assert.equal((await admin({...record(day),version:'v0.1.2'})).total.updated,0);
   const visitor = id();
   const first = event('view',visitor);
   await Promise.all(Array.from({length:24},()=>call(first)));
@@ -146,6 +164,7 @@ async function apiChecks(createHandler) {
     handler = create(store,i<13 ? old : released);
     for (let j=0;j<18;j++) {
       now = end - (22-i)*86400000 - (17-j)*3600000;
+      if (i>=13) await call({op:'updated',id:id(),version});
       const n = 1 + (i + 3*j + j*j) % 12;
       for (let k=0;k<n;k++) {
         const v = event('view',visitors[(i*13+j*9+k)%visitors.length],'');
@@ -219,7 +238,7 @@ async function browserChecks() {
     await page.fill('#key',key);
     await page.press('#key','Enter');
     await ready();
-    assert.equal(await page.locator('.metric').count(),4);
+    assert.equal(await page.locator('.metric').count(),5);
     assert.equal(await page.locator('#times tbody tr').count(),20);
     await page.hover('#plot');
     assert(await page.isVisible('#tip'));
@@ -229,6 +248,10 @@ async function browserChecks() {
     await page.locator('#plot').blur();
     await page.mouse.move(0,0);
     await shot('overview');
+    assert.equal(await page.textContent('.metric:last-child strong'),'18');
+    await page.click('[data-mode="updates"]');
+    assert.match(await page.textContent('#legend'),/热更新完成/);
+    assert(await page.locator('#chart circle').count()>0);
     await page.click('[data-preset="30"]');
     await ready();
     assert.equal(await page.locator('#times tbody tr').count(),30);
@@ -254,6 +277,7 @@ async function browserChecks() {
     assert(csv.startsWith('\ufeff'));
     assert(!csv.includes('来源') && csv.includes('v1.0.0') && !csv.includes(released.version));
     assert(csv.includes('未采集') && csv.includes('2026-11-23 00:00:00'));
+    assert(csv.includes('热更新完成'));
     assert(!csv.includes(key));
     await download.delete();
     await page.click('[data-day="2026-12-01"]');

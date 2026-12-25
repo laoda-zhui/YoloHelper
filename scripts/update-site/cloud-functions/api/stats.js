@@ -58,13 +58,23 @@ function eventKey(body, now, mac, current) {
   return at.slice(0, 10) + '/' + [at.slice(11, 13), kind, who, event, version, product || 'page', bytes].join('_');
 }
 
+function updateKey(body, now, mac, current) {
+  const { id, version } = body;
+  if (Object.keys(body).length !== 3 || typeof id !== 'string' || !idPattern.test(id) ||
+      version !== current.version) return null;
+  const at = chinaTime(now);
+  const event = mac('updated/' + version + '/' + id).slice(0, 24);
+  return at.slice(0, 10) + '/' + [at.slice(11, 13), 'updated', '-', event, version, 'desktop', 0].join('_');
+}
+
 function group() {
   const visitors = new Set(), downloaders = new Set(), starters = new Set();
-  const totals = { view: 0, start: 0, verified: 0, failed: 0, cancelled: 0, bytes: 0 };
+  const totals = { updated: 0, view: 0, start: 0, verified: 0, failed: 0, cancelled: 0, bytes: 0 };
   return {
     add(kind, who, bytes) {
-      visitors.add(who);
       totals[kind]++;
+      if (kind === 'updated') return;
+      visitors.add(who);
       if (kind === 'start') starters.add(who);
       if (kind === 'verified') { downloaders.add(who); totals.bytes += bytes; }
     },
@@ -109,9 +119,10 @@ async function report(store, params, now, since, root = 'events/') {
         if (parts.length !== 7 && parts.length !== 8) continue;
         const [hour, kind, who, id, tag, product] = parts;
         const size = parts[parts.length - 1];
-        if (!kinds.includes(kind) || !versionPattern.test(tag) ||
+        const desktop = kind === 'updated';
+        if ((!desktop && !kinds.includes(kind)) || !versionPattern.test(tag) ||
             !/^(?:[01]\d|2[0-3])$/.test(hour) || !/^\d{1,9}$/.test(size) ||
-            (kind === 'view' ? product !== 'page' : !products.includes(product))) continue;
+            (desktop ? product !== 'desktop' : kind === 'view' ? product !== 'page' : !products.includes(product))) continue;
         versions.add(tag);
         if (version && version !== tag) continue;
         const unique = kind + '/' + id;
@@ -120,7 +131,7 @@ async function report(store, params, now, since, root = 'events/') {
         const bucket = byTime.get(hourly ? hour + ':00' : day);
         if (!bucket) continue;
         const groups = [total, bucket, getGroup(byVersion, tag)];
-        if (kind !== 'view') groups.push(byProduct.get(product));
+        if (!desktop && kind !== 'view') groups.push(byProduct.get(product));
         for (const item of groups) item.add(kind, who, Number(size));
       }
       if (batch.cursor && cursor === batch.cursor) throw new Error('invalid paging');
@@ -147,6 +158,7 @@ async function checkStorage(store, now, mac, current) {
     { ...sample, kind: 'start' },
     sample
   ].map(event => root + eventKey(event, now, mac, current));
+  keys.push(root + updateKey({ op: 'updated', version: current.version, id: sample.id }, now, mac, current));
   const written = [];
   try {
     for (const key of keys) {
@@ -156,7 +168,7 @@ async function checkStorage(store, now, mac, current) {
     const data = await report(store, { from: day, to: day }, now, day, root);
     const t = data.total;
     if (t.visitors !== 1 || t.view !== 1 || t.start !== 1 || t.downloaders !== 1 || t.verified !== 1 ||
-        t.bytes !== current.installer) throw new Error('storage check');
+        t.updated !== 1 || t.bytes !== current.installer) throw new Error('storage check');
   } finally { await Promise.all(written.map(key => store.delete(key))); }
 }
 
@@ -181,13 +193,13 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
       const mac = text => createHmac('sha256', digest).update(text).digest('hex');
       const token = (request.headers.get('cookie') || '').split(/;\s*/).find(s => s.startsWith(cookie + '='))?.slice(cookie.length + 1);
       const session = /^[a-f0-9]{64}$/.test(token || '') ? 'sessions/' + mac('session/' + token) : null;
-      if (!session && !['event','login','logout'].includes(body.op)) return error('login', 401);
-      if (body.op === 'event') {
-        // No automatic QA, privacy opt-outs, bots or administrator activity in public totals.
+      const desktop = body.op === 'updated';
+      if (desktop || body.op === 'event') {
         if (session || request.headers.get('dnt') === '1' || request.headers.get('sec-gpc') === '1' ||
-            /bot\b|crawler|spider|headless|lighthouse|yolohelper\//i.test(request.headers.get('user-agent') || ''))
+            (!desktop && /bot\b|crawler|spider|headless|lighthouse|yolohelper\//i.test(request.headers.get('user-agent') || '')))
           return new Response(null, { status: 204 });
-        const key = eventKey(body, now, mac, current);
+        if (desktop && body.version !== current.version) return error('version', 409);
+        const key = (desktop ? updateKey : eventKey)(body, now, mac, current);
         if (!key) return error('input');
         const store = openStore();
         enabledSince ||= await store.get('config/since', strong);
@@ -195,6 +207,7 @@ export function createHandler(openStore, getDigest, current, clock = Date.now) {
         await store.set('events/' + key, '1', privateWrite);
         return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
       }
+      if (!session && !['login','logout'].includes(body.op)) return error('login', 401);
       if (body.op === 'login') {
         const secret = typeof body.key === 'string' ? body.key : '';
         const hash = createHash('sha256').update(secret).digest();

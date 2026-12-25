@@ -1411,6 +1411,14 @@
                                         </Border>
                                     </StackPanel>
                                 </Border>
+                                <Border Style="{StaticResource SettingsRow}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="ShareUpdates" Click="ShareUpdates_Click"
+                                                  Content="{l:Text Zh='匿名分享热更新成功记录', En='Share successful updates anonymously'}" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                   Text="{l:Text Zh='仅在热更新后成功启动时向更新站发送新版版本号和本次更新的随机编号。', En='Only after a successful update, send the new version and a random ID for that update to the update site.'}" />
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                             <StackPanel x:Name="AboutSettings" Visibility="Collapsed">
                                 <TextBlock Text="{l:Text Zh='关于', En='About'}" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,18" />
@@ -1474,7 +1482,23 @@
                 </Border>
             </Grid>
 
-            <TextBlock x:Name="StatusLine" Grid.Row="2" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,9,0,0"
+            <StackPanel Grid.Row="2">
+                <Border x:Name="UpdateConsent" Visibility="Collapsed" Margin="0,8,0,0" Padding="12,8"
+                        Background="{DynamicResource SuccessSurface}" BorderBrush="{DynamicResource SuccessRule}" BorderThickness="1" CornerRadius="8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{l:Text Zh='不分享', En='No thanks'}" Click="DeclineUpdateStats" Margin="12,0,8,0" />
+                            <Button Content="{l:Text Zh='同意分享', En='Allow sharing'}" Click="AcceptUpdateStats" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{l:Text Zh='更新成功。愿意匿名分享本次及以后的热更新结果吗？', En='Update complete. Share this and future successful updates anonymously?'}"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource SuccessInk}" TextWrapping="Wrap" />
+                            <TextBlock Text="{l:Text Zh='只向更新站发送新版版本号和单次随机编号。可在「设置 → 更新」中关闭。', En='Only the new version and a one-time random ID go to the update site. Change in Settings → Updates.'}"
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            <TextBlock x:Name="StatusLine" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,9,0,0"
                        MaxHeight="48" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -1484,6 +1508,7 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+            </StackPanel>
             <Border x:Name="SuccessToast" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center"
                     MaxWidth="360" Padding="12,9" Visibility="Collapsed" IsHitTestVisible="False"
                     Background="{DynamicResource SuccessSurface}" BorderBrush="{DynamicResource SuccessRule}" BorderThickness="1" CornerRadius="8" Panel.ZIndex="1">
